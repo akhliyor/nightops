@@ -1,14 +1,12 @@
-// NightOps shared domain types (client + worker + tests)
+// NightOps v2 shared domain types (client + worker + tests) — KO / UZ only
 
-export type Lang = 'ko' | 'uz' | 'en' | 'ru';
-export const LANGS: Lang[] = ['ko', 'uz', 'en', 'ru'];
+export type Lang = 'ko' | 'uz';
+export const LANGS: Lang[] = ['ko', 'uz'];
 export const LANG_NAMES: Record<Lang, string> = {
   ko: '한국어',
-  uz: 'Oʻzbekcha',
-  en: 'English',
-  ru: 'Русский',
+  uz: "O'zbekcha",
 };
-export const LANG_SHORT: Record<Lang, string> = { ko: 'KO', uz: 'UZ', en: 'EN', ru: 'RU' };
+export const LANG_SHORT: Record<Lang, string> = { ko: 'KO', uz: 'UZ' };
 
 export type Role = 'manager' | 'worker';
 
@@ -74,8 +72,6 @@ export interface TagDef {
   key: TagKey;
   ko: string;
   uz: string;
-  en: string;
-  ru: string;
   extra_sec: number;
   photos: number;
   color: 'red' | 'amber' | 'violet' | 'cyan' | 'emerald' | 'slate';
@@ -184,7 +180,32 @@ export interface Session {
   lang: Lang;
   invite_code?: string;
   demo?: boolean;
+  telegram_linked?: boolean;
+  user_id?: string | null;
   created_at?: number;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  via: 'google' | 'kakao' | 'telegram';
+}
+
+/** In-app 팀장님 ↔ worker message (also used for new-car drops) */
+export interface ChatMessage {
+  id: string;
+  shift_id: string | null;
+  job_id?: string | null;
+  from_role: 'manager' | 'worker' | 'system';
+  from_name: string;
+  to_session_id?: string | null;
+  original_text: string;
+  original_lang?: string;
+  translations?: Record<string, string>;
+  kind: 'chat' | 'reply' | 'cant_find' | 'issue' | 'new_car' | 'drop' | string;
+  created_at: number;
+  read_by_worker?: boolean;
 }
 
 export interface WorkerStat {
@@ -201,6 +222,7 @@ export interface WorkerStat {
   last_seen_at?: number | null;
   online?: boolean;
   current_job?: Job | null;
+  telegram_linked?: boolean;
 }
 
 export interface LivePayload {
@@ -208,6 +230,7 @@ export interface LivePayload {
   jobs: Job[];
   workers: WorkerStat[];
   alerts: Job[];
+  messages?: ChatMessage[];
   fetched_at: number;
 }
 

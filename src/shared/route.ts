@@ -225,3 +225,58 @@ export function nextHint(prev: { floor_code: string; pillar_code: string } | nul
   if (zoneCodeFor(prev.pillar_code) === zoneCodeFor(next.pillar_code)) return 'same_zone';
   return 'same_floor';
 }
+
+/* ── v2 incremental merge: reroute ONLY the remaining queued/in-progress jobs ──
+ * Completed / skipped / issue / cant_find cars keep their route_order untouched.
+ * New cars are appended and the remaining set is re-optimized from the last done car. */
+export interface MergeRouteJob extends RouteJobLike {
+  id: string;
+  route_order: number;
+  status?: string;
+  done_at?: number | null;
+}
+
+export interface MergeRouteResult {
+  remaining: Array<{ id: string; route_order: number; route_section: string; walk_seconds_est: number }>;
+  untouched_ids: string[];
+  remaining_ids: string[];
+  base_order: number;
+}
+
+export function mergeRemainingRoute(
+  existing: MergeRouteJob[],
+  added: MergeRouteJob[],
+  floorOrder: string[],
+  zonesByFloor: Record<string, Zone[]>,
+): MergeRouteResult {
+  const isActive = (j: MergeRouteJob) => j.status === 'queued' || j.status === 'in_progress';
+  const remaining = [...existing.filter(isActive), ...added];
+  const untouched = existing.filter((j) => !isActive(j));
+  const base = untouched.reduce((m, j) => Math.max(m, j.route_order || 0), 0);
+  const lastDone = [...existing]
+    .filter((j) => j.status === 'done' || j.status === 'skipped')
+    .sort((a, b) => (b.done_at || 0) - (a.done_at || 0))[0];
+  const res = optimizeRoute({
+    jobs: remaining,
+    floorOrder,
+    zonesByFloor,
+    serpentine: true,
+    workerStart: lastDone ? { floor_code: lastDone.floor_code, pillar_code: lastDone.pillar_code } : null,
+    startFromMyFloor: !!lastDone,
+  });
+  const byId = new Map(res.ordered.map((o) => [o.job.id, o]));
+  return {
+    remaining: remaining.map((j) => {
+      const r = byId.get(j.id);
+      return {
+        id: j.id,
+        route_order: base + (r?.route_order ?? j.route_order),
+        route_section: r?.route_section ?? '',
+        walk_seconds_est: r?.walk_seconds_est ?? 0,
+      };
+    }),
+    untouched_ids: untouched.map((j) => j.id),
+    remaining_ids: remaining.map((j) => j.id),
+    base_order: base,
+  };
+}

@@ -1,18 +1,26 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Check, CheckCircle2, Clock, Copy, MessageSquare, Radio, Send, TriangleAlert, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { liveApi } from '../../lib/api';
 import { Empty, Sheet, TagPill } from '../../components/ui';
-import type { Job, LivePayload, WorkerStat } from '../../shared/types';
+import type { ChatMessage, Job, LivePayload, WorkerStat } from '../../shared/types';
 import { cls, copyText, fmtClock, minutes } from '../../lib/utils';
+
+const QUICK = ['msg.quick_ask', 'msg.quick_good', 'msg.quick_careful', 'msg.quick_finish'] as const;
 
 export function LiveTab() {
   const app = useApp();
-  const { t, lang, session, shift, jobs: localJobs, vehicles, online, managerReply, closeShift, showToast } = app;
+  const { t, lang, session, shift, jobs: localJobs, vehicles, online, managerReply, closeShift, showToast, sendMessage, mergeDispatch, messages: localMessages } = app;
   const [live, setLive] = useState<LivePayload | null>(null);
   const [replyFor, setReplyFor] = useState<Job | null>(null);
   const [replyText, setReplyText] = useState('');
   const [now, setNow] = useState(Date.now());
   const [closing, setClosing] = useState(false);
+  // direct messaging composer
+  const [composer, setComposer] = useState<{ open: boolean; worker: WorkerStat | null; mode: 'chat' | 'new_car' }>({ open: false, worker: null, mode: 'chat' });
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const threadRef = useRef<HTMLDivElement>(null);
 
   const fetchLive = useCallback(async () => {
     if (!session || !online || session.token === 'local') return;
@@ -24,11 +32,12 @@ export function LiveTab() {
 
   useEffect(() => {
     void fetchLive();
-    const id = window.setInterval(() => { setNow(Date.now()); void fetchLive(); }, 10000);
+    const id = window.setInterval(() => { setNow(Date.now()); void fetchLive(); }, 8000);
     return () => window.clearInterval(id);
   }, [fetchLive]);
 
   const jobs: Job[] = live?.jobs?.length ? live.jobs : localJobs;
+  const messages: ChatMessage[] = live?.messages?.length ? live.messages : localMessages;
   const activeShift = live?.shift ?? shift;
   const alerts = useMemo(() => jobs.filter((j) => j.status === 'cant_find' || j.status === 'issue'), [jobs]);
   const done = jobs.filter((j) => j.status === 'done');
@@ -39,25 +48,45 @@ export function LiveTab() {
   const eta = avgSec && remaining.length ? now + remaining.length * avgSec : null;
 
   const workers: WorkerStat[] = useMemo(() => {
-    if (live?.workers?.length) return live.workers;
-    // fallback: derive from local jobs (single manager view)
+    if (live?.workers?.length) return live.workers.filter((w) => w.role === 'worker' || live.workers.length === 1);
     if (!session) return [];
-    const mine = jobs.filter((j) => j.assigned_worker_id === session.id || !j.assigned_worker_id);
-    const d = mine.filter((j) => j.status === 'done');
     return [{
       session_id: session.id, name: session.name, role: session.role, lang: session.lang,
-      done: d.length, skipped: mine.filter((j) => j.status === 'skipped').length,
-      issues: mine.filter((j) => j.status === 'issue').length, cant_find: mine.filter((j) => j.status === 'cant_find').length,
-      in_progress: mine.filter((j) => j.status === 'in_progress').length, avg_sec: avgSec,
-      online: online, last_seen_at: now,
-      current_job: mine.find((j) => j.status === 'in_progress') || null,
+      done: done.length, skipped: jobs.filter((j) => j.status === 'skipped').length,
+      issues: jobs.filter((j) => j.status === 'issue').length, cant_find: jobs.filter((j) => j.status === 'cant_find').length,
+      in_progress: inProg.length, avg_sec: avgSec, online, last_seen_at: now,
+      current_job: inProg[0] || null,
     }];
-  }, [live, jobs, session, avgSec, online, now]);
+  }, [live, jobs, session, avgSec, online, now, done.length, inProg]);
 
-  const shiftTitle = activeShift ? `${activeShift.date} · ${activeShift.status}` : '';
+  useEffect(() => { threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length, composer.open]);
+
+  const openComposer = (worker: WorkerStat | null, mode: 'chat' | 'new_car' = 'chat') => {
+    setComposer({ open: true, worker, mode });
+    setDraft('');
+  };
+
+  const submitComposer = async () => {
+    if (!draft.trim() || sending) return;
+    setSending(true);
+    try {
+      if (composer.mode === 'new_car' && activeShift) {
+        const res = await mergeDispatch(activeShift.id, draft.trim(), composer.worker?.session_id ?? null);
+        if (res.added_count > 0) showToast(t('msg.drop_added'));
+        else showToast(t('merge.none'));
+      } else {
+        await sendMessage(draft.trim(), { to_session_id: composer.worker?.session_id ?? null, kind: 'chat' });
+        showToast(t('msg.sent'));
+      }
+      setComposer((c) => ({ ...c, open: false }));
+      setDraft('');
+      void fetchLive();
+    } catch (e: any) {
+      showToast(e?.message || t('auth.error'));
+    } finally { setSending(false); }
+  };
 
   const suggestReply = (j: Job) => {
-    if (j.plate === '4483') return 'BMW 5 검은색';
     const key = j.plate_key || (j.plate || '').replace(/[^0-9]/g, '');
     const mem = vehicles.find((v) => v.plate_key === key);
     return mem ? [mem.model, mem.color].filter(Boolean).join(' ').trim() : '';
@@ -67,8 +96,7 @@ export function LiveTab() {
     if (!replyFor || !replyText.trim()) return;
     const j = replyFor;
     const text = replyText.trim();
-    setReplyFor(null);
-    setReplyText('');
+    setReplyFor(null); setReplyText('');
     await managerReply(j.id, text);
     showToast(t('live.reply_sent'));
     void fetchLive();
@@ -94,141 +122,206 @@ export function LiveTab() {
 
   if (!activeShift || jobs.length === 0) {
     return (
-      <div className="px-4 pt-2 pb-6 max-w-3xl mx-auto">
-        <h1 className="text-xl font-extrabold tracking-tight mb-3">{t('live.title')}</h1>
-        <Empty icon="📡" title={t('live.title')} sub={t('live.no_shift')} />
+      <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-3">
+        <h1 className="mb-3 text-[22px] font-extrabold tracking-[-0.03em]">{t('live.title')}</h1>
+        <Empty icon={<Radio size={26} />} title={t('live.title')} sub={t('live.no_shift')} />
       </div>
     );
   }
 
   return (
-    <div className="px-4 pt-2 pb-6 max-w-5xl mx-auto">
-      <div className="flex items-start justify-between gap-2 mb-3">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-3">
+      <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight">{t('live.title')}</h1>
-          <p className="text-[11px] text-muted">{t('live.sub')} · {t('live.live_polling')}</p>
+          <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('live.title')}</h1>
+          <p className="t-caption text-ink2">{t('live.sub')} · {t('live.live_polling')}</p>
         </div>
         <div className="text-right">
-          <div className="text-[11px] text-muted">{shiftTitle}</div>
+          <div className="t-caption text-ink3">{activeShift.date} · {activeShift.status}</div>
           {activeShift.status !== 'closed' ? (
-            <button className="btn-ghost !min-h-[40px] !px-3 text-xs mt-1" data-testid="live-close-shift" onClick={doClose} disabled={closing}>{t('live.close_shift')}</button>
-          ) : (
-            <span className="chip bg-white/5 text-muted border border-line mt-1">{activeShift.status}</span>
-          )}
+            <button className="btn-quiet mt-1 !min-h-[36px] !px-3 text-[12px]" data-testid="live-close-shift" onClick={doClose} disabled={closing}>{t('live.close_shift')}</button>
+          ) : <span className="chip chip-grey mt-1">{activeShift.status}</span>}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
-        <div className="card-flat p-3">
-          <div className="label">{t('live.done')}</div>
-          <div className="text-2xl font-black tabular mt-1 text-emerald" data-testid="live-done">{done.length}<span className="text-sm text-muted"> / {jobs.length}</span></div>
-        </div>
-        <div className="card-flat p-3">
-          <div className="label">{t('live.in_progress')}</div>
-          <div className="text-2xl font-black tabular mt-1 text-cyan">{inProg.length}</div>
-        </div>
-        <div className="card-flat p-3">
-          <div className="label">{t('live.remaining')}</div>
-          <div className="text-2xl font-black tabular mt-1">{remaining.length}</div>
-        </div>
-        <div className="card-flat p-3">
-          <div className="label">{t('live.eta')}</div>
-          <div className="text-2xl font-black tabular mt-1 text-amber">{eta ? fmtClock(eta) : '--:--'}</div>
-        </div>
+      <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.done')}</div><div className="num mt-1 text-2xl font-extrabold text-accent" data-testid="live-done">{done.length}<span className="text-[14px] font-bold text-ink3"> / {jobs.length}</span></div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.in_progress')}</div><div className="num mt-1 text-2xl font-extrabold text-route">{inProg.length}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.remaining')}</div><div className="num mt-1 text-2xl font-extrabold">{remaining.length}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.eta')}</div><div className="num mt-1 text-2xl font-extrabold text-warn">{eta ? fmtClock(eta) : '--:--'}</div></div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div>
-          <h2 className="label mb-2">{t('live.workers')}</h2>
-          {workers.length === 0 ? (
-            <Empty icon="👥" title={t('live.no_workers')} />
-          ) : (
+          <h2 className="t-micro mb-2 text-ink3">{t('live.workers')} · {workers.length}</h2>
+          {workers.length === 0 ? <Empty icon={<Users size={22} />} title={t('live.no_workers')} /> : (
             <div className="space-y-2">
               {workers.map((w) => (
                 <div key={w.session_id} className="card p-4" data-testid="live-worker-card">
                   <div className="flex items-center gap-2">
-                    <span className={cls('w-2.5 h-2.5 rounded-full', w.online ? 'bg-emerald' : 'bg-muted')} />
-                    <span className="font-extrabold">{w.name}</span>
-                    <span className="chip bg-white/5 text-muted border border-line">{w.role === 'manager' ? t('team.manager') : t('team.worker')}</span>
-                    <span className="ml-auto text-xs text-muted tabular">{w.avg_sec ? t('live.pace', { n: minutes(w.avg_sec) }) : '—'}</span>
+                    <span className={cls('h-2.5 w-2.5 rounded-full', w.online ? 'bg-accent' : 'bg-ink3')} />
+                    <span className="truncate text-[15px] font-extrabold">{w.name}</span>
+                    <span className="chip chip-grey">{w.role === 'manager' ? t('team.manager') : t('team.worker')}</span>
+                    {w.telegram_linked ? <span className="chip bg-routeSoft text-route text-[10px]">TG</span> : null}
+                    <span className="num t-caption ml-auto text-ink3">{w.avg_sec ? t('live.pace', { n: minutes(w.avg_sec) }) : '—'}</span>
                   </div>
-                  <div className="flex items-center gap-2 mt-2.5">
-                    <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-cyan to-emerald" style={{ width: `${Math.min(100, Math.round(((w.done + w.skipped + w.issues) / Math.max(1, jobs.length)) * 100))}%` }} />
-                    </div>
-                    <span className="text-xs font-bold tabular">{t('live.worker_done_today', { n: w.done })}</span>
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <div className="bar flex-1"><i style={{ width: `${Math.min(100, Math.round(((w.done + w.skipped + w.issues) / Math.max(1, jobs.length)) * 100))}%` }} /></div>
+                    <span className="num text-[12px] font-bold">{t('live.worker_done_today', { n: w.done })}</span>
                   </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted mt-2">
+                  <div className="t-caption mt-2 flex flex-wrap gap-x-3 gap-y-1 text-ink2">
                     <span>{t('team.issues')} {w.issues}</span>
                     <span>{t('today.not_found')} {w.cant_find}</span>
                     <span>{t('today.skip')} {w.skipped}</span>
-                    {w.current_job ? (
-                      <span className="text-cyan font-semibold">{t('live.current')}: {w.current_job.floor_code} · {w.current_job.pillar_code} {w.current_job.plate || ''}</span>
-                    ) : null}
+                    {w.current_job ? <span className="font-semibold text-route">{t('live.current')}: {w.current_job.floor_code} · {w.current_job.pillar_code} {w.current_job.plate || ''}</span> : null}
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" className="btn-quiet !min-h-[40px] flex-1 text-[12.5px]" data-testid={`live-msg-${w.session_id}`} onClick={() => openComposer(w, 'chat')}>
+                      <MessageSquare size={14} /> {t('msg.quick_message')}
+                    </button>
+                    <button type="button" className="btn-quiet !min-h-[40px] flex-1 text-[12.5px]" data-testid={`live-car-${w.session_id}`} onClick={() => openComposer(w, 'new_car')}>
+                      <Send size={14} /> {t('msg.quick_new_car')}
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           )}
+
+          {/* live message thread */}
+          <h2 className="t-micro mb-2 mt-5 text-ink3">{t('msg.title')} · {messages.length}</h2>
+          <div className="card flex max-h-[320px] flex-col overflow-hidden" data-testid="live-messages">
+            <div ref={threadRef} className="flex-1 space-y-2 overflow-y-auto p-3 scrollbar-none">
+              {messages.length === 0 ? <p className="t-caption p-2 text-center text-ink3">{t('msg.empty')}</p> : messages.map((m) => {
+                const ko = m.original_lang === 'ko' ? m.original_text : (m.translations?.ko || '');
+                const uz = m.original_lang === 'uz' ? m.original_text : (m.translations?.uz || '');
+                const mine = m.from_role === 'manager';
+                return (
+                  <div key={m.id} className={cls('max-w-[88%] rounded-[15px] px-3 py-2', mine ? 'ml-auto rounded-br-sm bg-accentSoft text-ink' : 'rounded-bl-sm bg-inset text-ink')} data-testid="live-msg-row">
+                    <div className="t-caption flex items-center gap-1.5 text-ink3">
+                      <span className="font-bold">{mine ? t('msg.from_manager') : t('msg.from_worker')}</span>
+                      {m.kind === 'new_car' ? <span className="chip bg-routeSoft text-route text-[9.5px] px-1.5 py-0.5">{t('msg.new_car')}</span> : null}
+                      <span className="num">{fmtClock(m.created_at)}</span>
+                    </div>
+                    {ko ? <div className="mt-0.5 text-[14px] font-bold" lang="ko">{ko}</div> : null}
+                    {uz && uz !== ko ? <div className="text-[12.5px] font-medium text-ink2">{uz}</div> : null}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex gap-2 border-t border-hairline p-2.5">
+              <button type="button" className="btn-primary !min-h-[42px] !w-auto !px-4 !text-[13px]" data-testid="live-compose-open" onClick={() => openComposer(null, 'chat')}>
+                <MessageSquare size={14} /> {t('msg.quick_message')}
+              </button>
+              <button type="button" className="btn-quiet !min-h-[42px] flex-1 text-[13px]" data-testid="live-drop-open" onClick={() => openComposer(workers[0] || null, 'new_car')}>
+                <Send size={14} /> {t('msg.quick_new_car')}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div>
-          <h2 className="label mb-2">{t('live.alerts')} {alerts.length ? `· ${alerts.length}` : ''}</h2>
+          <h2 className="t-micro mb-2 text-ink3">{t('live.alerts')} {alerts.length ? `· ${alerts.length}` : ''}</h2>
           {alerts.length === 0 ? (
-            <div className="card p-4 text-sm text-muted">{t('live.no_alerts')}</div>
+            <div className="card p-4 text-[13px] text-ink2">{t('live.no_alerts')}</div>
           ) : (
             <div className="space-y-2">
               {alerts.map((j) => (
-                <div key={j.id} className={cls('card p-4 border-l-4', j.status === 'issue' ? 'border-l-danger' : 'border-l-amber')} data-testid="live-alert">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={cls('chip border', j.status === 'issue' ? 'bg-danger/15 text-danger border-danger/40' : 'bg-amber/15 text-amber border-amber/40')}>
-                      {j.status === 'issue' ? `🚩 ${t('live.issue_alert')}` : `⚠ ${t('live.not_found_alert')}`}
-                    </span>
-                    <span className="font-extrabold text-cyan">{j.floor_code} · {j.pillar_code}</span>
-                    <span className="text-xl font-black tabular">{j.plate || '—'}</span>
+                <div key={j.id} className={cls('card border-l-4 p-4', j.status === 'issue' ? 'border-l-bad' : 'border-l-warn')} data-testid="live-alert">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={cls('chip', j.status === 'issue' ? 'chip-bad' : 'chip-warn')}>{j.status === 'issue' ? t('live.issue_alert') : t('live.not_found_alert')}</span>
+                    <span className="num font-extrabold text-route">{j.floor_code} · {j.pillar_code}</span>
+                    <span className="num text-[18px] font-black">{j.plate || '—'}</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {j.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}
-                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">{j.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}</div>
                   {j.manager_reply ? (
-                    <div className="mt-2 text-xs text-cyan bg-cyan/10 border border-cyan/30 rounded-xl px-3 py-2">↩ {t('today.manager_reply')}: <b>{j.manager_reply}</b></div>
+                    <div className="mt-2 rounded-[12px] border border-route/30 bg-routeSoft px-3 py-2 text-[12px] text-route">↩ {t('today.manager_reply')}: <b lang="ko">{j.manager_reply}</b></div>
                   ) : (
-                    <button
-                      className="btn-cyan w-full mt-3 !min-h-[44px] text-sm"
-                      data-testid="live-reply-open"
-                      onClick={() => { setReplyFor(j); setReplyText(suggestReply(j)); }}
-                    >↩ {t('live.reply')}</button>
+                    <button className="btn-primary mt-3 !min-h-[42px] !text-[13px]" data-testid="live-reply-open" onClick={() => { setReplyFor(j); setReplyText(suggestReply(j)); }}>
+                      <MessageSquare size={14} /> {t('live.reply')}
+                    </button>
                   )}
                 </div>
               ))}
             </div>
           )}
 
-          <h2 className="label mb-2 mt-5">{t('live.summary_title')}</h2>
+          <h2 className="t-micro mb-2 mt-5 text-ink3">{t('live.summary_title')}</h2>
           <div className="card p-4">
-            <pre className="text-xs text-ink/85 whitespace-pre-wrap font-sans leading-relaxed">{summaryKo()}</pre>
-            <button className="btn-ghost w-full mt-3 !min-h-[44px] text-sm" data-testid="live-copy-summary" onClick={async () => { await copyText(summaryKo()); showToast(t('live.summary_copied')); }}>
-              📋 {t('live.copy_summary')}
+            <pre className="whitespace-pre-wrap rounded-[14px] bg-inset p-3 font-sans text-[12px] leading-relaxed text-ink2">{summaryKo()}</pre>
+            <button className="btn-quiet mt-3 w-full !min-h-[42px] text-[13px]" data-testid="live-copy-summary" onClick={async () => { await copyText(summaryKo()); showToast(t('live.summary_copied')); }}>
+              <Copy size={14} /> {t('live.copy_summary')}
             </button>
           </div>
         </div>
       </div>
 
+      {/* direct message / new-car drop composer */}
+      <Sheet
+        open={composer.open}
+        onClose={() => setComposer((c) => ({ ...c, open: false }))}
+        title={composer.mode === 'new_car' ? t('msg.quick_new_car') : t('msg.quick_message')}
+      >
+        <div data-testid="msg-composer">
+          <div className="mb-3 flex gap-2">
+            {(['chat', 'new_car'] as const).map((m) => (
+              <button key={m} type="button" onClick={() => setComposer((c) => ({ ...c, mode: m }))} className={cls('tap min-h-[42px] flex-1 rounded-btn border text-[13px] font-bold', composer.mode === m ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2')}>
+                {m === 'chat' ? t('msg.quick_message') : t('msg.quick_new_car')}
+              </button>
+            ))}
+          </div>
+          {workers.length > 1 && (
+            <div className="mb-3">
+              <div className="t-micro mb-1.5 text-ink3">{t('disp.assign_to')}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {workers.map((w) => (
+                  <button key={w.session_id} type="button" onClick={() => setComposer((c) => ({ ...c, worker: w }))} className={cls('tap chip', composer.worker?.session_id === w.session_id ? 'bg-accent text-white' : 'bg-inset text-ink2')}>{w.name}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {composer.mode === 'new_car' ? (
+            <textarea
+              className="field min-h-[120px] font-mono text-[13px] leading-relaxed"
+              data-testid="msg-composer-input"
+              placeholder={t('merge.placeholder_default')}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              spellCheck={false}
+              autoFocus
+            />
+          ) : (
+            <>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {QUICK.map((k) => (
+                  <button key={k} type="button" onClick={() => setDraft(t(k))} className="chip chip-grey tap">{t(k)}</button>
+                ))}
+              </div>
+              <input
+                className="field"
+                data-testid="msg-composer-input"
+                placeholder={t('msg.placeholder')}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void submitComposer(); }}
+                autoFocus
+              />
+            </>
+          )}
+          <p className="t-caption mt-2 text-ink3">{t('msg.tg_pushed')} · {t('msg.auto_translated')}</p>
+          <button className="btn-primary mt-3" data-testid="msg-composer-send" onClick={submitComposer} disabled={sending || !draft.trim()}>
+            <Send size={15} /> {sending ? t('common.loading') : t('msg.send')}
+          </button>
+        </div>
+      </Sheet>
+
       <Sheet open={!!replyFor} onClose={() => setReplyFor(null)} title={replyFor ? `${replyFor.floor_code} · ${replyFor.pillar_code} ${replyFor.plate || ''}` : ''}>
         {replyFor && (
           <div>
-            <div className="flex flex-wrap gap-1.5 mb-3">{replyFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}</div>
-            <label className="label block mb-1.5">{t('live.reply')}</label>
-            <input
-              className="input mb-3"
-              data-testid="live-reply-input"
-              placeholder={t('live.reply_ph')}
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void sendReply(); }}
-              autoFocus
-            />
-            <button className="btn-primary w-full" data-testid="live-reply-send" onClick={sendReply} disabled={!replyText.trim()}>{t('live.send_reply')}</button>
+            <div className="mb-3 flex flex-wrap gap-1.5">{replyFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}</div>
+            <label className="t-micro mb-1.5 block text-ink3">{t('live.reply')}</label>
+            <input className="field mb-3" data-testid="live-reply-input" placeholder={t('live.reply_ph')} value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sendReply(); }} autoFocus />
+            <button className="btn-primary" data-testid="live-reply-send" onClick={sendReply} disabled={!replyText.trim()}>{t('live.send_reply')}</button>
           </div>
         )}
       </Sheet>

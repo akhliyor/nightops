@@ -12,6 +12,7 @@ export interface ApiOptions {
   method?: string;
   body?: unknown;
   token?: string | null;
+  authToken?: string | null;
   form?: FormData;
   timeoutMs?: number;
 }
@@ -20,6 +21,7 @@ export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   const url = path.startsWith('/api') ? path : `/api${path}`;
   const headers: Record<string, string> = {};
   if (opts.token) headers['x-np-token'] = opts.token;
+  if (opts.authToken) headers['Authorization'] = `Bearer ${opts.authToken}`;
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 20000);
@@ -47,6 +49,7 @@ export interface OnboardPayload {
   name: string;
   lang: string;
   demo?: boolean;
+  auth_token?: string;
   company: { presetKey?: string; name?: string };
   building: { slug?: string; name?: string; levels?: number };
 }
@@ -101,4 +104,60 @@ export async function replyApi(token: string, jobId: string, reply: string): Pro
 
 export async function teamApi(token: string): Promise<any> {
   return api('/team', { token });
+}
+
+/* ── v2: incremental merge ── */
+export async function mergeApi(token: string, shiftId: string, body: { text: string; worker_session_id?: string | null }): Promise<any> {
+  return api(`/shifts/${encodeURIComponent(shiftId)}/merge`, { method: 'POST', token, body });
+}
+
+/* ── v2: in-app messages ── */
+export async function messagesApi(token: string, shiftId?: string): Promise<any> {
+  return api(`/messages${shiftId ? `?shift_id=${encodeURIComponent(shiftId)}` : ''}`, { token });
+}
+
+export async function sendMessageApi(token: string, body: { text: string; shift_id?: string; to_session_id?: string | null; job_id?: string | null; kind?: string }): Promise<any> {
+  return api('/messages', { method: 'POST', token, body });
+}
+
+export async function telegramLinkApi(token: string): Promise<{ ok: boolean; deepLink: string; botUsername: string; linked: boolean }> {
+  return api('/telegram/link', { method: 'POST', token, body: {} });
+}
+
+/* ── v2: auth ── */
+export interface ServerAuthConfig {
+  google: boolean;
+  kakao: boolean;
+  telegram: boolean;
+  telegramBotUsername: string;
+  demo: boolean;
+  version: string;
+}
+
+export async function authConfigApi(): Promise<ServerAuthConfig> {
+  return api('/auth/config');
+}
+
+export async function authMeApi(authToken: string): Promise<{ ok: boolean; user: any; state: any | null }> {
+  return api('/auth/me', { authToken });
+}
+
+export async function authLogoutApi(authToken: string): Promise<any> {
+  return api('/auth/logout', { method: 'POST', authToken, body: {} });
+}
+
+export async function telegramInitApi(): Promise<{ ok: boolean; code?: string; deepLink?: string; botUsername?: string; expiresInMs?: number }> {
+  return api('/auth/telegram-init', { method: 'POST', body: {} });
+}
+
+export async function telegramPollApi(code: string): Promise<{ ok: boolean; status: 'pending' | 'expired' | 'done'; token?: string; user?: any; state?: any }> {
+  return api(`/auth/telegram-poll?code=${encodeURIComponent(code)}`);
+}
+
+export function googleAuthUrl(): string {
+  return `/api/auth/google?from=${encodeURIComponent(window.location.origin)}`;
+}
+
+export function kakaoAuthUrl(): string {
+  return `/api/auth/kakao?from=${encodeURIComponent(window.location.origin)}`;
 }

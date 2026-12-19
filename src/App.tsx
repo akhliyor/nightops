@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { BookOpen, Building2, Car, ClipboardList, Home, Layers, Map as MapIcon, Radio, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { AppProvider, useApp } from './lib/store';
+import { Landing } from './screens/Landing';
+import { Auth } from './screens/Auth';
 import { Onboarding } from './screens/Onboarding';
 import { TodayTab } from './screens/worker/TodayTab';
 import { RouteTab } from './screens/worker/RouteTab';
@@ -11,89 +14,123 @@ import { LiveTab } from './screens/manager/LiveTab';
 import { BuildingsTab } from './screens/manager/BuildingsTab';
 import { QualityTab } from './screens/manager/QualityTab';
 import { TeamTab } from './screens/manager/TeamTab';
-import { Logo, OnlinePill, Toast } from './components/ui';
+import { BrandMark, LangPill, Logo, OnlinePill, ThemeToggle, Toast } from './components/ui';
 import { cls } from './lib/utils';
-import type { Lang } from './shared/types';
 
 type WorkerTab = 'today' | 'route' | 'cars' | 'learn' | 'me';
 type ManagerTab = 'dispatch' | 'live' | 'buildings' | 'quality' | 'team';
 
-const NEXT_LANG: Record<Lang, Lang> = { ko: 'uz', uz: 'en', en: 'ru', ru: 'ko' };
-const LANG_SHORT: Record<Lang, string> = { ko: 'KO', uz: 'UZ', en: 'EN', ru: 'RU' };
-
 function Shell() {
-  const { ready, session, viewRole, setViewRole, lang, setLang, t, building, company, showToast, online } = useApp();
+  const { ready, authChecked, session, authToken, viewRole, setViewRole, lang, t, building, company, showToast, online, startDemo, authUser } = useApp();
+  const [screen, setScreen] = useState<'landing' | 'auth'>('landing');
+  const [inviteMode, setInviteMode] = useState(false);
   const [wTab, setWTab] = useState<WorkerTab>('today');
   const [mTab, setMTab] = useState<ManagerTab>('dispatch');
+  const [bootingRole, setBootingRole] = useState<'worker' | 'manager' | null>(null);
 
   useEffect(() => {
     if (!session) return;
-    if (viewRole === 'manager') setMTab('dispatch');
+    if (viewRole === 'manager') setMTab(session.role === 'manager' ? 'live' : 'dispatch');
     else setWTab('today');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewRole, session?.id]);
 
-  if (!ready) {
+  useEffect(() => {
+    const onNew = () => setInviteMode(false);
+    window.addEventListener('np:onboard-new', onNew);
+    return () => window.removeEventListener('np:onboard-new', onNew);
+  }, []);
+
+  if (!ready || !authChecked) {
     return (
-      <div className="min-h-full bg-garage flex flex-col items-center justify-center gap-3">
-        <div className="w-16 h-16 rounded-3xl border border-line flex items-center justify-center animate-pulse"><Logo size={40} /></div>
-        <div className="text-sm text-muted">{t('common.loading')}</div>
+      <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-canvas">
+        <div className="animate-pulse"><Logo size={56} /></div>
+        <div className="t-secondary text-ink2">{t('common.loading')}</div>
       </div>
     );
   }
 
   if (!session) {
-    return <Onboarding />;
+    // An account is signed in but has no workspace yet → onboarding.
+    if (authToken && authUser) return <Onboarding inviteMode={inviteMode} />;
+    if (screen === 'auth') return <Auth onBack={() => setScreen('landing')} />;
+    return (
+      <>
+        <Landing
+          onStart={(mode) => { void mode; setScreen('auth'); }}
+          onDemo={async (role) => {
+            setBootingRole(role);
+            try { await startDemo(role); } catch (e: any) { showToast(e?.message || t('auth.error')); } finally { setBootingRole(null); }
+          }}
+        />
+        {bootingRole && (
+          <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center gap-3 bg-black/50 backdrop-blur-sm">
+            <div className="card flex items-center gap-3 px-5 py-4 shadow-lift">
+              <Logo size={34} />
+              <div>
+                <div className="text-[14px] font-extrabold">{role4(bootingRole) === 'worker' ? t('onb.role_worker') : t('onb.role_manager')} demo</div>
+                <div className="t-caption text-ink2">{t('common.loading')}</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </>
+    );
   }
-
-  const workerTabs: Array<{ key: WorkerTab; icon: string; label: string; testid: string }> = [
-    { key: 'today', icon: '🎯', label: t('nav.today'), testid: 'tab-today' },
-    { key: 'route', icon: '🗺️', label: t('nav.route'), testid: 'tab-route' },
-    { key: 'cars', icon: '🚗', label: t('nav.cars'), testid: 'tab-cars' },
-    { key: 'learn', icon: '📘', label: t('nav.learn'), testid: 'tab-learn' },
-    { key: 'me', icon: '👤', label: t('nav.me'), testid: 'tab-me' },
-  ];
-  const managerTabs: Array<{ key: ManagerTab; icon: string; label: string; testid: string }> = [
-    { key: 'dispatch', icon: '📤', label: t('nav.dispatch'), testid: 'tab-dispatch' },
-    { key: 'live', icon: '📊', label: t('nav.live'), testid: 'tab-live' },
-    { key: 'buildings', icon: '🏢', label: t('nav.buildings'), testid: 'tab-buildings' },
-    { key: 'quality', icon: '🛡️', label: t('nav.quality'), testid: 'tab-quality' },
-    { key: 'team', icon: '👥', label: t('nav.team'), testid: 'tab-team' },
-  ];
 
   const isWorker = viewRole === 'worker';
 
+  const workerTabs: Array<{ key: WorkerTab; icon: React.ReactNode; label: string; testid: string }> = [
+    { key: 'today', icon: <Home size={20} />, label: t('nav.today'), testid: 'tab-today' },
+    { key: 'route', icon: <MapIcon size={20} />, label: t('nav.route'), testid: 'tab-route' },
+    { key: 'cars', icon: <Car size={20} />, label: t('nav.cars'), testid: 'tab-cars' },
+    { key: 'learn', icon: <BookOpen size={20} />, label: t('nav.learn'), testid: 'tab-learn' },
+    { key: 'me', icon: <UserRound size={20} />, label: t('nav.me'), testid: 'tab-me' },
+  ];
+  const managerTabs: Array<{ key: ManagerTab; icon: React.ReactNode; label: string; testid: string }> = [
+    { key: 'dispatch', icon: <ClipboardList size={20} />, label: t('nav.dispatch'), testid: 'tab-dispatch' },
+    { key: 'live', icon: <Radio size={20} />, label: t('nav.live'), testid: 'tab-live' },
+    { key: 'buildings', icon: <Building2 size={20} />, label: t('nav.buildings'), testid: 'tab-buildings' },
+    { key: 'quality', icon: <ShieldCheck size={20} />, label: t('nav.quality'), testid: 'tab-quality' },
+    { key: 'team', icon: <Users size={20} />, label: t('nav.team'), testid: 'tab-team' },
+  ];
+
   return (
-    <div className="min-h-full bg-garage flex flex-col" data-testid="app-shell" data-role={viewRole}>
-      <header className="sticky top-0 z-40 glass border-b border-line safe-top">
-        <div className="max-w-5xl mx-auto px-3.5 py-2 flex items-center gap-2.5">
-          <Logo size={30} />
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-extrabold tracking-tight leading-none truncate flex items-center gap-1.5">
-              NightOps
-              {session.demo ? <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-violet/20 text-violet border border-violet/40">{t('header.demo')}</span> : null}
-            </div>
-            <div className="text-[10px] text-muted truncate leading-tight mt-0.5">
-              {company?.name_ko || company?.name} · {building?.name_ko || building?.name}
+    <div className="appframe" data-testid="app-shell" data-role={viewRole} data-lang={lang}>
+      <header className="glassbar z-40 shrink-0 border-b" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center gap-2 px-3 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Logo size={32} />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-[15px] font-extrabold leading-none tracking-[-0.02em]">NightOps</span>
+                {session.demo ? <span className="chip bg-routeSoft text-route px-1.5 py-0 text-[9.5px]">{t('header.demo')}</span> : null}
+              </div>
+              <div className="t-caption mt-0.5 truncate text-ink2">
+                {company?.name_ko || company?.name} · {building?.name_ko || building?.name}
+              </div>
             </div>
           </div>
-          <OnlinePill />
+          <div className="hidden sm:block"><OnlinePill /></div>
+          <LangPill />
+          <ThemeToggle />
           <button
-            className="min-w-[42px] h-10 rounded-xl border border-line bg-surface2 text-xs font-black text-cyan active:scale-95"
-            data-testid="header-lang"
-            aria-label={t('onb.change_lang')}
-            onClick={() => { const nl = NEXT_LANG[lang]; setLang(nl); showToast(nl.toUpperCase()); }}
-          >{LANG_SHORT[lang]}</button>
-          <button
-            className="min-w-[42px] h-10 rounded-xl border border-line bg-surface2 text-base active:scale-95"
+            type="button"
             data-testid="header-role-switch"
             aria-label={t('header.switch_role')}
             onClick={() => { const nr = isWorker ? 'manager' : 'worker'; setViewRole(nr); showToast(nr === 'manager' ? t('header.role_manager') : t('header.role_worker')); }}
-          >{isWorker ? '📋' : '🎯'}</button>
+            className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2"
+          >
+            {isWorker ? <ClipboardList size={16} /> : <Layers size={16} />}
+          </button>
+        </div>
+        <div className="mx-auto flex w-full max-w-[1120px] items-center gap-2 px-3 pb-2 sm:hidden">
+          <OnlinePill compact />
+          <span className="t-caption truncate text-ink3">{company?.name_ko || company?.name}</span>
         </div>
       </header>
 
-      <main className="flex-1 pb-[92px]" data-testid="main-content">
+      <main className="appscroll" data-testid="main-content">
         {isWorker ? (
           <>
             {wTab === 'today' && <TodayTab onOpenRoute={() => setWTab('route')} />}
@@ -111,33 +148,22 @@ function Shell() {
             {mTab === 'team' && <TeamTab />}
           </>
         )}
+        <div className="h-[92px]" aria-hidden />
       </main>
 
-      <nav className="fixed left-0 right-0 bottom-0 z-50 glass border-t border-line safe-bottom" aria-label="tabs">
-        <div className="max-w-2xl mx-auto px-2 pt-1.5 flex gap-1">
+      <nav className="glassbar absolute inset-x-0 bottom-0 z-50 border-t" aria-label="tabs" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="mx-auto flex w-full max-w-lg gap-1 px-2 pb-1 pt-1.5">
           {isWorker
             ? workerTabs.map((tb) => (
-              <button
-                key={tb.key}
-                data-testid={tb.testid}
-                onClick={() => setWTab(tb.key)}
-                className={cls('tab-btn', wTab === tb.key ? 'bg-emerald/15 text-emerald' : 'text-muted')}
-                aria-current={wTab === tb.key ? 'page' : undefined}
-              >
-                <span className="text-xl leading-none" aria-hidden>{tb.icon}</span>
-                <span className="truncate max-w-full px-0.5">{tb.label}</span>
+              <button key={tb.key} data-testid={tb.testid} onClick={() => setWTab(tb.key)} className={cls('tab-btn', wTab === tb.key && 'tab-btn-on')} aria-current={wTab === tb.key ? 'page' : undefined}>
+                {tb.icon}
+                <span className="max-w-full truncate px-0.5">{tb.label}</span>
               </button>
             ))
             : managerTabs.map((tb) => (
-              <button
-                key={tb.key}
-                data-testid={tb.testid}
-                onClick={() => setMTab(tb.key)}
-                className={cls('tab-btn', mTab === tb.key ? 'bg-cyan/15 text-cyan' : 'text-muted')}
-                aria-current={mTab === tb.key ? 'page' : undefined}
-              >
-                <span className="text-xl leading-none" aria-hidden>{tb.icon}</span>
-                <span className="truncate max-w-full px-0.5">{tb.label}</span>
+              <button key={tb.key} data-testid={tb.testid} onClick={() => setMTab(tb.key)} className={cls('tab-btn', mTab === tb.key && 'tab-btn-on')} aria-current={mTab === tb.key ? 'page' : undefined}>
+                {tb.icon}
+                <span className="max-w-full truncate px-0.5">{tb.label}</span>
               </button>
             ))}
         </div>
@@ -147,6 +173,8 @@ function Shell() {
     </div>
   );
 }
+
+const role4 = (r: string) => r;
 
 export default function App() {
   return (

@@ -1,7 +1,7 @@
 {
   "name": "nightops",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
@@ -16,6 +16,8 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/noto-sans-kr": "^5.3.2",
     "idb": "^8.0.0",
+    "lucide-react": "^0.468.0",
+    "motion": "^12.43.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.170.0"
@@ -33,5 +35,6 @@
     "vite": "^6.0.5",
     "vitest": "^2.1.8",
     "wrangler": "^4.172.1"
-  }
+  },
+  "description": "NightOps v2 — underground car-wash operations app (KO/UZ), floor-by-floor 3D map, incremental shift merge, live messaging, Telegram bot."
 }

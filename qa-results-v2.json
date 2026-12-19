@@ -1,0 +1,260 @@
+{
+ "checks": [
+  {
+   "name": "desktop: landing renders with NightOps brand",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: logo png loaded",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: landing has zero horizontal overflow",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+  },
+  {
+   "name": "desktop: default theme is Night (Midnight Slate)",
+   "ok": true,
+   "detail": "dark"
+  },
+  {
+   "name": "desktop: KO/UZ landing switch changes hero copy",
+   "ok": true,
+   "detail": "밤새 비우는 지하 주차장, 한 번에  | Tun bo‘yi garajda is"
+  },
+  {
+   "name": "desktop: 1-tap theme toggle switches to Day",
+   "ok": true,
+   "detail": "light"
+  },
+  {
+   "name": "desktop: theme toggles back to Night",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: hero HUD preview advances on tap",
+   "ok": true,
+   "detail": "4483 -> 58로 7000"
+  },
+  {
+   "name": "desktop: section anchor aligns under sticky header (scroll-mt-24)",
+   "ok": true,
+   "detail": "97"
+  },
+  {
+   "name": "desktop: bento floor selector focuses B4",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: auth shows auth-google",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: auth shows auth-kakao",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: auth shows auth-telegram",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: auth shows auth-demo-worker",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: auth shows auth-demo-manager",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: auth screen zero overflow",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+  },
+  {
+   "name": "desktop: 1-tap Telegram sheet opens (shows not-configured notice without a dedicated bot token)",
+   "ok": true,
+   "detail": "Quyidagi tugmani bosing — Telegram ochiladi, «Start» ni bossangiz avtomatik kira"
+  },
+  {
+   "name": "desktop: manager 1-tap demo enters app shell",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: incremental merge appends new cars mid-shift",
+   "ok": true,
+   "detail": "2 ta mashina qoʻshildi"
+  },
+  {
+   "name": "desktop: live tab shows done counter",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "desktop: manager message appears in live thread",
+   "ok": true,
+   "detail": "C07 5512\nMenejer\n19:07\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
+  },
+  {
+   "name": "desktop: manager live zero overflow",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+  },
+  {
+   "name": "desktop: worker joins manager company via invite code",
+   "ok": true,
+   "detail": "ZEN-9EK"
+  },
+  {
+   "name": "desktop: manager→worker message translated to Uzbek",
+   "ok": true,
+   "detail": "Bugun B5 ni avval bajarib ko'ring"
+  },
+  {
+   "name": "desktop: worker state receives the manager message",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: landing zero horizontal overflow (390)",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+  },
+  {
+   "name": "mobile: landing header buttons fit inside 390px",
+   "ok": true,
+   "detail": "{'signinRight': 378, 'themeRight': 310.5, 'iw': 390}"
+  },
+  {
+   "name": "mobile: worker demo HUD shows giant pillar + plate",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: live manager message banner visible",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: banner shows Korean original + Uzbek translation",
+   "ok": true,
+   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n19:06\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
+  },
+  {
+   "name": "mobile: HUD zero horizontal overflow",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+  },
+  {
+   "name": "mobile: Done → Next advances progress",
+   "ok": true,
+   "detail": "0 / 5 -> 1 / 5"
+  },
+  {
+   "name": "mobile: floor-by-floor 3D map renders (WebGL canvas)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: floor chip focuses only the active floor",
+   "ok": true,
+   "detail": "B5 -> B4"
+  },
+  {
+   "name": "mobile: 3D map zero horizontal overflow",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+  },
+  {
+   "name": "mobile: pillar snap saves position",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: route list view shows items",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: Car Memory search 4483 → BMW 5",
+   "ok": true,
+   "detail": "4483\nBMW 5 · Black\nTahrirlash\n📍 Near elevator · small scratc"
+  },
+  {
+   "name": "mobile: Learn speed levers render in Uzbek",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: offline action queues locally",
+   "ok": true,
+   "detail": "Oflayn · Navbat 2"
+  },
+  {
+   "name": "mobile: queue drains when back online",
+   "ok": true,
+   "detail": "Onlayn"
+  },
+  {
+   "name": "mobile: offline Done synced to D1",
+   "ok": true,
+   "detail": "done=2"
+  },
+  {
+   "name": "mobile: Day mode applied from Me tab",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: back to Night mode",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "mobile: Me tab zero horizontal overflow",
+   "ok": true,
+   "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+  }
+ ],
+ "console_errors": [
+  {
+   "ctx": "mobile",
+   "text": "Failed to load resource: net::ERR_FAILED",
+   "offline": true
+  },
+  {
+   "ctx": "mobile",
+   "text": "Failed to load resource: net::ERR_FAILED",
+   "offline": true
+  },
+  {
+   "ctx": "mobile",
+   "text": "Failed to load resource: net::ERR_FAILED",
+   "offline": true
+  },
+  {
+   "ctx": "mobile",
+   "text": "Failed to load resource: net::ERR_FAILED",
+   "offline": true
+  }
+ ],
+ "page_errors": [],
+ "screenshots": [
+  "downloads/nightops-v2-landing-desktop.png",
+  "downloads/nightops-v2-manager.png",
+  "downloads/nightops-v2-landing-390.png",
+  "downloads/nightops-v2-hud-390.png",
+  "downloads/nightops-v2-3d-floor.png"
+ ],
+ "ok": true
+}

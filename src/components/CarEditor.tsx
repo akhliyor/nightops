@@ -62,7 +62,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
         <div>
           <label className="label block mb-1.5">{t('cars.plate')}</label>
           <input
-            className="input text-xl font-extrabold tracking-wide"
+            className="field text-xl font-extrabold tracking-wide"
             data-testid="car-plate-input"
             placeholder={t('cars.plate_ph')}
             value={plate}
@@ -73,7 +73,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
         <div>
           <label className="label block mb-1.5">{t('cars.model')}</label>
           <input
-            className="input"
+            className="field"
             data-testid="car-model-input"
             placeholder={t('cars.model_ph')}
             value={model}
@@ -81,7 +81,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {MODEL_CHIPS.map((m) => (
-              <button key={m} onClick={() => setModel(m)} className={cls('rounded-full px-3 py-1.5 text-xs font-semibold border', model === m ? 'bg-cyan/20 border-cyan/60 text-cyan' : 'bg-surface2 border-line text-muted')}>{m}</button>
+              <button key={m} onClick={() => setModel(m)} className={cls('rounded-full px-3 py-1.5 text-xs font-semibold border', model === m ? 'bg-accent/20 border-accent/60 text-route' : 'bg-inset border-hairline text-ink2')}>{m}</button>
             ))}
           </div>
         </div>
@@ -92,7 +92,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
               <button
                 key={c.key}
                 onClick={() => setColor(c.ko)}
-                className={cls('flex items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 text-xs font-semibold border', color === c.ko ? 'border-cyan/70 bg-cyan/10 text-cyan' : 'border-line bg-surface2 text-ink')}
+                className={cls('flex items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 text-xs font-semibold border', color === c.ko ? 'border-accent/70 bg-accent/10 text-route' : 'border-hairline bg-inset text-ink')}
               >
                 <span className="w-4 h-4 rounded-full border border-white/20" style={{ background: c.hex }} />
                 {t(c.key as any)}
@@ -103,7 +103,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
         <div>
           <label className="label block mb-1.5">{t('cars.notes')}</label>
           <input
-            className="input"
+            className="field"
             data-testid="car-notes-input"
             placeholder={t('cars.notes_ph')}
             value={notes}
@@ -111,13 +111,13 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {NOTE_CHIPS.map((n) => (
-              <button key={n} onClick={() => appendNote(n)} className="rounded-full px-3 py-1.5 text-xs font-semibold border bg-surface2 border-line text-muted">{n}</button>
+              <button key={n} onClick={() => appendNote(n)} className="rounded-full px-3 py-1.5 text-xs font-semibold border bg-inset border-hairline text-ink2">{n}</button>
             ))}
           </div>
         </div>
-        {err && <p className="text-danger text-sm">{err}</p>}
+        {err && <p className="text-bad text-sm">{err}</p>}
         <div className="flex gap-2 pt-1">
-          <button className="btn-ghost flex-1" onClick={onClose}>{t('common.cancel')}</button>
+          <button className="btn-quiet flex-1" onClick={onClose}>{t('common.cancel')}</button>
           <button className="btn-primary flex-[1.4]" data-testid="car-save" onClick={save}>{t('cars.save')}</button>
         </div>
       </div>

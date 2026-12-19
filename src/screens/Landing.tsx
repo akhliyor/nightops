@@ -1,0 +1,738 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, useInView, useReducedMotion } from 'motion/react';
+import {
+  ArrowRight, BadgeCheck, Bell, Building2, Car, Check, CheckCircle2, ChevronRight, CircleDot, CloudOff,
+  Command, Compass, Crosshair, Gauge, Layers, MapPin, Merge, MessageCircle, Moon, Navigation, ParkingSquare,
+  Send, ShieldCheck, Smartphone, Sparkles, Sun, WifiOff, Zap,
+} from 'lucide-react';
+import { BrandMark, LangPill, ThemeToggle } from '../components/ui';
+import { useApp } from '../lib/store';
+import { useTheme } from '../lib/theme';
+import { cls } from '../lib/utils';
+
+const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : uz);
+
+/* ── landing copy (KO / UZ inline, zero personal data) ───────────────────── */
+export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signup') => void; onDemo: (role: 'worker' | 'manager') => void }) {
+  const { lang } = useApp();
+  const { theme } = useTheme();
+  const [scrolled, setScrolled] = useState(false);
+  const reduce = useReducedMotion();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add('landing-page');
+    return () => root.classList.remove('landing-page');
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled((window.scrollY || document.documentElement.scrollTop || 0) >= 36);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return (
+    <div id="landing-scroll" data-testid="landing" className="relative w-full overflow-x-clip bg-canvas">
+      {/* ── scroll-aware frosted glass header ── */}
+      <header
+        data-testid="landing-header"
+        data-scrolled={scrolled ? 'true' : 'false'}
+        className={cls(
+          'sticky top-0 z-40 w-full max-w-full overflow-hidden',
+          scrolled
+            ? (theme === 'dark'
+              ? 'border-b border-accent/20 bg-gradient-to-r from-[#0E1D19]/75 via-[#101816]/72 to-[#0D211C]/75 text-ink shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-2xl'
+              : 'border-b border-white/60 bg-gradient-to-r from-[#DFF1EB]/70 via-[#F7F4EE]/62 to-[#D8EFE8]/70 text-[#15201D] shadow-[0_8px_30px_rgba(14,102,85,0.12)] backdrop-blur-2xl')
+            : 'landing-nav-top backdrop-blur-xl',
+        )}
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center">
+            <BrandMark size={32} tone={scrolled ? 'auto' : 'dark'} sub={T(lang, '지하 세차 운영 OS', 'Yer osti yuvish OS')} />
+          </div>
+          <nav className="hidden items-center gap-6 text-[13px] font-semibold lg:flex" aria-label="sections">
+            <a href="#features" className="nav-link transition">{T(lang, '기능', 'Imkoniyatlar')}</a>
+            <a href="#bots" className="nav-link transition">Telegram</a>
+            <a href="#teams" className="nav-link transition">{T(lang, '팀·건물', 'Jamoalar')}</a>
+            <a href="#preview" className="nav-link transition">Demo</a>
+          </nav>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <LangPill tone={scrolled ? 'auto' : 'light'} />
+            <ThemeToggle tone={scrolled ? 'auto' : 'light'} />
+            <button
+              type="button"
+              data-testid="landing-signin"
+              onClick={() => onStart('signin')}
+              className="nav-cta tap inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold shadow-pill sm:h-10 sm:px-4 sm:text-[13px]"
+            >
+              {T(lang, '로그인', 'Kirish')}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ── 1 · hero ── */}
+      <section
+        className="relative overflow-hidden bg-[#070C14] text-white"
+        style={{ marginTop: 'calc(-56px - env(safe-area-inset-top))', paddingTop: 'calc(56px + env(safe-area-inset-top))' }}
+      >
+        <div className="pointer-events-none absolute inset-0" aria-hidden style={{ background: 'linear-gradient(135deg, #06090F 0%, #0A1220 34%, #0D2434 68%, #0C3A48 100%)' }} />
+        <div className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#10E5A3]/20 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute -right-20 -top-16 h-80 w-80 rounded-full bg-[#38BDF8]/25 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute bottom-[-120px] right-1/4 h-64 w-64 rounded-full bg-[#10E5A3]/15 blur-3xl" aria-hidden />
+
+        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-9 px-5 pb-12 pt-9 sm:px-6 md:grid-cols-[1.04fr_0.96fr] md:gap-10 md:pb-16 md:pt-14">
+          <motion.div initial={reduce ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="text-center md:text-left">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-[6px] text-[11.5px] font-semibold text-white/90 backdrop-blur">
+              <Sparkles size={12} className="text-[#7DD3FC]" />
+              {T(lang, '지하 주차장 세차 운영의 새로운 기준', 'Yer osti garaj yuvishining yangi mezoni')}
+            </span>
+            <h1 className="balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-white sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]">
+              {T(lang, '밤새 비우는 지하 주차장,', 'Tun bo‘yi garajda ishlash —')}{' '}
+              <span className="bg-gradient-to-r from-[#10E5A3] via-[#38BDF8] to-[#7DD3FC] bg-clip-text text-transparent">
+                {T(lang, '한 번에 정리되는 동선', 'bir bosishda tartib')}
+              </span>
+            </h1>
+            <p className="t-body pretty mx-auto mt-4 max-w-[520px] text-white/80 md:mx-0 md:text-[17px] md:leading-[26px]">
+              {T(
+                lang,
+                '팀장님은 카톡·문자 한 통을 붙여넣고, 작업자는 층별 3D 지도와 차량 기억(4483 = BMW 5)으로 바로 움직입니다. 오프라인 지하 B5에서도 끊기지 않습니다.',
+                "Menejer bitta Kakao/xabar matnini qo‘yadi, ishchi esa qavat-baqavat 3D xarita va mashina xotirasi (4483 = BMW 5) bilan darhol ishga tushadi. B5 da oflayn bo‘lsa ham uzilmaydi.",
+              )}
+            </p>
+
+            <div className="mt-6 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center md:justify-start">
+              <button
+                type="button"
+                data-testid="landing-demo"
+                onClick={() => onDemo('worker')}
+                className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[16px] font-bold text-[#08121C] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]"
+              >
+                <Zap size={17} /> {T(lang, '1탭 데모 시작', '1-bosishda demo')} <ArrowRight size={18} />
+              </button>
+              <button
+                type="button"
+                data-testid="landing-start"
+                onClick={() => onStart('signup')}
+                className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-[13.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+              >
+                <Sparkles size={16} className="shrink-0 text-[#7DD3FC]" />
+                {T(lang, '무료로 시작하기', 'Bepul boshlash')}
+              </button>
+            </div>
+
+            {/* social quick sign-in row */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start" data-testid="hero-social">
+              <span className="t-caption hidden text-white/60 sm:inline">{T(lang, '빠른 로그인:', 'Tez kirish:')}</span>
+              {[
+                { key: 'google', label: 'Google', glyph: <GoogleGlyph /> },
+                { key: 'kakao', label: 'KakaoTalk', glyph: <KakaoGlyph /> },
+                { key: 'telegram', label: 'Telegram', glyph: <TelegramGlyph /> },
+              ].map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  data-testid={`hero-${s.key}`}
+                  onClick={() => onStart('signin')}
+                  className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                >
+                  {s.glyph} {s.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-6 grid grid-cols-3 gap-2" data-testid="landing-pillars">
+              {[
+                [T(lang, '층별 3D 지도', 'Qavat-baqavat 3D'), T(lang, 'B5 · A04 · 12m', 'B5 · A04 · 12m'), Layers],
+                [T(lang, '차량 기억', 'Mashina xotirasi'), '4483 = BMW 5', Car],
+                [T(lang, 'B5 오프라인', 'B5 oflayn'), T(lang, '끊김 없음', 'Uzilmaydi'), WifiOff],
+              ].map(([title, sub, Icon]: any) => (
+                <div key={title} className="flex flex-col items-start gap-1.5 rounded-[15px] border border-white/15 bg-white/10 px-2.5 py-2.5 text-left backdrop-blur sm:flex-row sm:items-center sm:gap-2.5 sm:px-3">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-white/15 text-[#10E5A3] sm:h-8 sm:w-8 sm:rounded-[10px]"><Icon size={14} /></span>
+                  <span className="min-w-0">
+                    <span className="block text-[11.5px] font-bold leading-[14px] text-white sm:text-[12.5px] sm:leading-[16px]">{title}</span>
+                    <span className="block text-[10px] leading-[13px] text-white/60 sm:text-[11px] sm:leading-[15px]">{sub}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+
+          <motion.div initial={reduce ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}>
+            <HeroHudPreview />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ── ticker ── */}
+      <div className="overflow-hidden border-y border-hairline bg-card py-2.5" aria-hidden>
+        <div className="np-marquee flex w-max gap-8 whitespace-nowrap">
+          {[0, 1].map((rep) => (
+            <div key={rep} className="flex gap-8">
+              {[
+                T(lang, '층별 3D 동선', 'Qavatlab 3D marshrut'), '기스주의 · Tirnalish xavfi', 'Wax 세차 · Mum (Wax) yuvish',
+                '전체유리 · Barcha oynalar', "하단 신경 · Pastki qismiga e'tibor", "휠 집중 · Disklarga alohida e'tibor",
+                '스티커 · Stiker / Ruxsatnoma', T(lang, '점진적 배차 합치기', "Bosqichma-bosqich qo'shish"), 'Telegram Bot',
+              ].map((x) => (
+                <span key={x} className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2">
+                  <CheckCircle2 size={13} className="text-accent" /> {x}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── 2 · bento features ── */}
+      <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
+        <Reveal className="text-center">
+          <p className="t-micro text-accent">NIGHTOPS · BENTO</p>
+          <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
+            {T(lang, '현장에서 바로 쓰는 다섯 가지', 'Ish joyida darhol kerak bo‘ladigan besh narsa')}
+          </h2>
+          <p className="t-secondary mx-auto mt-2 max-w-[580px] text-ink2">
+            {T(lang, '지하 주차장은 신호도, 조명도, 종이 목록도 없습니다. NightOps는 그 환경에 맞춰 처음부터 설계됐습니다.', 'Yer osti garajda signal ham, yorug‘lik ham, qog‘oz ro‘yxat ham yo‘q. NightOps aynan shu muhit uchun yaratilgan.')}
+          </p>
+        </Reveal>
+
+        <div className="mt-6 grid grid-cols-1 gap-3.5 md:grid-cols-6 md:gap-4">
+          <Reveal delay={0.04} className="md:col-span-4">
+            <FeatureShell badge={T(lang, '층별 3D 지도', 'Qavat-baqavat 3D xarita')} icon={<Layers size={18} />}
+              title={T(lang, '층 하나만, 또렷하게', 'Bitta qavat — aniq va tiniq')}
+              desc={T(lang, 'B5 | B4 | B3 | B2 | B1 칩을 누르면 그 층만 선명한 3D로 열립니다. 구역 A–F, 기둥, 추천 동선, pulsing 작업자 점까지.', 'B5 | B4 | B3 | B2 | B1 chipini bossangiz, faqat shu qavat 3D ochiladi: A–F zonalar, ustunlar, tavsiya marshrut va pulsatsiyalanuvchi ishchi nuqtasi.')}
+              testId="feature-map">
+              <BentoMapDemo />
+            </FeatureShell>
+          </Reveal>
+
+          <Reveal delay={0.08} className="md:col-span-2">
+            <FeatureShell badge="Car Memory" icon={<Car size={18} />}
+              title="4483 = BMW 5"
+              desc={T(lang, '번호판 4자리만 입력하면 모델·색상·기스·마지막 위치가 바로 나옵니다.', 'Raqamning 4 xonasini yozsangiz, model, rang, tirnalish va oxirgi joy darhol chiqadi.')}
+              testId="feature-memory">
+              <CarMemoryDemo />
+            </FeatureShell>
+          </Reveal>
+
+          <Reveal delay={0.1} className="md:col-span-2">
+            <FeatureShell badge={T(lang, '점진적 배차 합치기', 'Bosqichma-bosqich qo‘shish')} icon={<Merge size={18} />}
+              title={T(lang, '밤새 오는 카톡을 합칩니다', 'Tun bo‘yi kelgan xabarlarni birlashtiradi')}
+              desc={T(lang, '“5층 -> 이거하고 1층 go” 같은 새 메시지를 붙여넣으면, 이미 끝낸 차는 그대로 두고 남은 동선만 다시 정렬합니다.', '“5층 -> 이거하고 1층 go” kabi yangi xabarni qo‘ysangiz, bajarilgan mashinalar tegmasdan, qolgan marshrut qayta tartiblanadi.')}
+              testId="feature-merge">
+              <MergeDemo />
+            </FeatureShell>
+          </Reveal>
+
+          <Reveal delay={0.14} className="md:col-span-2">
+            <FeatureShell badge={T(lang, 'B5 오프라인 동기화', 'B5 oflayn sinxron')} icon={<CloudOff size={18} />}
+              title={T(lang, '신호 없는 곳에서도', 'Signal yo‘q joyda ham')}
+              desc={T(lang, '완료·사진·메모는 기기에 먼저 저장되고, 연결되면 자동으로 한 번만 전송됩니다.', 'Bajarildi, rasm va eslatmalar avval qurilmaga saqlanadi, internet qaytgach avtomatik yuboriladi.')}
+              testId="feature-offline">
+              <OfflineDemo />
+            </FeatureShell>
+          </Reveal>
+
+          <Reveal delay={0.18} className="md:col-span-2">
+            <FeatureShell badge="Telegram Bot" icon={<Send size={18} />}
+              title={T(lang, '주머니 속에서 /today', 'Cho‘ntakda /today')}
+              desc={T(lang, '/today · /done · /cars 4483 — 팀장님이 보낸 새 차량과 메시지가 텔레그램으로 바로 옵니다.', '/today · /done · /cars 4483 — menejer yuborgan yangi mashina va xabarlar Telegramga darhol keladi.')}
+              testId="feature-telegram">
+              <TelegramMini />
+            </FeatureShell>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── 3 · telegram bot preview ── */}
+      <section id="bots" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
+        <Reveal>
+          <div className="hero overflow-hidden p-5 sm:p-8 md:grid md:grid-cols-[1fr_360px] md:items-center md:gap-8">
+            <div>
+              <p className="t-micro text-accent">NIGHTOPS TELEGRAM BOT</p>
+              <h2 className="mt-1 text-[25px] font-extrabold tracking-[-0.03em] sm:text-[30px]">
+                {T(lang, '앱을 열지 않아도, 한 줄이면 충분합니다', 'Ilovani ochmasangiz ham, bitta satr yetarli')}
+              </h2>
+              <p className="t-body pretty mt-2 max-w-[520px] text-ink2">
+                {T(lang, '작업자가 텔레그램을 연결하면 새 차량 배정과 팀장님 메시지가 번역과 함께 도착합니다. 지하에서 버튼 한 번으로 완료 처리.', 'Ishchi Telegramni ulasa, yangi mashina va menejer xabarlari tarjima bilan keladi. Garajda bitta tugmani bosib bajarildi.')}
+              </p>
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {[
+                  ['/today', T(lang, '다음 차 + 남은 대수', 'Keyingi mashina + qoldi')],
+                  ['/done', T(lang, '인라인 버튼 완료', 'Tugma bilan bajarish')],
+                  ['/cars 4483', T(lang, '차량 기억 조회', 'Mashina xotirasi')],
+                ].map(([cmd, desc]) => (
+                  <div key={cmd} className="card-inset p-3">
+                    <div className="font-mono text-[13px] font-bold text-accent">{cmd}</div>
+                    <div className="t-caption mt-0.5 text-ink2">{desc}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <TelegramChatMock />
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ── 4 · multi-building / multi-company ── */}
+      <section id="teams" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
+        <Reveal className="text-center">
+          <p className="t-micro text-accent">{T(lang, '1인 팀부터 대형 업체까지', '1 kishilik jamoadan yirik kompaniyagacha')}</p>
+          <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
+            {T(lang, '하나의 계정, 여러 건물·여러 팀', 'Bitta hisob, bir nechta bino va jamoa')}
+          </h2>
+        </Reveal>
+        <Reveal delay={0.06}>
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {[
+              ['유진세차', 'Yujin Auto'], ['갓차', 'Gotcha'], ['인스타워시', 'Instawash'], ['카앤피플', 'Car & People'], ['스팀닥터', 'Steam Doctor'],
+            ].map(([ko, en]) => (
+              <div key={ko} className="card flex flex-col items-center justify-center gap-0.5 px-3 py-4 text-center">
+                <span className="text-[15px] font-extrabold" lang="ko">{ko}</span>
+                <span className="t-caption text-ink3">{en}</span>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[
+              [T(lang, '대표 건물', 'Yetakchi bino'), T(lang, '해운대 두산위브더제니스', 'Haeundae Doosan We’ve Zenith'), T(lang, 'B1–B5 · 4,469면 · 구역 A–F', 'B1–B5 · 4 469 joy · A–F zonalar')],
+              [T(lang, '건물 카탈로그', 'Bino katalogi'), '12+', T(lang, '프리셋 + 직접 추가', 'tayyor + o‘zingiz qo‘shasiz')],
+              [T(lang, '작업자 초대', 'Ishchi taklifi'), 'XXX-XXX', T(lang, '6자리 초대 코드', '6 belgili taklif kodi')],
+              [T(lang, '언어', 'Tillar'), 'KO · UZ', T(lang, '한국어 · O‘zbekcha', '한국어 · O‘zbekcha')],
+            ].map(([k, v, s]) => (
+              <div key={k} className="card p-4">
+                <div className="t-micro text-ink3">{k}</div>
+                <div className="mt-1 text-[19px] font-extrabold leading-tight tracking-[-0.02em]">{v}</div>
+                <div className="t-caption mt-1 text-ink2">{s}</div>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ── 5 · final CTA ── */}
+      <section id="preview" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
+        <Reveal>
+          <div className="relative overflow-hidden rounded-card border border-accentEdge bg-gradient-to-br from-[#08121C] via-[#15494C] to-[#1E6F73] px-6 py-10 text-center text-white shadow-hero sm:px-10">
+            <div className="pointer-events-none absolute inset-0 opacity-40" aria-hidden style={{ background: 'radial-gradient(500px 200px at 20% 0%, rgba(56,189,248,.35), transparent 70%), radial-gradient(400px 200px at 90% 100%, rgba(16,229,163,.28), transparent 70%)' }} />
+            <h2 className="relative text-[27px] font-extrabold tracking-[-0.03em] sm:text-[34px]">
+              {T(lang, '오늘 밤 첫 차부터 NightOps와', 'Bugun tundagi birinchi mashinadan NightOps bilan')}
+            </h2>
+            <p className="relative mx-auto mt-2 max-w-[520px] text-[15px] text-white/80">
+              {T(lang, '로그인 없이 1탭 데모로 먼저 체험해 보세요. 팀장님·작업자 화면을 바로 오갈 수 있습니다.', 'Ro‘yxatdan o‘tmasdan 1 bosishda demoni sinab ko‘ring — menejer va ishchi ekranlarini darhol almashtirasiz.')}
+            </p>
+            <div className="relative mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row">
+              <button type="button" data-testid="cta-demo-worker" onClick={() => onDemo('worker')} className="tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[15px] font-bold text-[#08121C]">
+                <Zap size={17} /> {T(lang, '작업자 데모', 'Ishchi demo')}
+              </button>
+              <button type="button" data-testid="cta-demo-manager" onClick={() => onDemo('manager')} className="tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-[15px] font-semibold text-white backdrop-blur">
+                <Command size={17} /> {T(lang, '팀장님 데모', 'Menejer demo')}
+              </button>
+            </div>
+            <button type="button" onClick={() => onStart('signin')} className="relative mt-4 text-[13px] font-semibold text-[#7DD3FC] underline underline-offset-4">
+              {T(lang, 'Google · KakaoTalk · Telegram으로 로그인', 'Google · KakaoTalk · Telegram bilan kirish')}
+            </button>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ── footer ── */}
+      <footer className="mt-12 border-t border-hairline bg-card">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-9 sm:px-6 md:grid-cols-[1.1fr_1.4fr]">
+          <div>
+            <BrandMark size={34} sub={T(lang, '지하 세차 운영 OS', 'Yer osti yuvish OS')} />
+            <p className="t-secondary pretty mt-3 max-w-[360px] text-ink2">
+              {T(lang, 'NightOps — 지하 주차장 출장 세차팀을 위한 오프라인 우선 동선·배차·차량 기억 앱. 한국어와 우즈벡어로.', 'NightOps — yer osti garajlarda yuvish jamoalari uchun oflayn marshrut, topshiriq va mashina xotirasi ilovasi. Koreyscha va o‘zbekcha.')}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="chip chip-grey"><ShieldCheck size={12} /> HTTPS · TLS</span>
+              <span className="chip chip-grey"><MapPin size={12} /> Busan · Korea</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-6 text-[13px] sm:grid-cols-3">
+            <div>
+              <p className="t-micro text-ink3">NightOps</p>
+              <div className="mt-2 flex flex-col items-start gap-2 text-ink2">
+                <a href="#features" className="tap">{T(lang, '기능', 'Imkoniyatlar')}</a>
+                <a href="#bots" className="tap">Telegram Bot</a>
+                <a href="#teams" className="tap">{T(lang, '건물·팀', 'Binolar va jamoalar')}</a>
+              </div>
+            </div>
+            <div>
+              <p className="t-micro text-ink3">{T(lang, '시작하기', 'Boshlash')}</p>
+              <div className="mt-2 flex flex-col items-start gap-2 text-ink2">
+                <button type="button" onClick={() => onStart('signup')} className="tap">{T(lang, '무료 시작', 'Bepul boshlash')}</button>
+                <button type="button" onClick={() => onStart('signin')} className="tap">{T(lang, '로그인', 'Kirish')}</button>
+                <button type="button" onClick={() => onDemo('manager')} className="tap">{T(lang, '팀장님 데모', 'Menejer demo')}</button>
+              </div>
+            </div>
+            <div>
+              <p className="t-micro text-ink3">{T(lang, '안내', 'Ma’lumot')}</p>
+              <div className="mt-2 flex flex-col gap-2 text-ink2">
+                <span>{T(lang, '개인정보 최소 수집', 'Minimal ma’lumot')}</span>
+                <span>{T(lang, '사진은 비공개 저장', 'Rasmlar yopiq saqlanadi')}</span>
+                <span>{T(lang, '데모 데이터는 세션별 격리', 'Demo ma’lumotlar alohida')}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-hairline px-5 py-4 text-center text-[11.5px] text-ink3">
+          © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha 전용', '한국어 · O‘zbekcha uchun')}
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/* ── reveal wrapper ── */
+function Reveal({ children, delay = 0, className }: { children: React.ReactNode; delay?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-60px' });
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      ref={ref}
+      className={className}
+      initial={reduce ? false : { opacity: 0, y: 20 }}
+      animate={inView ? { opacity: 1, y: 0 } : {}}
+      transition={{ duration: 0.55, delay, ease: [0.16, 1, 0.3, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function FeatureShell({ badge, icon, title, desc, children, testId }: { badge: string; icon: React.ReactNode; title: string; desc: string; children: React.ReactNode; testId?: string }) {
+  return (
+    <div className="card flex h-full flex-col gap-3 p-4 sm:p-5" data-testid={testId}>
+      <div className="flex items-center gap-2">
+        <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-accentSoft text-accent">{icon}</span>
+        <span className="t-micro text-accent">{badge}</span>
+      </div>
+      <div>
+        <h3 className="t-headline">{title}</h3>
+        <p className="t-secondary pretty mt-1 text-ink2">{desc}</p>
+      </div>
+      <div className="mt-auto">{children}</div>
+    </div>
+  );
+}
+
+/* ── interactive hero HUD preview (tap Done → next car) ── */
+const PREVIEW_CARS = [
+  { floor: 'B5', pillar: 'A04', plate: '4483', model: 'BMW 5 · Black', tagKo: '기스주의', tagUz: 'Tirnalish xavfi', tone: 'bad', eta: '12m' },
+  { floor: 'B5', pillar: 'B19', plate: '58로 7000', model: 'Grandeur · White', tagKo: 'Wax 세차', tagUz: 'Mum (Wax) yuvish', tone: 'warn', eta: '18m' },
+  { floor: 'B4', pillar: 'F69', plate: '4483', model: 'BMW 5 · Black', tagKo: '전체유리', tagUz: 'Barcha oynalar', tone: 'blue', eta: '14m' },
+  { floor: 'B4', pillar: 'C23', plate: '5721', model: 'Sonata · Grey', tagKo: '휠 집중', tagUz: "Disklarga alohida e'tibor", tone: 'blue', eta: '16m' },
+  { floor: 'B3', pillar: 'D15', plate: '9027', model: 'K5 · Blue', tagKo: '스티커', tagUz: 'Stiker / Ruxsatnoma', tone: 'grey', eta: '13m' },
+];
+
+function HeroHudPreview() {
+  const { lang } = useApp();
+  const [idx, setIdx] = useState(0);
+  const [done, setDone] = useState(0);
+  const car = PREVIEW_CARS[idx % PREVIEW_CARS.length];
+  const total = PREVIEW_CARS.length;
+  const next = () => { setIdx((v) => (v + 1) % total); setDone((d) => Math.min(total, d + 1)); };
+
+  return (
+    <div className="relative mx-auto w-full max-w-[420px]" data-testid="hero-hud-preview">
+      <div className="absolute -inset-3 rounded-[34px] bg-white/10 blur-2xl" aria-hidden />
+      <div className="relative overflow-hidden rounded-[28px] border border-white/20 bg-[#0E151E] p-4 text-white shadow-[0_30px_70px_-24px_rgba(0,0,0,.8)] sm:p-5">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#10E5A3]">
+            <span className="pulse-ring inline-block h-1.5 w-1.5 rounded-full bg-[#10E5A3]" /> {T(lang, '다음 차량', 'Keyingi mashina')}
+          </span>
+          <span className="num rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/80">{done}/{total}</span>
+        </div>
+
+        <div className="mt-3 flex items-end gap-2.5">
+          <span className="num text-[40px] font-extrabold leading-none tracking-[-0.04em] text-[#10E5A3] sm:text-[44px]">{car.floor} · {car.pillar}</span>
+        </div>
+        <div className="num mt-1 text-[56px] font-black leading-[0.95] tracking-[-0.05em] sm:text-[64px]">{car.plate}</div>
+
+        <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
+          <Car size={15} className="shrink-0 text-[#10E5A3]" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-bold">{car.model}</div>
+            <div className="text-[11px] text-white/50">{T(lang, '차량 기억에서 자동 표시', 'Mashina xotirasidan avtomatik')}</div>
+          </div>
+          <Check size={15} className="text-[#10E5A3]" />
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <span className={cls('chip', car.tone === 'bad' ? 'bg-[#F43F5E]/15 text-[#FB7185]' : car.tone === 'warn' ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : car.tone === 'blue' ? 'bg-[#10E5A3]/15 text-[#10E5A3]' : 'bg-white/10 text-white/75')}>
+            <span lang="ko">{car.tagKo}</span>
+            {lang === 'uz' && <span className="opacity-80">· {car.tagUz}</span>}
+          </span>
+          <span className="chip bg-white/10 text-white/70"><Gauge size={12} /> ≈ {car.eta}</span>
+        </div>
+
+        {/* mini floor strip */}
+        <div className="mt-3 grid grid-cols-5 gap-1.5">
+          {['B5', 'B4', 'B3', 'B2', 'B1'].map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => {
+                const i = PREVIEW_CARS.findIndex((c) => c.floor === f);
+                if (i >= 0) setIdx(i);
+              }}
+              className={cls('tap rounded-xl border px-1 py-1.5 text-center', f === car.floor ? 'border-[#10E5A3] bg-[#10E5A3]/20 text-[#7DD3FC]' : 'border-white/10 bg-white/5 text-white/55')}
+            >
+              <span className="num block text-[12px] font-extrabold leading-none">{f}</span>
+              <span className="mt-1 block text-[9px] leading-none opacity-75">{PREVIEW_CARS.filter((c) => c.floor === f).length} {T(lang, '대', 'ta')}</span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          data-testid="preview-done"
+          onClick={next}
+          className="tap mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#10E5A3] text-[16px] font-extrabold text-[#06201F] shadow-[0_10px_24px_-12px_rgba(16,229,163,.85)]"
+        >
+          <CheckCircle2 size={19} /> {T(lang, '완료 → 다음 차', 'Bajarildi → Keyingi')}
+        </button>
+        <p className="mt-2 text-center text-[11px] text-white/45">{T(lang, '눌러서 직접 체험해 보세요 — 실제 앱과 동일한 흐름입니다.', 'Bosing va sinab ko‘ring — ilovadagi kabi ishlaydi.')}</p>
+      </div>
+    </div>
+  );
+}
+
+/* ── bento demos ── */
+function BentoMapDemo() {
+  const { lang } = useApp();
+  const [floor, setFloor] = useState('B5');
+  const floors: Record<string, Array<{ code: string; plate: string; status: 'next' | 'queued' | 'done' }>> = {
+    B5: [{ code: 'A04', plate: '4483', status: 'next' }, { code: 'B19', plate: '58로 7000', status: 'queued' }, { code: 'A22', plate: '3824', status: 'done' }],
+    B4: [{ code: 'F69', plate: '4483', status: 'next' }, { code: 'C23', plate: '5721', status: 'queued' }, { code: 'F60', plate: '1120', status: 'queued' }],
+    B3: [{ code: 'C08', plate: '9027', status: 'queued' }],
+    B2: [{ code: 'E03', plate: '6634', status: 'queued' }],
+    B1: [{ code: 'A11', plate: '7719', status: 'queued' }],
+  };
+  const zones = ['A', 'B', 'C', 'D', 'E', 'F'];
+  return (
+    <div className="card-inset p-3" data-testid="bento-map">
+      <div className="mb-2 flex gap-1.5 overflow-x-auto scrollbar-none">
+        {Object.keys(floors).map((f) => (
+          <button
+            key={f}
+            type="button"
+            data-testid={`bento-floor-${f}`}
+            onClick={() => setFloor(f)}
+            className={cls('tap min-w-[52px] shrink-0 rounded-[13px] border px-2.5 py-1.5 text-center', floor === f ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink')}
+          >
+            <span className="num block text-[13px] font-extrabold leading-none">{f}</span>
+            <span className="num mt-0.5 block text-[9.5px] leading-none opacity-70">{floors[f].length}대</span>
+          </button>
+        ))}
+      </div>
+      <div className="relative overflow-hidden rounded-[16px] border border-hairline bg-[#0C121C] p-3">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {zones.map((z, i) => (
+            <div key={z} className="relative flex h-[74px] flex-col justify-between rounded-[10px] border border-[#38BDF8]/40 bg-[#0E2B3B] p-1.5">
+              <span className="text-[13px] font-extrabold text-[#7DD3FC]">{z}</span>
+              <div className="flex flex-wrap gap-1">
+                {floors[floor].filter((j) => j.code[0] === z).map((j) => (
+                  <span
+                    key={j.code}
+                    className={cls(
+                      'inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold',
+                      j.status === 'next' ? 'bg-[#10E5A3] text-[#04201F] shadow-[0_0_0_3px_rgba(16,229,163,.28)]' : j.status === 'done' ? 'bg-[#10E5A3]/25 text-[#9FE8C4]' : 'bg-white/10 text-white/80',
+                    )}
+                  >
+                    <span>{j.code}</span><span className="truncate">{j.plate}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-between text-[10.5px] text-white/55">
+          <span className="inline-flex items-center gap-1"><Navigation size={11} className="text-[#38BDF8]" /> {T(lang, '추천 동선: A04 → B19 → A22', 'Marshrut: A04 → B19 → A22')}</span>
+          <span className="inline-flex items-center gap-1"><CircleDot size={11} className="text-[#38BDF8]" /> {T(lang, '내 위치', 'Mening joyim')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CarMemoryDemo() {
+  const { lang } = useApp();
+  const [q, setQ] = useState('4483');
+  const cars: Record<string, { model: string; color: string; note: string; scratch: boolean }> = {
+    '4483': { model: 'BMW 5', color: 'Black', note: T(lang, '엘리베이터 옆 · 뒤 범퍼 미세 기스', 'Lift yonida · orqa bamperda kichik tirnalish'), scratch: true },
+    '587000': { model: 'Grandeur', color: 'White', note: T(lang, '램프 입구 근처', 'Rampa kirishida'), scratch: false },
+    '3824': { model: 'Kia K5', color: 'Grey', note: T(lang, '기둥 옆 · 좁음', 'Ustun yonida · tor'), scratch: false },
+  };
+  const key = Object.keys(cars).find((k) => k.includes(q.replace(/[^0-9]/g, ''))) || (q ? '' : '4483');
+  const car = key ? cars[key] : null;
+  return (
+    <div className="card-inset p-3" data-testid="bento-memory">
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        inputMode="numeric"
+        className="num field text-center text-[22px] font-extrabold tracking-[0.12em]"
+        aria-label="plate digits"
+        maxLength={6}
+      />
+      <div className="mt-2 min-h-[92px] rounded-[16px] border border-hairline bg-card p-3">
+        {car ? (
+          <>
+            <div className="flex items-center justify-between">
+              <span className="t-headline">{car.model}</span>
+              <span className="chip chip-grey">{car.color}</span>
+            </div>
+            <p className="t-caption mt-1.5 text-ink2">{car.note}</p>
+            {car.scratch && <span className="chip chip-bad mt-2">⚠ {T(lang, '기스주의 · Tirnalish xavfi', '기스주의 · Tirnalish xavfi')}</span>}
+          </>
+        ) : (
+          <p className="t-caption pt-5 text-center text-ink3">{T(lang, '4자리를 입력해 보세요 (예: 4483)', '4 xonani yozib ko‘ring (masalan: 4483)')}</p>
+        )}
+      </div>
+      <div className="mt-2 flex gap-1.5">
+        {['4483', '587000', '3824'].map((p) => (
+          <button key={p} type="button" onClick={() => setQ(p)} className="chip chip-grey tap">{p}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MergeDemo() {
+  const { lang } = useApp();
+  const [step, setStep] = useState(0);
+  const lines = ['5층 -> 이거하고 1층 go', '5층 D12 9090 기스주의', '1층 C07 5512 Wax 세차'];
+  return (
+    <div className="card-inset p-3" data-testid="bento-merge">
+      <div className="rounded-[13px] border border-hairline bg-card p-3 font-mono text-[11.5px] leading-[18px] text-ink2">
+        {lines.slice(0, step + 1).map((l) => <div key={l}>{l}</div>)}
+        {step === 0 && <div className="text-ink3">…</div>}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <button type="button" data-testid="bento-merge-next" onClick={() => setStep((s) => Math.min(lines.length, s + 1))} className="btn-ghost">
+          <Merge size={14} /> {step >= lines.length ? T(lang, '완료', 'Tayyor') : T(lang, '붙여넣기', 'Qo‘yish')}
+        </button>
+        <span className="t-caption ml-auto text-ink3">{T(lang, '완료된 차는 그대로', 'Bajarilganlar tegmasdan')}</span>
+      </div>
+      <div className="mt-2 space-y-1.5">
+        {step >= lines.length ? (
+          <>
+            <div className="flex items-center gap-2 rounded-xl border border-good/30 bg-goodSoft px-2.5 py-2 text-[11.5px] font-semibold text-good"><CheckCircle2 size={13} /> B5 D12 · 9090 · {T(lang, '+1대 추가', '+1 mashina')}</div>
+            <div className="flex items-center gap-2 rounded-xl border border-good/30 bg-goodSoft px-2.5 py-2 text-[11.5px] font-semibold text-good"><CheckCircle2 size={13} /> B1 C07 · 5512 · Wax · {T(lang, '+1대 추가', '+1 mashina')}</div>
+            <div className="t-caption text-ink3">{T(lang, '이미 완료된 4483(B5 A04)은 그대로 유지', 'Bajarilgan 4483 (B5 A04) o‘zgarmadi')}</div>
+          </>
+        ) : (
+          <div className="t-caption text-ink3">{T(lang, '새 카톡을 붙여넣으면 남은 동선만 다시 정렬됩니다.', 'Yangi xabarni qo‘ysangiz, faqat qolgan marshrut qayta tartiblanadi.')}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OfflineDemo() {
+  const { lang } = useApp();
+  const [off, setOff] = useState(true);
+  const [queued, setQueued] = useState(1);
+  return (
+    <div className="card-inset p-3" data-testid="bento-offline">
+      <div className="flex items-center justify-between">
+        <span className={cls('chip', off ? 'chip-warn' : 'chip-good')}>
+          {off ? <><WifiOff size={12} /> {T(lang, '오프라인 · 대기 {n}', 'Oflayn · navbat {n}')}</> : <><CheckCircle2 size={12} /> {T(lang, '온라인 · 동기화됨', 'Onlayn · sinxron')}</>}
+        </span>
+        <button type="button" data-testid="bento-offline-toggle" onClick={() => { setOff((v) => !v); if (off) setQueued(0); }} className="btn-ghost text-[12px]">
+          {off ? T(lang, '신호 켜기', 'Signalni yoqish') : T(lang, '끊기', 'Uzish')}
+        </button>
+      </div>
+      <div className="mt-2.5 space-y-1.5">
+        {[ 'B5 A04 4483 · Done', 'Photo before · 2.1 MB', 'Note · 기스주의' ].map((row, i) => (
+          <div key={row} className={cls('flex items-center justify-between rounded-xl border px-2.5 py-2 text-[11.5px] font-semibold', off ? 'border-hairline bg-card text-ink2' : 'border-good/30 bg-goodSoft text-good')}>
+            <span className="num truncate">{row}</span>
+            <span>{off ? <span className="num text-warn">⏳ {i + 1}</span> : <Check size={13} />}</span>
+          </div>
+        ))}
+      </div>
+      <div className="bar mt-2.5"><i style={{ width: off ? `${34 + queued * 20}%` : '100%' }} /></div>
+    </div>
+  );
+}
+
+function TelegramMini() {
+  const { lang } = useApp();
+  return (
+    <div className="card-inset p-3 font-mono text-[11px] leading-[17px]" data-testid="bento-telegram">
+      <div className="rounded-xl rounded-bl-sm bg-card px-2.5 py-2 text-ink2"><span className="font-bold text-accent">/today</span> → B5 · A04 · 4483</div>
+      <div className="mt-1.5 rounded-xl rounded-bl-sm bg-card px-2.5 py-2 text-ink2"><span className="font-bold text-accent">/cars 4483</span> → BMW 5 · Black</div>
+      <div className="mt-1.5 ml-auto w-fit rounded-xl rounded-br-sm bg-accent px-2.5 py-2 text-white">✅ {T(lang, '완료', 'Bajarildi')}</div>
+    </div>
+  );
+}
+
+function TelegramChatMock() {
+  const { lang } = useApp();
+  const rows: Array<{ side: 'in' | 'out'; ko?: string; uz?: string }> = [
+    { side: 'in', ko: '/today', uz: '/today' },
+    { side: 'out', ko: '🎯 B5 · A04 — 4483\n🚗 BMW 5 · Black\n⚠️ 기스주의 · Tirnalish xavfi\n📊 2 / 12 완료 · 10대 남음', uz: '🎯 B5 · A04 — 4483\n🚗 BMW 5 · Black\n⚠️ Tirnalish xavfi\n📊 2 / 12 bajarildi · 10 ta qoldi' },
+    { side: 'in', ko: '✅ 완료', uz: '✅ Bajarildi' },
+    { side: 'out', ko: '🎯 B5 · B19 — 58로 7000\n🚗 Grandeur · White\n✦ Wax 세차 · Mum (Wax) yuvish', uz: '🎯 B5 · B19 — 58로 7000\n🚗 Grandeur · White\n✦ Mum (Wax) yuvish' },
+  ];
+  return (
+    <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-[26px] border border-hairline bg-card shadow-lift" data-testid="telegram-preview">
+      <div className="flex items-center gap-2.5 border-b border-hairline bg-inset px-3.5 py-3">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-white"><Send size={16} /></span>
+        <div>
+          <div className="text-[13.5px] font-extrabold leading-tight">NightOps Bot</div>
+          <div className="t-caption text-accent">@nightops_uz_bot</div>
+        </div>
+      </div>
+      <div className="space-y-2 bg-canvas p-3.5">
+        {rows.map((r, i) => (
+          <div key={i} className={cls('max-w-[86%] whitespace-pre-line rounded-2xl px-3 py-2 text-[12px] leading-[17px]', r.side === 'in' ? 'ml-auto rounded-br-sm bg-accent text-white' : 'rounded-bl-sm border border-hairline bg-card text-ink')}>
+            {r.side === 'in' ? (lang === 'ko' ? r.ko : r.uz) : (
+              <>
+                <span lang="ko">{lang === 'uz' && r.ko?.includes('Tirnalish') ? r.uz : r.ko}</span>
+              </>
+            )}
+          </div>
+        ))}
+        <div className="flex gap-1.5">
+          <span className="chip chip-blue">✅ {T(lang, '완료', 'Bajarildi')}</span>
+          <span className="chip chip-grey">🔄 {T(lang, '새로고침', 'Yangilash')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── brand glyphs ── */
+function GoogleGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-.9 8-2.8l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.3 14.4a7.2 7.2 0 0 1 0-4.7V6.6H1.3a12 12 0 0 0 0 10.8l4-3Z" />
+      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3c.9-2.8 3.6-4.8 6.7-4.8Z" />
+    </svg>
+  );
+}
+export function KakaoGlyph({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <rect width="24" height="24" rx="7" fill="#FEE500" />
+      <path fill="#191600" d="M12 5.5c-3.6 0-6.5 2.3-6.5 5.2 0 1.8 1.1 3.4 2.9 4.4l-.7 2.3c-.1.3.2.5.4.3l2.7-1.8c.4.1.8.1 1.2.1 3.6 0 6.5-2.3 6.5-5.2S15.6 5.5 12 5.5Z" />
+    </svg>
+  );
+}
+export function TelegramGlyph({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="11" fill="#2AABEE" />
+      <path fill="#fff" d="M6.2 11.8l9.7-3.8c.5-.2.9.1.8.9l-1.6 7.7c-.1.5-.4.6-.9.4l-2.6-1.9-1.3 1.2c-.1.1-.3.3-.6.3l.2-2.7 4.9-4.4c.2-.2 0-.3-.3-.1l-6 3.8-2.6-.8c-.6-.2-.6-.5.3-.6Z" />
+    </svg>
+  );
+}

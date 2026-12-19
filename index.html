@@ -1,19 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#0B0F14" />
+    <meta name="theme-color" content="#090D14" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="NightOps" />
-    <meta name="description" content="NightOps — underground car-wash operations: 3D garage routing, dispatch, car memory, offline-first 4-language crew app." />
+    <meta name="description" content="NightOps — 지하 주차장 출장 세차팀을 위한 층별 3D 동선, 차량 기억, 오프라인 우선 운영 앱. 한국어 · O‘zbekcha." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <title>NightOps — Underground Car-Wash Ops</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/icons/nightops-logo-256.png" />
+    <title>NightOps — 지하 세차 운영</title>
+    <script>
+      // Set the theme before first paint so night mode never flashes white.
+      try {
+        var t = localStorage.getItem('nightops.theme.v2');
+        document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+      } catch (e) {}
+    </script>
   </head>
-  <body class="bg-obsidian text-ink antialiased">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

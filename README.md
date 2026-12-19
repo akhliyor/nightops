@@ -1,103 +1,90 @@
-# NightOps — Underground Car-Wash Operations PWA
+# NightOps v2 — 지하 세차 운영 (Underground Car-Wash Operations)
 
-**Live:** https://nightops.useclasspilot.com
+**Live:** https://nightops.useclasspilot.com · **Repo:** https://github.com/abdulhamidovahliyor0222-svg/nightops
 
-NightOps is a full-stack, offline-first, 4-language (**KO / UZ / EN / RU**) multi-tenant operations app for Korean apartment & commercial-building visit car-wash crews. Managers paste raw Korean iMessage/Kakao dispatch texts; workers get a pillar-exact route on an interactive **Three.js 3D B1–B5 garage map**, a dark-garage HUD, a persistent **Car Memory** bank, and step-by-step SOPs — everything working in basement dead zones via IndexedDB + service worker.
+NightOps is an offline-first operations PWA for Korean apartment & commercial-building visit car-wash crews — rebuilt to **v2** with Iqra-grade Apple-craft restraint and a **Nocturnal Precision** palette (Midnight Slate `#090D14` / `#111824` + Electric Mint `#10E5A3` + Ice Cyan `#38BDF8` + Amber/Coral caution pills at night; Cool Alabaster `#F4F7FA` + Deep Navy `#0F172A` + Emerald/Cobalt by day). Interface is **한국어 · O'zbekcha only** — every key is typed complete in both languages.
 
-The flagship seeded building is **해운대 두산위브더제니스 (B1–B5)** (154,007 m² residential + 22,543 m² commercial, 4,469 spaces, zones A–F), with 11 more Korean complex presets and custom-building onboarding.
-
-## Feature map
+## What ships in v2
 
 | Area | What ships |
 |---|---|
-| Onboarding | Language picker (한국어 / Oʻzbekcha / English / Русский) → role (팀장님 Manager / 작업자 Worker) → company (presets 유진세차 · 갓차 · 인스타워시 · 카앤피플 · 스팀닥터 or custom crew) → building (Zenith + 11 presets or custom N-floor building) → name → **1-tap Demo Mode**. Worker invite-code join (`XXX-XXX`). |
-| Worker 5 tabs | **Today / HUD** (giant `B5 · A04` + plate, Car Memory auto-fill, warning pills, original Korean + translation, `Done → Next Car`, `Not Found`, `Skip`, `Issue`, pace & ETA, undo), **Route** (3D map + list, Pillar Snap, GPS/compass, distance + arrow, re-sort from here), **Cars** (searchable Car Memory, add/edit/notes/scratch history), **Learn** (10-step exterior, 6-step interior, steam, 5-step safety, 11 speed levers, 15 Korean phrase cards with Web Speech TTS), **Me** (stats, language switch, role switch, sync queue). |
-| Manager 5 tabs | **Dispatch** (paste → auto-parse → editable car cards → route policy → save), **Live** (polling every 10 s, worker pace/ETA, Not-Found/Issue alerts with Car-Memory-prefilled 1-tap reply, shift summary copy, close shift), **Buildings** (portfolio switcher, add building, 3D map + drag/resize **Calibrator** saved to D1), **Quality** (photo proof viewer, scratch/issue records, 5 Korean resident notice templates auto-filled from a car), **Team** (roster, invite code + rotate, pace table, CSV settlement export & Korean settlement text). |
-| 3D map | Three.js stacked B1–B5 slabs, Zone A–F blocks with pillar ticks, car pins colored by status, glowing route line, pulsing next-car ring and worker dot, tap-floor to explode/focus, orbit + pinch/zoom, floor chips, and a Canvas-2D isometric fallback for devices without WebGL. |
-| Hybrid location | `navigator.geolocation` (live GPS when above ground) + `DeviceOrientationEvent` compass heading + **Pillar Snap** (floor → zone → pillar) with live distance and directional arrow to the next car. |
-| Routing | Zero-backtrack optimizer: floor sequence (B5→B1 default or my floor), serpentine zone/pillar order, nearest-neighbor from the worker's snapped pillar, 2-opt local pass, floor-transition walking estimates. |
-| Offline-first | `public/sw.js` app-shell/runtime cache + IndexedDB (`kv` snapshot, FIFO `ops` queue with `client_uuid` idempotency and client timestamps, pending photo blobs). Every worker action succeeds offline and auto-syncs on reconnect; header pill shows `Online / Offline · Queued (N)`. |
-| 4-language | Every UI string is typed against the Korean base dictionary (`src/i18n/messages.ts`) — TypeScript fails the build if any of the 4 locales misses a key. SOPs, phrasing, speed manual and notices are localized in `src/shared/content.ts`. Notes/instructions use a 3-layer translation: **glossary canonicalization** (`src/shared/glossary.ts`) → **D1 cache** (`translations_cache`) → **Workers AI Llama 3.3** with a regex guard that preserves pillar/plate/floor codes. Original Korean is always shown beside the translation. |
-| Photos | Worker camera capture (`before` / `after` / `scratch` / `issue`) queued as blobs in IndexedDB, uploaded to **R2** (`nightops-photos`) with per-session access via `/api/photos/:id/file?token=…`. |
-| Multi-tenancy | Every tenant gets its own `company_id`; buildings are shared catalog rows or custom; sessions carry `company_id + building_slug + role`. Invite codes are per company+building. |
+| **Brand** | Locked 3D Glass Floors + Emerald Beacon mark (`public/icons/nightops-logo.png` → navbar badge, favicon, PWA icons) + matching original `public/icons/icon.svg` (3 stacked isometric floor diamonds + emerald beacon). |
+| **Landing (`/`)** | Scroll-aware frosted-glass header (logo badge, `KO | UZ`, Day/Night toggle, `Kirish`), deep-slate hero with a **touchable Next-Car HUD preview** + 1-tap Demo CTAs, marquee ticker, **interactive Bento** (floor-by-floor 3D preview, Car Memory `4483 = BMW 5`, incremental Kakao/iMessage merge, B5 offline queue, Telegram bot), **Telegram Bot preview** chat, multi-company / multi-building showcase, CTA + footer. Zero personal data. |
+| **Auth** | Real accounts — **Google OAuth**, **KakaoTalk OAuth** (`/api/auth/kakao` + callback), **1-tap native Telegram sign-in** (`/api/auth/telegram-init` → `t.me/<bot>?start=login_<code>` → `/api/auth/telegram-poll` → `?tg_login=`), **1-Tap Demo** (Worker / Manager) and invite-code join. Google + Kakao redirect URIs registered for `nightops.useclasspilot.com`; Telegram needs a dedicated bot token (see below). |
+| **Onboarding** | Company (유진세차 · 갓차 · 인스타워시 · 카앤피플 · 스팀닥터 or custom 1–3 person crew) → Building (해운대 두산위브더제니스 B1–B5 + 11 catalog buildings or custom N-floor) → Role (팀장님 Manager / 작업자 Worker) → Name. Sessions are linked to the signed-in account and resumed on next login. |
+| **Floor-by-Floor 3D Map** | Prominent floor chips (`B5 | B4 | B3 | B2 | B1` with done/total counts) render **only the active floor** in crisp 3D: Zone A–F lanes, pillar ticks, zone letters, glowing walking route (Ice Cyan), high-contrast car pins, pulsing Electric-Mint worker dot, orbit + pinch/zoom, tap-pin inspection, SVG fallback. |
+| **Worker tabs** | **Bugun / HUD** (giant `B5 · A04` + plate, Car Memory auto-fill, KO original note + accurate Uzbek translation, live manager message banner, `Bajarildi → Keyingi`, photo before/after, not found/skip/issue, undo), **Marshrut** (3D map + Hybrid Positioning: GPS + compass + Pillar Snap; distance/arrow card; re-sort from here), **Mashinalar** (Car Memory), **O'rganish** (SOPs, 11 speed levers, KO/UZ phrases with TTS), **Profilim** (stats, Day/Night, KO/UZ, Telegram link, sync, role switch, leave). |
+| **Manager tabs** | **Topshiriq** (paste → auto-parse → route policy → save; **Incremental Merge** panel: paste a new Kakao/iMessage mid-shift, new cars are appended and only the remaining route is re-optimized — completed cars are never touched), **Jonli** (live board, worker cards, alerts with reply, **direct messaging / new-car drop** to a worker with automatic Uzbek translation and Telegram push), **Binolar** (portfolio + floor-by-floor map + 3D-style drag Calibrator), **Sifat** (photo proofs, scratch cases, resident notices KO + UZ), **Jamoa** (invite code, roster, settlement CSV/text). |
+| **Incremental merge API** | `POST /api/shifts/:id/merge` — parses new text, de-dupes against active jobs, appends new cars (`source: dispatch_parse`), reroutes only queued/in-progress jobs after the untouched set, logs a `new_car` message and pushes to the assigned worker's Telegram. Shared logic in `src/shared/route.ts#mergeRemainingRoute` (unit-tested). |
+| **Live messaging** | `GET/POST /api/messages` — `messages` table rows with `to_session_id`, `translations_json` (`{ko, uz}`), `read_by_worker`; worker HUD shows a dismissible banner with Korean original + Uzbek translation; manager thread polls `/api/live` every 8 s. Offline messages queue through the IndexedDB outbox. |
+| **Telegram bot** | `POST /api/telegram/webhook` — `/start` (incl. `login_<code>` 1-tap auth and `link_<token>` session link), `/today`, `/done`, `/cars <plate>`, inline callbacks (`done:<jobId>`, `today`). Manager messages/new cars push automatically to linked worker chats. Configured via `TELEGRAM_BOT_TOKEN` + `TELEGRAM_BOT_USERNAME` (do **not** reuse `@iqra_uz_bot`'s webhook — create a dedicated `@nightops_uz_bot` token and call `setWebhook` to `https://nightops.useclasspilot.com/api/telegram/webhook`). |
+| **Offline-first** | `public/sw.js` v2 app-shell/runtime cache + IndexedDB snapshot & FIFO `ops` queue (`client_uuid` idempotency) + pending photo blobs; everything works in B5 and drains once back online. |
+| **Translations** | Glossary (canonical tag wording: `기스주의 → Tirnalish xavfi`, `Wax 세차 → Mum (Wax) yuvish`, `전체유리 → Barcha oynalar`, `하단 신경 → Pastki qismiga e'tibor`, `휠 집중 → Disklarga alohida e'tibor`, `스티커 → Stiker / Ruxsatnoma` …) → D1 cache → Workers AI (Llama 3.3) with code-preservation guard. Original Korean is always shown alongside Uzbek. |
+| **Photos** | Camera capture (`before` / `after` / `scratch` / `issue`) queued in IndexedDB → R2 `nightops-photos`, session-scoped downloads. |
 
 ## Stack
 
-- **Frontend:** React 18 + Vite 6 + TypeScript + Tailwind CSS + Three.js + `idb` + Inter/Noto Sans KR (bundled for offline). PWA manifest + service worker.
-- **Backend:** one Cloudflare Worker (`worker/src/index.ts`) serving `/api/*` and the built SPA via Workers Static Assets — **D1** (`nightops-db`), **R2** (`nightops-photos`), **Workers AI** (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`), custom domain `nightops.useclasspilot.com`.
+- **Frontend:** React 18 + Vite 6 + TypeScript + Tailwind + `motion` + `lucide-react` + Three.js + `idb`; Inter Variable + Noto Sans KR bundled for offline; PWA manifest + service worker.
+- **Backend:** Cloudflare Worker `nightops` (`worker/src/index.ts`) serving `/api/*` + built assets — **D1** `nightops-db` (migrations `0001_init.sql`, `0002_v2.sql`), **R2** `nightops-photos`, **Workers AI**, custom domain `nightops.useclasspilot.com`.
 - **Shared domain code** used by client, worker and tests: `src/shared/{parser,route,glossary,catalog,content,types}.ts`.
-
-## Repository layout
-
-```
-src/
-  shared/        parser.ts · route.ts · glossary.ts · catalog.ts · content.ts · types.ts
-  i18n/          messages.ts (KO base + UZ/EN/RU typed complete)
-  lib/           db.ts (IndexedDB) · queue.ts · api.ts · store.tsx · hooks.ts · utils.ts
-  components/    Map3D.tsx · Calibrator.tsx · ParsePanel.tsx · CarEditor.tsx · ui.tsx
-  screens/       Onboarding.tsx · worker/{Today,Route,Cars,Learn,Me}Tab.tsx
-                 manager/{Dispatch,Live,Buildings,Quality,Team}Tab.tsx
-public/          sw.js · manifest.webmanifest · icons/
-worker/          src/index.ts · migrations/0001_init.sql
-tests/           parser.test.ts · route.test.ts · queue.test.ts (Vitest)
-scripts/         qa_live.py (Playwright live QA) · qa-results.json
-wrangler.toml    Worker + D1 + R2 + AI + assets + custom domain
-```
 
 ## Development
 
 ```bash
 npm install
-npm run dev          # Vite dev server on :5173 (proxies /api → :8787)
-wrangler dev         # Worker + D1/R2/AI emulation on :8787
-npm run test         # Vitest unit tests (parser, route optimizer, offline queue)
+npm run dev          # Vite dev server :5173 (proxies /api → :8787)
+npm test             # Vitest: parser, route optimizer, merge routing, offline queue, KO/UZ completeness (29 tests)
 npm run typecheck
 npm run build        # tsc -b && vite build → dist/
+npx tsc --noEmit -p worker/tsconfig.json
+npm run deploy       # build + wrangler deploy (Worker + assets + custom domain)
+npx wrangler d1 migrations apply nightops-db --remote
 ```
 
-### Database
+### Worker secrets / vars
 
-```bash
-wrangler d1 migrations apply nightops-db --remote
-```
-
-Tables: `companies`, `buildings`, `company_buildings`, `invite_codes`, `sessions`, `shifts`, `jobs`, `vehicles`, `vehicle_notes`, `job_photos`, `messages`, `translations_cache`, `op_log` (see `worker/migrations/0001_init.sql`).
-
-### Deploy
-
-```bash
-npm run deploy       # vite build && wrangler deploy (Worker + assets + custom domain)
-```
+| Name | Purpose |
+|---|---|
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth (Web client shared with `classpilot-515604`; redirect URI `https://nightops.useclasspilot.com/api/auth/google/callback`) |
+| `KAKAO_CLIENT_ID` (var) / `KAKAO_CLIENT_SECRET` | KakaoTalk OAuth (redirect URI `https://nightops.useclasspilot.com/api/auth/kakao/callback`) |
+| `SESSION_SECRET` | HMAC key for login session hashes |
+| `TELEGRAM_BOT_TOKEN` | Dedicated NightOps bot (not set yet — create `@nightops_uz_bot`, set secret, then register the webhook) |
+| `APP_BASE_URL`, `TELEGRAM_BOT_USERNAME`, `KAKAO_CLIENT_ID` | vars in `wrangler.toml` |
 
 ### Live QA
 
 ```bash
-python3 scripts/qa_live.py
+python3 scripts/qa_v2_live.py   # headless Chromium (CHROME_BIN) against the live site
 ```
 
-Runs headless Chromium (Playwright) against https://nightops.useclasspilot.com across mobile **390×844** and desktop **1440×900**:
-onboarding, 4-language rendering, invite-code join, iMessage paste parsing, HUD, offline toggle → queue → offline reload → online drain, Car Memory persistence (D1), Three.js 3D map + floor focus, Pillar Snap, manager Dispatch/Live/Calibrator/Quality/Team, Not-Found alert → manager reply → translated worker banner, 1-tap Demo Mode + role switch.
-It asserts **zero page errors, zero console errors outside the intentional offline window, and zero horizontal overflow**, and writes the screenshots:
+Covers desktop **1440×900** and mobile **390×844**: Landing (KO/UZ, Day/Night, hero HUD tap, Bento floor focus, anchor alignment), Auth (Google/Kakao/Telegram sheet/Demo), Demo Worker HUD + live message banner, Done → Next, Floor-by-Floor 3D map + floor chips, Pillar Snap, route list, Car Memory search, Learn, offline queue → drain → D1 sync, Me tab theme, Demo Manager incremental merge, live message thread, cross-session manager→worker message via invite-code join. Asserts **zero page errors, zero console errors outside the offline window, zero horizontal overflow** and writes `qa-results-v2.json` + the screenshots in `downloads/`:
 
-- `downloads/nightops-live-worker-390.png`
-- `downloads/nightops-live-3d-map.png`
-- `downloads/nightops-live-manager.png`
-- `downloads/nightops-live-manager-alert.png`
+- `downloads/nightops-v2-landing-desktop.png`
+- `downloads/nightops-v2-landing-390.png`
+- `downloads/nightops-v2-hud-390.png`
+- `downloads/nightops-v2-3d-floor.png`
+- `downloads/nightops-v2-manager.png`
 
-## API surface (Worker)
+## API surface
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/health` · `GET /api/catalog` | health + preset catalog |
-| `POST /api/onboard` · `POST /api/join` | tenant/session creation (demo:true seeds Zenith shift + Car Memory) |
-| `GET /api/state` | session, company, portfolio buildings, active building, latest shift + jobs, vehicles, photo metas |
-| `POST /api/sync` | idempotent batch drain of queued ops (`job_event`, `shift_save`, `vehicle_save`, `vehicle_note`, `message`, `photo_meta`, `calibration`) with `op_log` dedupe |
-| `POST /api/translate` | glossary → D1 cache → Workers AI (with code-preservation guard) |
-| `GET /api/live` · `GET /api/team` | live shift board + worker pace; roster + settlement stats |
-| `POST /api/photos` · `GET /api/photos/:id/file` | R2 upload/download scoped by session token |
-| `POST /api/buildings` · `POST /api/session/building` · `POST /api/invites/rotate` | custom building, building switch, invite rotation |
-| `POST /api/shift/close` · `POST /api/jobs/:id/reply` | close shift, manager reply |
+| `GET /api/health` · `GET /api/catalog` · `GET /api/auth/config` | health, catalog, auth capabilities |
+| `GET /api/auth/google` · `/api/auth/google/callback` | Google OAuth → `/?auth=ok&token=…` |
+| `GET /api/auth/kakao` · `/api/auth/kakao/callback` | KakaoTalk OAuth → `/?auth=ok&token=…` |
+| `POST /api/auth/telegram-init` · `GET /api/auth/telegram-poll` | 1-tap Telegram app sign-in |
+| `GET /api/auth/me` · `POST /api/auth/logout` | account session + resumes latest workspace |
+| `POST /api/onboard` · `POST /api/join` | tenant/session creation (demo seeds Zenith shift, Car Memory, inbox message); join by invite code |
+| `GET /api/state` · `POST /api/sync` | full snapshot (incl. messages) + idempotent offline op drain |
+| `POST /api/shifts/:id/merge` | **incremental shift merge** (append + reroute remaining only) |
+| `GET /api/messages` · `POST /api/messages` | **live messaging** (translated, Telegram push) |
+| `POST /api/telegram/webhook` · `POST /api/telegram/link` | bot commands / callbacks · session link deep link |
+| `POST /api/translate` | glossary → cache → Workers AI (uz) |
+| `GET /api/live` · `GET /api/team` | live board + messages, roster + settlement stats |
+| `POST /api/photos` · `GET /api/photos/:id/file` | R2 upload / session-scoped download |
+| `POST /api/buildings` · `POST /api/session/building` · `POST /api/invites/rotate` | custom building, switch active building, rotate invite |
+| `POST /api/shift/close` · `POST /api/jobs/:id/reply` | close shift, reply on a job |
 
 ## Privacy
 
-This is a public-ready B2B product: no personal data is hardcoded anywhere in code, seed data or placeholders. Plates and vehicle notes are scoped per company + building; photos live in private R2 and are only served to an authenticated session of the owning company; demo tenants are isolated per session.
+Public-ready product: no personal data is hardcoded in code, seed data, screenshots or placeholders. Plates and vehicle notes are scoped per company + building; photos live in private R2 and are served only to a session of the owning company; demo tenants are isolated per session.

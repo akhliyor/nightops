@@ -3,61 +3,63 @@ import type { Lang, TagDef, TagKey } from './types';
 // ── Layer 1: canonical wash-domain glossary (0 latency, deterministic) ────────
 export const TAG_DEFS: Record<TagKey, TagDef> = {
   scratch_caution: {
-    key: 'scratch_caution', ko: '기스주의', uz: 'Chizilishdan ehtiyot', en: 'Scratch caution', ru: 'Осторожно, царапины',
+    key: 'scratch_caution', ko: '기스주의', uz: 'Tirnalish xavfi',
     extra_sec: 60, photos: 4, color: 'red', icon: '⚠',
   },
   wax: {
-    key: 'wax', ko: 'Wax 세차', uz: 'Mumli yuvish', en: 'Wax wash', ru: 'Мойка с воском',
+    key: 'wax', ko: 'Wax 세차', uz: 'Mum (Wax) yuvish',
     extra_sec: 240, photos: 2, color: 'amber', icon: '✦',
   },
   sticker: {
-    key: 'sticker', ko: '스티커', uz: 'Stiker', en: 'Sticker', ru: 'Наклейка',
+    key: 'sticker', ko: '스티커', uz: 'Stiker / Ruxsatnoma',
     extra_sec: 90, photos: 2, color: 'slate', icon: '◆',
   },
   all_glass: {
-    key: 'all_glass', ko: '전체유리', uz: 'Barcha oynalar', en: 'All glass', ru: 'Всё стекло',
+    key: 'all_glass', ko: '전체유리', uz: 'Barcha oynalar',
     extra_sec: 120, photos: 1, color: 'cyan', icon: '◈',
   },
   glass_coating: {
-    key: 'glass_coating', ko: '유리막 · 발수', uz: 'Shisha qoplamasi', en: 'Glass sealant', ru: 'Антидождь',
+    key: 'glass_coating', ko: '유리막 · 발수', uz: 'Shisha qoplamasi · Suv qaytarish',
     extra_sec: 180, photos: 1, color: 'cyan', icon: '◇',
   },
   lower_body: {
-    key: 'lower_body', ko: '하단 신경', uz: 'Pastki qism', en: 'Lower body', ru: 'Нижняя часть',
+    key: 'lower_body', ko: '하단 신경', uz: "Pastki qismiga e'tibor",
     extra_sec: 90, photos: 2, color: 'emerald', icon: '▾',
   },
   wheel: {
-    key: 'wheel', ko: '휠 집중', uz: 'Gʻildirak', en: 'Wheel focus', ru: 'Колёса',
+    key: 'wheel', ko: '휠 집중', uz: "Disklarga alohida e'tibor",
     extra_sec: 150, photos: 2, color: 'violet', icon: '◎',
   },
   interior: {
-    key: 'interior', ko: '실내', uz: 'Ichki qism', en: 'Interior', ru: 'Салон',
+    key: 'interior', ko: '실내', uz: 'Salon (ichki qism)',
     extra_sec: 600, photos: 4, color: 'amber', icon: '▣',
   },
   trunk: {
-    key: 'trunk', ko: '트렁크', uz: 'Bagaj', en: 'Trunk', ru: 'Багажник',
+    key: 'trunk', ko: '트렁크', uz: 'Bagaj',
     extra_sec: 120, photos: 1, color: 'slate', icon: '▭',
   },
   mats: {
-    key: 'mats', ko: '매트', uz: 'Gilamchalar', en: 'Mats', ru: 'Коврики',
+    key: 'mats', ko: '매트', uz: 'Gilamchalar',
     extra_sec: 60, photos: 1, color: 'slate', icon: '▬',
   },
   key_handover: {
-    key: 'key_handover', ko: '키 전달', uz: 'Kalit topshirish', en: 'Key handover', ru: 'Передача ключа',
+    key: 'key_handover', ko: '키 전달', uz: 'Kalit topshirish',
     extra_sec: 60, photos: 1, color: 'cyan', icon: '⚿',
   },
   ev_caution: {
-    key: 'ev_caution', ko: '전기차 주의', uz: 'EV ehtiyot', en: 'EV caution', ru: 'Осторожно, электромобиль',
+    key: 'ev_caution', ko: '전기차 주의', uz: 'Elektr mashina — ehtiyot',
     extra_sec: 30, photos: 0, color: 'emerald', icon: 'ϟ',
   },
   cannot_locate: {
-    key: 'cannot_locate', ko: '못찾음', uz: 'Topilmadi', en: 'Cannot locate', ru: 'Не найдено',
+    key: 'cannot_locate', ko: '못찾음', uz: 'Topilmadi',
     extra_sec: 0, photos: 0, color: 'red', icon: '?',
   },
 };
 
 export function tagLabel(key: TagKey, lang: Lang): string {
-  return TAG_DEFS[key]?.[lang] ?? key;
+  const def = TAG_DEFS[key];
+  if (!def) return key;
+  return lang === 'uz' ? `${def.ko} · ${def.uz}` : def.ko;
 }
 
 // Korean tokens → canonical tag
@@ -85,93 +87,134 @@ export function matchTags(text: string): TagKey[] {
   return out;
 }
 
-// Layer-1 exact phrase translations (KO → UZ/EN/RU) for frequent field notes
-export const PHRASE_GLOSSARY: Record<string, Record<Exclude<Lang, 'ko'>, string>> = {
-  '기스주의': { uz: 'Chizilishdan ehtiyot boʻling — sekin ishlang', en: 'Scratch caution — work gently', ru: 'Осторожно, царапины — работайте аккуратно' },
-  '기스 조심': { uz: 'Chizilishdan ehtiyot boʻling', en: 'Watch for scratches', ru: 'Осторожно, царапины' },
-  'wax 세차': { uz: 'Mumli yuvish', en: 'Wax wash', ru: 'Мойка с воском' },
-  '왁스': { uz: 'Mum', en: 'Wax', ru: 'Воск' },
-  '전체유리': { uz: 'Barcha oynalar', en: 'All glass', ru: 'Всё стекло' },
-  '전체유리신경': { uz: 'Barcha oynalarga eʼtibor bering', en: 'Pay attention to all glass', ru: 'Внимательно протрите всё стекло' },
-  '하단 신경': { uz: 'Pastki qismga eʼtibor bering', en: 'Pay attention to the lower body', ru: 'Внимание на нижнюю часть кузова' },
-  '하단': { uz: 'Pastki qism', en: 'Lower body', ru: 'Нижняя часть' },
-  '휠 휠 휠 신경': { uz: 'Gʻildiraklarga alohida eʼtibor bering', en: 'Focus carefully on the wheels', ru: 'Уделите особое внимание колёсам' },
-  '휠 신경': { uz: 'Gʻildiraklarga eʼtibor bering', en: 'Pay attention to the wheels', ru: 'Внимание на колёса' },
-  '스티커': { uz: 'Stiker', en: 'Sticker', ru: 'Наклейка' },
-  '이거하고 1층 go': { uz: 'Shundan keyin B1 ga oʻting', en: 'Do this, then go to B1', ru: 'Сделайте это, затем на B1' },
-  '공간 좁음': { uz: 'Joy tor', en: 'Tight space', ru: 'Тесно' },
-  '차 없음': { uz: 'Mashina yoʻq', en: 'Car not there', ru: 'Машины нет' },
-  '오염 심함': { uz: 'Juda iflos', en: 'Heavily dirty', ru: 'Сильное загрязнение' },
-  'bmw 5 검은색': { uz: 'BMW 5, qora', en: 'BMW 5, black', ru: 'BMW 5, чёрный' },
-  '검은색': { uz: 'Qora', en: 'Black', ru: 'Чёрный' },
-  '흰색': { uz: 'Oq', en: 'White', ru: 'Белый' },
-  '은색': { uz: 'Kumush', en: 'Silver', ru: 'Серебристый' },
-  '회색': { uz: 'Kulrang', en: 'Grey', ru: 'Серый' },
-  '파란색': { uz: 'Koʻk', en: 'Blue', ru: 'Синий' },
-  '빨간색': { uz: 'Qizil', en: 'Red', ru: 'Красный' },
-  '엘리베이터 옆': { uz: 'Lift yonida', en: 'Next to the elevator', ru: 'Рядом с лифтом' },
-  '램프 근처': { uz: 'Rampa yaqinida', en: 'Near the ramp', ru: 'Возле рампы' },
-  '기둥 가림': { uz: 'Ustun orqasida', en: 'Behind the pillar', ru: 'За колонной' },
-  '작은 차': { uz: 'Kichik mashina', en: 'Small car', ru: 'Маленькая машина' },
-  '차 키 있음': { uz: 'Kalit mashinada', en: 'Key is in the car', ru: 'Ключ в машине' },
+/* Layer-1 exact phrase translations (KO → UZ). Every tag's canonical wording matches TAG_DEFS. */
+export const PHRASE_GLOSSARY: Record<string, string> = {
+  '기스주의': "Tirnalish xavfi — ehtiyot bo'lib ishlang",
+  '기스 조심': "Tirnalish xavfi — ehtiyot bo'ling",
+  '기스 조심하세요': "Tirnalish xavfi — ehtiyot bo'ling",
+  '조심하세요': "ehtiyot bo'ling",
+  '해주세요': 'iltimos',
+  '기스': "Tirnalish xavfi",
+  'wax 세차': 'Mum (Wax) yuvish',
+  '왁스': 'Mum (Wax)',
+  'Wax': 'Mum (Wax) yuvish',
+  '전체유리': 'Barcha oynalar',
+  '전체유리신경': "Barcha oynalarga e'tibor bering",
+  '하단 신경': "Pastki qismiga e'tibor",
+  '하단': "Pastki qism",
+  '휠 휠 휠 신경': "Disklarga alohida e'tibor bering",
+  '휠 집중': "Disklarga alohida e'tibor",
+  '휠 신경': "Disklarga e'tibor bering",
+  '휠': 'Disk',
+  '스티커': 'Stiker / Ruxsatnoma',
+  '유리막': 'Shisha qoplamasi',
+  '발수': 'Suv qaytarish',
+  '실내': 'Salon (ichki qism)',
+  '트렁크': 'Bagaj',
+  '매트': 'Gilamchalar',
+  '전기차 주의': 'Elektr mashina — ehtiyot',
+  '이거하고 1층 go': "Shundan keyin B1 ga o'ting",
+  '이거하고': "Shundan keyin",
+  '공간 좁음': 'Joy tor',
+  '차 없음': 'Mashina yo\'q',
+  '오염 심함': 'Juda iflos',
+  'bmw 5 검은색': 'BMW 5, qora',
+  '검은색': 'Qora',
+  '흰색': 'Oq',
+  '은색': 'Kumush',
+  '회색': 'Kulrang',
+  '파란색': "Ko'k",
+  '빨간색': 'Qizil',
+  '엘리베이터 옆': 'Lift yonida',
+  '램프 근처': 'Rampa yaqinida',
+  '기둥 가림': 'Ustun orqasida',
+  '작은 차': 'Kichik mashina',
+  '차 키 있음': 'Kalit mashinada',
+  '근처': 'yaqinida',
+  '뒤': 'orqasida',
+  '앞': 'oldida',
+  '옆': 'yonida',
+  '차량': 'mashina',
+  '기둥': 'ustun',
+  '층': 'qavat',
+  '문의': 'so‘rov',
+  '사진': 'rasm',
 };
 
 // Word-level fallback dictionary for unmatched Korean notes
-export const WORD_GLOSSARY: Record<string, Record<Exclude<Lang, 'ko'>, string>> = {
-  '기스': { uz: 'chizilish', en: 'scratch', ru: 'царапина' },
-  '주의': { uz: 'ehtiyot', en: 'caution', ru: 'осторожно' },
-  '신경': { uz: 'eʼtibor', en: 'attention', ru: 'внимание' },
-  '휠': { uz: 'gʻildirak', en: 'wheel', ru: 'колесо' },
-  '하단': { uz: 'pastki qism', en: 'lower body', ru: 'нижняя часть' },
-  '유리': { uz: 'oyna', en: 'glass', ru: 'стекло' },
-  '전체': { uz: 'barcha', en: 'all', ru: 'всё' },
-  '왁스': { uz: 'mum', en: 'wax', ru: 'воск' },
-  '세차': { uz: 'yuvish', en: 'wash', ru: 'мойка' },
-  '스티커': { uz: 'stiker', en: 'sticker', ru: 'наклейка' },
-  '실내': { uz: 'salon', en: 'interior', ru: 'салон' },
-  '트렁크': { uz: 'bagaj', en: 'trunk', ru: 'багажник' },
-  '매트': { uz: 'gilamcha', en: 'mat', ru: 'коврик' },
-  '키': { uz: 'kalit', en: 'key', ru: 'ключ' },
-  '옆': { uz: 'yonida', en: 'next to', ru: 'рядом' },
-  '근처': { uz: 'yaqinida', en: 'near', ru: 'возле' },
-  '뒤': { uz: 'orqasida', en: 'behind', ru: 'сзади' },
-  '앞': { uz: 'oldida', en: 'in front', ru: 'спереди' },
-  '없음': { uz: 'yoʻq', en: 'none', ru: 'нет' },
-  '좁음': { uz: 'tor', en: 'tight', ru: 'тесно' },
-  '심함': { uz: 'juda iflos', en: 'heavy', ru: 'сильное' },
-  '검은색': { uz: 'qora', en: 'black', ru: 'чёрный' },
-  '흰색': { uz: 'oq', en: 'white', ru: 'белый' },
-  '은색': { uz: 'kumush', en: 'silver', ru: 'серебристый' },
-  '회색': { uz: 'kulrang', en: 'grey', ru: 'серый' },
-  '빨간색': { uz: 'qizil', en: 'red', ru: 'красный' },
-  '파란색': { uz: 'koʻk', en: 'blue', ru: 'синий' },
+export const WORD_GLOSSARY: Record<string, string> = {
+  '기스': 'tirnalish xavfi',
+  '주의': 'ehtiyot',
+  '조심': 'ehtiyot',
+  '조심하세요': "ehtiyot bo'ling",
+  '해주세요': 'iltimos',
+  '신경': "e'tibor",
+  '휠': 'disk',
+  '하단': 'pastki qism',
+  '하부': 'pastki qism',
+  '유리': 'oyna',
+  '전체': 'barcha',
+  '왁스': 'mum (wax)',
+  '세차': 'yuvish',
+  '스티커': 'stiker / ruxsatnoma',
+  '실내': 'salon',
+  '트렁크': 'bagaj',
+  '매트': 'gilamcha',
+  '키': 'kalit',
+  '옆': 'yonida',
+  '근처': 'yaqinida',
+  '뒤': 'orqasida',
+  '앞': 'oldida',
+  '없음': "yo'q",
+  '좁음': 'tor',
+  '심함': 'juda iflos',
+  '검은색': 'qora',
+  '흰색': 'oq',
+  '은색': 'kumush',
+  '회색': 'kulrang',
+  '빨간색': 'qizil',
+  '파란색': "ko'k",
+  '차': 'mashina',
+  '기둥': 'ustun',
+  '층': 'qavat',
+  '이동': "o'tish",
+  '완료': 'bajarildi',
+  '시작': 'boshlandi',
+  '잠시만': 'biroz kuting',
+  '감사합니다': 'rahmat',
+  '죄송합니다': 'kechirasiz',
+  '안녕하세요': 'assalomu alaykum',
+  '부탁': 'iltimos',
 };
 
-/** Layer-1 local translation. Returns null when the text is not fully covered. */
+/** Layer-1 local translation. Returns covered=false when the text is not fully covered. */
 export function glossaryTranslate(text: string, target: Lang): { text: string; covered: boolean } {
   if (target === 'ko') return { text, covered: true };
   const clean = text.trim();
   if (!clean) return { text: '', covered: true };
   const lower = clean.toLowerCase();
-  if (PHRASE_GLOSSARY[lower]?.[target]) return { text: PHRASE_GLOSSARY[lower][target], covered: true };
-  if (PHRASE_GLOSSARY[clean]?.[target]) return { text: PHRASE_GLOSSARY[clean][target], covered: true };
+  const lookup = (s: string) => PHRASE_GLOSSARY[s] ?? PHRASE_GLOSSARY[s.toLowerCase()];
+  const direct = lookup(clean);
+  if (direct) return { text: direct, covered: true };
+  void lower;
   // note segments joined by · (e.g. "스티커 · 하단 신경 · 휠 휠 휠 신경") → translate each exact segment
   if (clean.includes('·')) {
     const segs = clean.split('·').map((sg) => sg.trim()).filter(Boolean);
     if (segs.length > 1) {
-      const tr = segs.map((sg) => PHRASE_GLOSSARY[sg.toLowerCase()]?.[target] ?? PHRASE_GLOSSARY[sg]?.[target]);
+      const tr = segs.map((sg) => lookup(sg));
       if (tr.every(Boolean)) return { text: tr.join(' · '), covered: true };
     }
   }
+  // Korean floor shorthand "5층" → "5-qavat"
+  const norm = clean.replace(/(\d+)\s*층/g, '$1-qavat');
   // token-by-token
-  const tokens = clean.split(/\s+/);
+  const tokens = norm.split(/\s+/);
   let matched = 0;
   const out: string[] = [];
   for (const tok of tokens) {
     const bare = tok.replace(/[.,!?~]+$/g, '');
-    const w = WORD_GLOSSARY[bare]?.[target] ?? WORD_GLOSSARY[bare.toLowerCase()]?.[target];
-    if (w) { matched++; out.push(w); }
-    else out.push(tok);
+    const w = WORD_GLOSSARY[bare] ?? WORD_GLOSSARY[bare.toLowerCase()];
+    if (w) { matched++; out.push(w); } else out.push(tok);
   }
   const covered = matched > 0 && matched >= Math.ceil(tokens.length * 0.5);
   return { text: out.join(' '), covered };

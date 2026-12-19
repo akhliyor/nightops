@@ -1,6 +1,6 @@
-/* NightOps service worker — app-shell + runtime cache. API requests are never cached (IndexedDB queue handles that). */
-const CACHE = 'nightops-shell-v1';
-const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+/* NightOps v2 service worker — app-shell + runtime cache. API requests are never cached (IndexedDB queue handles that). */
+const CACHE = 'nightops-shell-v2';
+const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/nightops-logo-256.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -40,19 +40,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (hashed JS/CSS/3D chunks/icons): cache-first, then network + cache.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/sw.js') {
+  // Hashed build assets: cache-first. Icons/fonts: stale-while-revalidate.
+  const isAsset = url.pathname.startsWith('/assets/');
+  if (isAsset) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
-          }
-          return res;
-        });
-      }),
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined); }
+        return res;
+      })),
     );
+    return;
   }
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined); }
+        return res;
+      })
+      .catch(() => caches.match(req)),
+  );
 });

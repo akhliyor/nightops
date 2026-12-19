@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import type { Lang, TagKey } from '../shared/types';
 import { TAG_DEFS } from '../shared/glossary';
 import { cls } from '../lib/utils';
 import { useApp } from '../lib/store';
+import { useTheme } from '../lib/theme';
 
 export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg' }: {
   open: boolean; onClose: () => void; title?: React.ReactNode; children: React.ReactNode; maxW?: string;
@@ -15,12 +17,12 @@ export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg' }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className={cls('relative w-full glass border border-line rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] overflow-y-auto no-scrollbar animate-riseIn', maxW)}>
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="text-lg font-bold">{title}</div>
-          <button className="btn-ghost !min-h-[40px] !px-3 text-sm" onClick={onClose} aria-label="close">✕</button>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className={cls('glassbar relative max-h-[88vh] w-full animate-riseIn overflow-y-auto rounded-t-card border p-5 shadow-lift scrollbar-none sm:rounded-card', maxW)}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="t-headline min-w-0 truncate">{title}</div>
+          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2" onClick={onClose} aria-label="close">✕</button>
         </div>
         {children}
       </div>
@@ -28,20 +30,27 @@ export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg' }: {
   );
 }
 
+const TAG_COLORS: Record<string, string> = {
+  red: 'bg-badSoft text-bad',
+  amber: 'chip-warn',
+  violet: 'bg-accentSoft text-accent',
+  cyan: 'bg-accentSoft text-accent',
+  emerald: 'bg-goodSoft text-good',
+  slate: 'bg-inset text-ink2',
+};
+
+/** Tag pill — Korean label is always shown; Uzbek label follows when lang=uz. */
 export function TagPill({ tag, lang, size = 'sm' }: { tag: TagKey; lang: Lang; size?: 'sm' | 'md' }) {
   const def = TAG_DEFS[tag];
   if (!def) return null;
-  const colors: Record<string, string> = {
-    red: 'bg-danger/15 text-danger border-danger/40',
-    amber: 'bg-amber/15 text-amber border-amber/40',
-    violet: 'bg-violet/15 text-violet border-violet/40',
-    cyan: 'bg-cyan/15 text-cyan border-cyan/40',
-    emerald: 'bg-emerald/15 text-emerald border-emerald/40',
-    slate: 'bg-white/10 text-ink/80 border-white/15',
-  };
   return (
-    <span className={cls('chip border', colors[def.color] || colors.slate, size === 'md' && 'text-sm px-3.5 py-1.5')}>
-      <span aria-hidden>{def.icon}</span>{def[lang]}
+    <span
+      data-testid={`tag-${tag}`}
+      className={cls('chip', TAG_COLORS[def.color] || TAG_COLORS.slate, size === 'md' && 'px-3 py-1.5 text-[13px]')}
+    >
+      <span aria-hidden>{def.icon}</span>
+      <span className="font-bold" lang="ko">{def.ko}</span>
+      {lang === 'uz' && def.uz !== def.ko ? <span className="opacity-85">· {def.uz}</span> : null}
     </span>
   );
 }
@@ -59,33 +68,84 @@ export function OnlinePill({ compact = false }: { compact?: boolean }) {
     <span
       data-testid="online-pill"
       className={cls(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap',
-        !online ? 'bg-amber/15 text-amber border-amber/40' : queueCount > 0 ? 'bg-cyan/15 text-cyan border-cyan/40' : 'bg-emerald/15 text-emerald border-emerald/35',
+        'chip whitespace-nowrap',
+        !online ? 'chip-warn' : queueCount > 0 ? 'chip-blue' : 'chip-good',
       )}
     >
-      <span className={cls('w-1.5 h-1.5 rounded-full', !online ? 'bg-amber' : queueCount > 0 ? 'bg-cyan animate-pulse' : 'bg-emerald')} />
+      <span className={cls('h-1.5 w-1.5 rounded-full', !online ? 'bg-warn' : queueCount > 0 ? 'bg-accent' : 'bg-good')} />
       {compact ? (!online ? 'Offline' : queueCount > 0 ? `${queueCount}` : 'On') : label}
     </span>
   );
 }
 
+/** 1-tap Day / Night toggle (default Soft Obsidian, wipe reveal from the toggle). */
+export function ThemeToggle({ className, tone = 'auto' }: { className?: string; tone?: 'auto' | 'light' }) {
+  const { theme, toggle } = useTheme();
+  const button = (
+    <button
+      type="button"
+      data-testid="theme-toggle"
+      aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
+      onClick={(e) => toggle({ x: e.clientX, y: e.clientY })}
+      className={cls(
+        'tap grid h-9 w-9 shrink-0 place-items-center rounded-full',
+        tone === 'light' ? 'border border-white/25 bg-white/10 text-white' : 'nav-pill text-ink',
+        className,
+      )}
+    >
+      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  );
+  return button;
+}
+
+/** KO | UZ pill switch */
+export function LangPill({ tone = 'auto', onChange }: { tone?: 'auto' | 'light'; onChange?: () => void }) {
+  const { lang, setLang } = useApp();
+  return (
+    <div
+      role="group"
+      aria-label="Til / 언어"
+      data-testid="lang-pill"
+      className={cls('flex h-9 shrink-0 items-center rounded-full p-0.5', tone === 'light' ? 'border border-white/25 bg-white/10 text-white' : 'nav-pill')}
+    >
+      {(['ko', 'uz'] as Lang[]).map((l) => (
+        <button
+          key={l}
+          type="button"
+          data-testid={`lang-${l}`}
+          aria-pressed={lang === l}
+          onClick={() => { setLang(l); onChange?.(); }}
+          className={cls(
+            'tap h-8 rounded-full px-2.5 text-[11.5px] font-bold transition',
+            lang === l && 'bg-accent text-white',
+            tone === 'light' && lang === l && 'bg-white/25',
+            lang !== l && 'opacity-70',
+          )}
+        >
+          <span className="sm:hidden">{l.toUpperCase()}</span>
+          <span className="hidden sm:inline">{l === 'ko' ? '한국어' : "O'zbekcha"}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function LangSwitch({ onChange }: { onChange?: () => void }) {
   const { lang, setLang } = useApp();
-  const langs: Lang[] = ['ko', 'uz', 'en', 'ru'];
-  const names: Record<Lang, string> = { ko: '한국어', uz: 'Oʻzbekcha', en: 'English', ru: 'Русский' };
   return (
     <div className="grid grid-cols-2 gap-2">
-      {langs.map((l) => (
+      {(['ko', 'uz'] as Lang[]).map((l) => (
         <button
           key={l}
           data-testid={`lang-${l}`}
           onClick={() => { setLang(l); onChange?.(); }}
           className={cls(
-            'btn justify-between border',
-            lang === l ? 'bg-cyan/15 border-cyan/60 text-cyan' : 'bg-surface2 border-line text-ink',
+            'tap flex min-h-[48px] items-center justify-between rounded-btn border px-4 text-[15px] font-semibold',
+            lang === l ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink',
           )}
         >
-          <span>{names[l]}</span>
+          <span>{l === 'ko' ? '한국어' : "O'zbekcha"}</span>
           <span className="text-[11px] font-bold opacity-70">{l.toUpperCase()}</span>
         </button>
       ))}
@@ -95,10 +155,10 @@ export function LangSwitch({ onChange }: { onChange?: () => void }) {
 
 export function Stat({ label, value, accent, sub }: { label: string; value: React.ReactNode; accent?: string; sub?: string }) {
   return (
-    <div className="card-flat p-3">
-      <div className="label">{label}</div>
-      <div className={cls('text-2xl font-extrabold tabular mt-1', accent || 'text-ink')}>{value}</div>
-      {sub ? <div className="text-[11px] text-muted mt-0.5">{sub}</div> : null}
+    <div className="card-inset p-3.5">
+      <div className="t-micro text-ink3">{label}</div>
+      <div className={cls('num mt-1 text-2xl font-extrabold tracking-tight', accent || 'text-ink')}>{value}</div>
+      {sub ? <div className="t-caption mt-0.5 text-ink2">{sub}</div> : null}
     </div>
   );
 }
@@ -107,27 +167,53 @@ export function Toast() {
   const { toast } = useApp();
   if (!toast) return null;
   return (
-    <div className="fixed left-0 right-0 bottom-24 z-[100] flex justify-center px-4 pointer-events-none">
-      <div className="glass border border-line rounded-2xl px-4 py-3 text-sm font-semibold shadow-card animate-riseIn max-w-sm text-center">
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[100] flex justify-center px-4">
+      <div data-testid="toast" className="glassbar max-w-sm animate-riseIn rounded-2xl border px-4 py-3 text-center text-sm font-semibold shadow-pill">
         {toast}
       </div>
     </div>
   );
 }
 
-export function Logo({ size = 34 }: { size?: number }) {
+export function Logo({ size = 34, tone = 'auto' }: { size?: number; tone?: 'auto' | 'dark' }) {
+  void tone;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden>
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#22D3EE" /><stop offset="1" stopColor="#22C55E" />
-        </linearGradient>
-      </defs>
-      <rect x="4" y="4" width="56" height="56" rx="16" fill="#0F1620" stroke="url(#lg)" strokeWidth="2.5" />
-      <path d="M16 38 L24 26 L32 38 Z" fill="none" stroke="url(#lg)" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M28 44 L38 30 L48 44 Z" fill="none" stroke="url(#lg)" strokeWidth="2.5" strokeLinejoin="round" opacity="0.9" />
-      <circle cx="46" cy="20" r="3.2" fill="#22C55E" />
-    </svg>
+    <span
+      className="inline-flex shrink-0 overflow-hidden rounded-[12px] shadow-[0_6px_18px_-8px_rgba(0,0,0,.6)] ring-1 ring-white/10"
+      style={{ width: size, height: size }}
+    >
+      <img
+        src="/icons/nightops-logo-256.png"
+        alt="NightOps"
+        width={size}
+        height={size}
+        draggable={false}
+        className="h-full w-full object-cover"
+        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; (e.currentTarget.nextElementSibling as HTMLElement | null)?.style.setProperty('display', 'block'); }}
+      />
+      <svg style={{ display: 'none' }} width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden>
+        <defs>
+          <linearGradient id="lg-f" x1="10" y1="10" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#10E5A3" /><stop offset="0.55" stopColor="#22D3C5" /><stop offset="1" stopColor="#38BDF8" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" fill="#0B1220" />
+        <path d="M27 11.5c-8.8 2.4-14.5 10.4-13.1 19.4 1.2 7.7 7.2 13.6 14.7 14.8-6.3-3.4-10.2-10-9.8-17.2.4-6.9 3.9-12.9 8.2-17Z" fill="url(#lg-f)" />
+        <path fillRule="evenodd" clipRule="evenodd" d="M38.5 12c-8.6 0-15 6.3-15 14.4 0 10.4 15 25.6 15 25.6s15-15.2 15-25.6C53.5 18.3 47.1 12 38.5 12Zm0 8.2c2.9 0 5.3 2 5.8 4.7l-5.8 7.6-5.8-7.6c.5-2.7 2.9-4.7 5.8-4.7Z" fill="url(#lg-f)" />
+      </svg>
+    </span>
+  );
+}
+
+export function BrandMark({ size = 30, tone = 'auto', sub }: { size?: number; tone?: 'auto' | 'dark'; sub?: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span className="shrink-0"><Logo size={size} tone={tone} /></span>
+      <div className="min-w-0">
+        <p className="truncate text-[17px] font-extrabold leading-[20px] tracking-[-0.02em]">NightOps</p>
+        {sub ? <p className="hidden truncate text-[11px] leading-[14px] opacity-70 sm:block">{sub}</p> : null}
+      </div>
+    </div>
   );
 }
 
@@ -135,8 +221,8 @@ export function Section({ title, right, children, className }: { title?: React.R
   return (
     <section className={cls('mb-5', className)}>
       {title ? (
-        <div className="flex items-center justify-between mb-2.5 gap-2">
-          <h2 className="text-sm font-extrabold tracking-wide text-muted uppercase">{title}</h2>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h2 className="t-micro text-ink3">{title}</h2>
           {right}
         </div>
       ) : null}
@@ -145,13 +231,36 @@ export function Section({ title, right, children, className }: { title?: React.R
   );
 }
 
-export function Empty({ icon, title, sub, action }: { icon?: string; title: string; sub?: string; action?: React.ReactNode }) {
+export function Empty({ icon, title, sub, action }: { icon?: React.ReactNode; title: string; sub?: string; action?: React.ReactNode }) {
   return (
     <div className="card p-6 text-center">
-      <div className="text-4xl mb-2" aria-hidden>{icon || '🌙'}</div>
-      <div className="text-lg font-bold">{title}</div>
-      {sub ? <p className="text-sm text-muted mt-1.5 leading-relaxed">{sub}</p> : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      <div className="mb-2 flex justify-center text-3xl text-accent" aria-hidden>{icon || '🌙'}</div>
+      <div className="t-headline">{title}</div>
+      {sub ? <p className="t-secondary pretty mx-auto mt-1.5 max-w-[340px] text-ink2">{sub}</p> : null}
+      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({ value, onChange, options, testidPrefix }: {
+  value: T; onChange: (v: T) => void; options: Array<{ value: T; label: React.ReactNode }>; testidPrefix?: string;
+}) {
+  return (
+    <div className="flex rounded-full border border-hairline bg-inset p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          data-testid={testidPrefix ? `${testidPrefix}-${o.value}` : undefined}
+          onClick={() => onChange(o.value)}
+          className={cls(
+            'tap min-h-[34px] rounded-full px-3.5 text-[12px] font-bold transition',
+            value === o.value ? 'bg-card text-ink shadow-[0_1px_2px_rgba(0,0,0,.12)]' : 'text-ink3',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }

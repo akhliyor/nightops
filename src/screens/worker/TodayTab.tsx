@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Flag, Image as ImageIcon, MapPin, MessageSquare, Pencil, RotateCcw, SkipForward, Sparkles, TriangleAlert } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { useNow, useTranslated } from '../../lib/hooks';
-import { nextHint } from '../../shared/route';
-import type { Job, Vehicle } from '../../shared/types';
-import { TagPill, Sheet, Empty } from '../../components/ui';
+import type { ChatMessage, Job, Vehicle } from '../../shared/types';
+import { Empty, Sheet, TagPill } from '../../components/ui';
 import { CarEditor } from '../../components/CarEditor';
 import { ParsePanel } from '../../components/ParsePanel';
-import { cls, fmtClock, fmtDateLocale, minutes, statusColor } from '../../lib/utils';
+import { cls, fmtClock, fmtDateLocale, minutes } from '../../lib/utils';
 
 export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const app = useApp();
-  const { t, lang, building, shift, jobs, vehicles, photos, pendingPhotos, jobEvent, undoDone, addPhoto, showToast, workerPos } = app;
+  const { t, lang, building, shift, jobs, vehicles, photos, pendingPhotos, messages, jobEvent, undoDone, addPhoto, showToast, session } = app;
   const now = useNow(15000);
   const [skipFor, setSkipFor] = useState<Job | null>(null);
   const [issueFor, setIssueFor] = useState<Job | null>(null);
@@ -22,6 +22,26 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const beforeInput = useRef<HTMLInputElement>(null);
   const afterInput = useRef<HTMLInputElement>(null);
 
+  // newest manager message that the worker hasn't dismissed yet
+  const seenKey = `np.seenMsg.${session?.id || 'x'}`;
+  const [seenAt, setSeenAt] = useState<number>(() => { try { return Number(localStorage.getItem(seenKey) || 0) || 0; } catch { return 0; } });
+  useEffect(() => { try { setSeenAt(Number(localStorage.getItem(seenKey) || 0) || 0); } catch { /* ignore */ } }, [seenKey]);
+  const banner = useMemo(() => {
+    const list = messages
+      .filter((m) => m.from_role === 'manager' && (!m.to_session_id || m.to_session_id === session?.id))
+      .sort((a, b) => b.created_at - a.created_at);
+    const latest = list[0];
+    if (!latest) return null;
+    if (latest.created_at <= seenAt) return null;
+    if (Date.now() - latest.created_at > 8 * 3600 * 1000) return null;
+    return latest;
+  }, [messages, seenAt, session?.id]);
+  const dismissBanner = () => {
+    if (!banner) return;
+    setSeenAt(banner.created_at);
+    try { localStorage.setItem(seenKey, String(banner.created_at)); } catch { /* ignore */ }
+  };
+
   const ordered = useMemo(() => [...jobs].sort((a, b) => a.route_order - b.route_order), [jobs]);
   const current = useMemo(() => ordered.find((j) => j.status === 'in_progress') || ordered.find((j) => j.status === 'queued') || null, [ordered]);
   const doneJobs = jobs.filter((j) => j.status === 'done');
@@ -32,7 +52,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const avgSec = useMemo(() => {
     const durs = doneJobs.map((j) => j.duration_sec || 0).filter((d) => d > 0);
     if (durs.length) return Math.round(durs.reduce((a, b) => a + b, 0) / durs.length);
-    if (shift && processed > 0) return Math.max(60, Math.round((now - shift.starts_at) / processed));
+    if (shift && processed > 1) return Math.max(180, Math.round((now - shift.starts_at) / 1000 / processed));
     return null;
   }, [doneJobs, shift, processed, now]);
   const eta = avgSec && remaining > 0 ? now + remaining * avgSec : null;
@@ -43,11 +63,8 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const next = current ? ordered.find((j) => j.id !== current.id && j.status === 'queued') : null;
   const cantFind = ordered.filter((j) => j.status === 'cant_find');
 
-  // mark arrival (started_at) once per job so pace/duration is real
   useEffect(() => {
-    if (!current) return;
-    if (current.started_at) return;
-    if (startedRef.current.has(current.id)) return;
+    if (!current || current.started_at || startedRef.current.has(current.id)) return;
     startedRef.current.add(current.id);
     void jobEvent(current.id, { started_at: Date.now() });
   }, [current?.id, current?.started_at, jobEvent]);
@@ -60,23 +77,16 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
 
   const markDone = async () => {
     if (!current) return;
-    const j = current;
-    const hint = next ? nextHint(j, next) : null;
-    await jobEvent(j.id, { status: 'done', done_at: Date.now() });
+    await jobEvent(current.id, { status: 'done', done_at: Date.now() });
     showToast(t('today.done_toast'));
-    showUndoBar(j.id);
-    void hint;
+    showUndoBar(current.id);
   };
 
   const markNotFound = async () => {
     if (!current) return;
     const j = current;
     await jobEvent(j.id, { status: 'cant_find', issue_note: 'not_found' }, {
-      message: {
-        kind: 'cant_find',
-        original_text: `[${j.floor_code} ${j.pillar_code} ${j.plate || ''}] 못 찾았어요. 위치 알려주세요.`.trim(),
-        original_lang: 'ko',
-      },
+      message: { kind: 'cant_find', original_text: `[${j.floor_code} ${j.pillar_code} ${j.plate || ''}] 못 찾았어요. 위치 알려주세요.`.trim(), original_lang: 'ko' },
     });
     showToast(t('today.not_found_done'));
     showUndoBar(j.id);
@@ -117,12 +127,12 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
 
   if (!shift || jobs.length === 0) {
     return (
-      <div className="px-4 pt-3 pb-6">
+      <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-4">
         <Empty
-          icon="📋"
+          icon={<Sparkles size={26} />}
           title={t('today.no_shift_title')}
           sub={t('today.no_shift_sub')}
-          action={<button className="btn-primary w-full" data-testid="today-paste" onClick={() => setPasteOpen(true)}>📋 {t('today.paste_dispatch')}</button>}
+          action={<button className="btn-primary" data-testid="today-paste" onClick={() => setPasteOpen(true)}>{t('today.paste_dispatch')}</button>}
         />
         <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} title={t('today.paste_dispatch')}>
           <ParsePanel onSaved={() => setPasteOpen(false)} />
@@ -132,188 +142,171 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   }
 
   return (
-    <div className="px-4 pt-2 pb-6 max-w-2xl mx-auto">
+    <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-3">
+      {/* live manager message banner */}
+      {banner && <MessageBanner msg={banner} onDismiss={dismissBanner} />}
+
       {/* shift strip */}
-      <div className="card p-3.5 mb-3">
-        <div className="flex items-center justify-between gap-2">
+      <div className="card mb-3 p-4">
+        <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('today.shift')}</div>
-            <div className="text-sm font-bold truncate">{shift ? fmtDateLocale(shift.starts_at, lang) : ''} · {building?.wash_window || '21:00–03:00'}</div>
+            <div className="t-micro text-ink3">{t('today.shift')}</div>
+            <div className="t-headline mt-0.5 truncate">{shift ? fmtDateLocale(shift.starts_at, lang) : ''} · {building?.wash_window || '21:00–03:00'}</div>
           </div>
-          <div className="text-right">
-            <div className="text-2xl font-black tabular text-ink" data-testid="today-progress">{t('today.progress', { done: doneCount, total })}</div>
-            <div className="text-[11px] text-muted tabular">{t('today.remaining', { n: remaining })}</div>
+          <div className="shrink-0 text-right">
+            <div className="num text-[28px] font-extrabold leading-none tracking-[-0.03em]" data-testid="today-progress">{doneCount}<span className="text-[16px] font-bold text-ink3"> / {total}</span></div>
+            <div className="t-caption mt-1 text-ink2">{t('today.remaining', { n: remaining })}</div>
           </div>
         </div>
-        <div className="h-2 rounded-full bg-white/5 mt-3 overflow-hidden">
-          <div className="h-full rounded-full bg-gradient-to-r from-cyan to-emerald transition-all" style={{ width: `${total ? Math.round((doneCount / total) * 100) : 0}%` }} />
-        </div>
-        <div className="flex flex-wrap gap-2 mt-3">
-          <span className="chip bg-cyan/10 text-cyan border border-cyan/30">{t('today.pace', { n: avgSec ? minutes(avgSec) : '—' })}</span>
-          <span className="chip bg-white/5 text-muted border border-line">{t('today.par', { n: 13.8 })}</span>
-          {eta ? <span className="chip bg-emerald/10 text-emerald border border-emerald/30">⏱ {t('today.eta', { t: fmtClock(eta) })}</span> : null}
+        <div className="bar mt-3"><i style={{ width: `${total ? Math.round((doneCount / total) * 100) : 0}%` }} /></div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <span className="chip bg-accentSoft text-accent"><Clock size={12} /> {t('today.pace', { n: avgSec ? minutes(avgSec) : '—' })}</span>
+          <span className="chip bg-inset text-ink2">{t('today.par', { n: 13.8 })}</span>
+          {eta ? <span className="chip bg-routeSoft text-route"><CheckCircle2 size={12} /> {t('today.eta', { t: fmtClock(eta) })}</span> : null}
         </div>
       </div>
 
       {current ? (
-        <div className="card p-5 relative overflow-hidden animate-riseIn" data-testid="today-hud">
-          <div className="absolute -top-24 -right-20 w-64 h-64 rounded-full bg-emerald/10 blur-3xl pointer-events-none" />
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-black uppercase tracking-[0.2em] text-emerald">{t('today.next')}</span>
-            <span className="text-xs font-bold text-muted tabular">{t('today.job_of', { n: current.route_order })} / {total}</span>
+        <div className="hero relative overflow-hidden p-5" data-testid="today-hud">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-60 w-60 rounded-full bg-accent/10 blur-3xl" aria-hidden />
+          <div className="relative flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">
+              <span className="pulse-ring inline-block h-1.5 w-1.5 rounded-full bg-accent" /> {t('today.next')}
+            </span>
+            <span className="num t-caption font-bold text-ink3">{t('today.job_of', { n: current.route_order })} · {total}</span>
           </div>
-          <div className="flex items-end gap-3 flex-wrap">
-            <span className="text-5xl sm:text-6xl font-black tracking-tight text-cyan tabular" data-testid="today-pillar">{current.floor_code} · {current.pillar_code}</span>
-            {current.needs_review ? <span className="chip bg-amber/15 text-amber border border-amber/40 mb-1.5">{t('today.review_needed')}</span> : null}
-          </div>
-          <div className="text-7xl sm:text-8xl font-black tracking-tight leading-none mt-2 tabular" data-testid="today-plate">{current.plate || '—'}</div>
 
-          <button className="mt-3 w-full text-left flex items-center gap-2 rounded-2xl border border-line bg-surface2/60 px-3 py-2.5 active:scale-[0.99]" onClick={openMemoryEditor} data-testid="today-memory">
-            <span className={cls('w-2 h-2 rounded-full shrink-0', memory ? 'bg-emerald' : 'bg-muted')} />
+          <div className="relative mt-2 flex flex-wrap items-end gap-2.5">
+            <span className="num text-[38px] font-extrabold leading-none tracking-[-0.04em] text-route sm:text-[44px]" data-testid="today-pillar">{current.floor_code} · {current.pillar_code}</span>
+            {current.needs_review ? <span className="chip chip-warn mb-0.5">{t('today.review_needed')}</span> : null}
+          </div>
+          <div className="num relative mt-1 text-[58px] font-black leading-[0.95] tracking-[-0.05em] sm:text-[66px]" data-testid="today-plate">{current.plate || '—'}</div>
+
+          <button className="relative mt-3 flex w-full items-center gap-2.5 rounded-[16px] border border-hairline bg-card/80 px-3 py-2.5 text-left tap" onClick={openMemoryEditor} data-testid="today-memory">
+            <span className={cls('h-2 w-2 shrink-0 rounded-full', memory ? 'bg-accent' : 'bg-ink3')} />
             {memory ? (
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-ink truncate">{[memory.model, memory.color].filter(Boolean).join(' · ') || memory.plate_display}</span>
-                {memory.notes ? <span className="block text-xs text-muted truncate">📍 {memory.notes}</span> : null}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-bold">{memory.model}{memory.color ? ` · ${memory.color}` : ''}</span>
+                {memory.notes ? <span className="t-caption block truncate text-ink2">{memory.notes}</span> : null}
               </span>
             ) : (
-              <span className="text-sm text-muted">{t('today.memory_unknown')}</span>
+              <span className="t-secondary flex-1 text-ink2">{t('today.memory_unknown')}</span>
             )}
-            <span className="ml-auto text-muted text-sm">✎</span>
+            <Pencil size={14} className="shrink-0 text-ink3" />
           </button>
 
           {memory?.scratch_notes?.length ? (
-            <div className="mt-2 text-xs text-danger/90 bg-danger/10 border border-danger/25 rounded-xl px-3 py-2">
-              ⚠ {memory.scratch_notes.slice(-2).join(' · ')}
+            <div className="relative mt-2 flex items-start gap-2 rounded-[14px] border border-bad/25 bg-badSoft px-3 py-2 text-[12.5px] font-semibold text-bad">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+              <span>{memory.scratch_notes.slice(-2).join(' · ')}</span>
             </div>
           ) : null}
 
           {current.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3.5">
+            <div className="relative mt-3 flex flex-wrap gap-1.5">
               {current.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}
             </div>
           )}
 
           {current.note_original && (
-            <div className="mt-3 rounded-2xl border border-amber/25 bg-amber/5 p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber/80">{t('today.original_ko')}</div>
-              <div className="text-base font-bold text-ink mt-0.5">{current.note_original}</div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-cyan/80 mt-2">{t('today.translated')}</div>
-              <div className="text-sm font-semibold text-cyan mt-0.5 min-h-[20px]">{noteTr || '…'}</div>
+            <div className="relative mt-3 rounded-[16px] border border-warn/25 bg-card/70 p-3">
+              <div className="t-micro text-warn">{t('today.original_ko')}</div>
+              <div className="mt-0.5 text-[16px] font-bold" lang="ko">{current.note_original}</div>
+              <div className="t-micro mt-2.5 text-route">{t('today.translated')}</div>
+              <div className="mt-0.5 min-h-[20px] text-[14px] font-semibold text-ink">{noteTr || '…'}</div>
             </div>
           )}
 
           {current.manager_reply && (
-            <div className="mt-3 rounded-2xl border border-cyan/40 bg-cyan/10 p-3 animate-riseIn">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-cyan">{t('today.manager_reply')}</div>
-              <div className="text-base font-extrabold text-ink mt-0.5">{t('today.manager_said')} {current.manager_reply}</div>
-              {lang !== 'ko' && replyTr && <div className="text-sm font-semibold text-cyan">{replyTr}</div>}
+            <div className="relative mt-3 animate-riseIn rounded-[16px] border border-route/35 bg-routeSoft p-3">
+              <div className="t-micro text-route">{t('today.manager_reply')}</div>
+              <div className="mt-0.5 text-[15px] font-extrabold">{t('today.manager_said')} <span lang="ko">{current.manager_reply}</span></div>
+              {lang === 'uz' && replyTr && <div className="mt-0.5 text-[13.5px] font-semibold text-route">{replyTr}</div>}
             </div>
           )}
 
           {current.status === 'cant_find' && !current.manager_reply ? (
-            <div className="mt-3 text-xs text-amber">⏳ {t('today.waiting_reply')}</div>
+            <div className="relative mt-3 text-[12.5px] font-semibold text-warn">⏳ {t('today.waiting_reply')}</div>
           ) : null}
 
-          <div className="flex items-center gap-2 mt-4 text-[11px] text-muted tabular">
+          <div className="relative mt-3.5 flex items-center gap-2 text-[11.5px] text-ink2">
             <span>⏱ {current.started_at ? t('today.started', { t: fmtClock(current.started_at) }) : t('today.not_started')}</span>
             <span>·</span>
-            <span>{t('today.review_needed')}: {photos.filter((p) => p.job_id === current.id).length + pendingPhotos.filter((p) => p.job_id === current.id).length} 📷</span>
+            <span>📷 {photos.filter((p) => p.job_id === current.id).length + pendingPhotos.filter((p) => p.job_id === current.id).length}</span>
           </div>
 
-          <div className="flex gap-2.5 mt-4">
-            <button
-              className="btn-primary flex-1 !min-h-[68px] text-lg font-black rounded-3xl"
-              data-testid="today-done"
-              onClick={markDone}
-            >
-              ✅ {t('today.done_next')}
+          <div className="relative mt-4 flex gap-2">
+            <button className="btn-primary min-h-[64px] flex-1 text-[18px] font-extrabold" data-testid="today-done" onClick={markDone}>
+              <Check size={20} /> {t('today.done_next')}
             </button>
-            <div className="flex flex-col gap-2">
-              <button className="btn-ghost !min-h-[68px] !px-4 rounded-3xl" aria-label={t('today.camera_before')} onClick={() => beforeInput.current?.click()}>
-                <span className="text-xl">📷</span>
-                <span className="text-[9px] font-bold text-muted">{t('q.before')}</span>
-              </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button className="btn-ghost !min-h-[68px] !px-4 rounded-3xl" aria-label={t('today.camera_after')} onClick={() => afterInput.current?.click()}>
-                <span className="text-xl">🖼️</span>
-                <span className="text-[9px] font-bold text-muted">{t('q.after')}</span>
-              </button>
-            </div>
+            <button className="tap grid min-h-[64px] w-[58px] shrink-0 place-items-center rounded-btn border border-hairline bg-card text-ink2" aria-label={t('today.camera_before')} onClick={() => beforeInput.current?.click()} data-testid="today-photo-before">
+              <Camera size={20} />
+            </button>
+            <button className="tap grid min-h-[64px] w-[58px] shrink-0 place-items-center rounded-btn border border-hairline bg-card text-ink2" aria-label={t('today.camera_after')} onClick={() => afterInput.current?.click()} data-testid="today-photo-after">
+              <ImageIcon size={20} />
+            </button>
           </div>
           <input ref={beforeInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="photo-before-input" onChange={(e) => { void onPhotoPicked('before', e.target.files?.[0] ?? null); e.target.value = ''; }} />
           <input ref={afterInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="photo-after-input" onChange={(e) => { void onPhotoPicked('after', e.target.files?.[0] ?? null); e.target.value = ''; }} />
 
-          <div className="grid grid-cols-3 gap-2 mt-3">
-            <button className="btn-soft !min-h-[48px] text-sm text-amber font-bold" data-testid="today-notfound" onClick={markNotFound}>⚠ {t('today.not_found')}</button>
-            <button className="btn-soft !min-h-[48px] text-sm" data-testid="today-skip" onClick={() => setSkipFor(current)}>⏭ {t('today.skip')}</button>
-            <button className="btn-soft !min-h-[48px] text-sm text-danger" data-testid="today-issue" onClick={() => setIssueFor(current)}>🚩 {t('today.issue')}</button>
+          <div className="relative mt-2.5 grid grid-cols-3 gap-2">
+            <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-warn" data-testid="today-notfound" onClick={markNotFound}><CircleAlert size={15} /> {t('today.not_found')}</button>
+            <button className="btn-quiet min-h-[44px] px-2 text-[13px]" data-testid="today-skip" onClick={() => setSkipFor(current)}><SkipForward size={15} /> {t('today.skip')}</button>
+            <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-bad" data-testid="today-issue" onClick={() => setIssueFor(current)}><Flag size={15} /> {t('today.issue')}</button>
           </div>
 
           {next ? (
-            <button className="mt-3 w-full text-left text-xs text-muted flex items-center justify-between border-t border-line pt-3" onClick={onOpenRoute}>
-              <span>
+            <button className="relative mt-3.5 flex w-full items-center justify-between gap-2 border-t border-hairline pt-3 text-left text-[12px] text-ink2" onClick={onOpenRoute}>
+              <span className="min-w-0 truncate">
                 {next.floor_code !== current.floor_code
                   ? t('today.next_hint_floor_change', { floor: next.floor_code })
                   : next.pillar_code?.[0] === current.pillar_code?.[0]
                     ? t('today.next_hint_same_zone', { zone: next.pillar_code?.[0] || '' })
                     : t('today.next_hint_same_floor', { zone: next.pillar_code?.[0] || '' })}
-                <span className="ml-2 font-bold text-cyan">{next.floor_code} · {next.pillar_code} {next.plate || ''}</span>
+                <span className="ml-2 font-bold text-route">{next.floor_code} · {next.pillar_code} {next.plate || ''}</span>
               </span>
-              <span className="text-cyan font-bold shrink-0 ml-2">{t('today.see_route')} →</span>
+              <span className="shrink-0 font-bold text-accent">{t('today.see_route')} <ChevronRight size={13} className="inline" /></span>
             </button>
           ) : null}
         </div>
       ) : (
-        <div className="card p-6 text-center animate-riseIn">
-          <div className="text-5xl mb-2">🎉</div>
-          <div className="text-2xl font-black">{t('today.shift_complete')}</div>
-          <div className="text-sm text-muted mt-1">{t('today.shift_complete_sub', { done: total, pace: avgSec ? minutes(avgSec) : '—' })}</div>
+        <div className="card animate-riseIn p-6 text-center">
+          <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full bg-accentSoft text-accent"><CheckCircle2 size={28} /></div>
+          <div className="text-[22px] font-extrabold">{t('today.shift_complete')}</div>
+          <div className="t-secondary mt-1 text-ink2">{t('today.shift_complete_sub', { done: total, pace: avgSec ? minutes(avgSec) : '—' })}</div>
         </div>
       )}
 
-      {/* Not Found cars: manager reply banner + retry */}
       {cantFind.length > 0 && (
         <div className="mt-3 space-y-2 animate-riseIn" data-testid="cantfind-list">
           {cantFind.map((j) => (
-            <CantFindCard
-              key={j.id}
-              job={j}
-              onRetry={async () => {
-                await jobEvent(j.id, { status: 'queued', started_at: null, done_at: null });
-                showToast(t('route.next_car'));
-              }}
-            />
+            <CantFindCard key={j.id} job={j} onRetry={async () => { await jobEvent(j.id, { status: 'queued', started_at: null, done_at: null }); showToast(t('route.next_car')); }} />
           ))}
         </div>
       )}
 
-      {/* upcoming queue preview */}
       {ordered.filter((j) => j.status === 'queued' && j.id !== current?.id).length > 0 && (
-        <div className="mt-4">
-          <div className="label mb-2 px-1">{t('route.next_car')}</div>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="mt-5">
+          <div className="t-micro mb-2 px-1 text-ink3">{t('route.next_car')}</div>
+          <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1">
             {ordered.filter((j) => j.status === 'queued' && j.id !== current?.id).slice(0, 8).map((j) => (
-              <div key={j.id} className="card-flat px-3 py-2.5 min-w-[120px]">
-                <div className="text-[10px] font-bold text-muted tabular">#{j.route_order}</div>
-                <div className="text-sm font-extrabold text-cyan">{j.floor_code} · {j.pillar_code}</div>
-                <div className="text-lg font-black tabular">{j.plate || '—'}</div>
+              <div key={j.id} className="card min-w-[124px] px-3 py-2.5">
+                <div className="num t-caption font-bold text-ink3">#{j.route_order}</div>
+                <div className="num text-[13px] font-extrabold text-route">{j.floor_code} · {j.pillar_code}</div>
+                <div className="num text-[19px] font-black">{j.plate || '—'}</div>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* undo bar */}
       {undo && (
-        <div className="fixed left-0 right-0 top-[64px] z-[70] flex justify-center px-4 pointer-events-none" data-testid="undo-bar">
-          <div className="glass border border-emerald/40 rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto shadow-card">
-            <span className="text-sm font-semibold">✓ {t('today.done_toast')}</span>
-            <button
-              className="btn-cyan !min-h-[36px] !px-3 !rounded-xl text-xs"
-              data-testid="today-undo"
-              onClick={async () => { await undoDone(undo.jobId); showToast(t('today.undo_done')); setUndo(null); }}
-            >↩ {t('today.undo')}</button>
+        <div className="pointer-events-none fixed inset-x-0 top-[64px] z-[70] flex justify-center px-4" data-testid="undo-bar">
+          <div className="glassbar pointer-events-auto flex items-center gap-3 rounded-2xl border border-accent/40 px-4 py-2.5 shadow-pill">
+            <span className="text-[13px] font-semibold">✓ {t('today.done_toast')}</span>
+            <button className="btn-ghost !min-h-[34px] !px-3 text-[12px]" data-testid="today-undo" onClick={async () => { await undoDone(undo.jobId); showToast(t('today.undo_done')); setUndo(null); }}>
+              <RotateCcw size={13} /> {t('today.undo')}
+            </button>
           </div>
         </div>
       )}
@@ -321,30 +314,25 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
       <Sheet open={!!skipFor} onClose={() => setSkipFor(null)} title={t('today.skip_reason_title')}>
         <div className="grid grid-cols-1 gap-2">
           {([
-            ['cars.skip_car_missing', t('today.skip_car_missing')],
-            ['cars.skip_dirty', t('today.skip_dirty')],
-            ['cars.skip_tight', t('today.skip_tight')],
-            ['cars.skip_other', t('today.skip_other')],
+            ['skip_car_missing', t('today.skip_car_missing')],
+            ['skip_dirty', t('today.skip_dirty')],
+            ['skip_tight', t('today.skip_tight')],
+            ['skip_other', t('today.skip_other')],
           ] as const).map(([k, label]) => (
-            <button key={k} className="btn-ghost justify-start !min-h-[56px] text-base" onClick={() => doSkip(k, label)}>{label}</button>
+            <button key={k} className="btn-quiet justify-start text-[15px]" onClick={() => doSkip(k, label)}>{label}</button>
           ))}
         </div>
       </Sheet>
 
       <Sheet open={!!issueFor} onClose={() => setIssueFor(null)} title={t('today.issue_title')}>
         <div className="grid grid-cols-1 gap-2">
-          <button className="btn-ghost justify-start !min-h-[56px] text-base text-danger" onClick={() => doIssue('scratch')}>⚠ {t('today.issue_scratch')}</button>
-          <button className="btn-ghost justify-start !min-h-[56px] text-base" onClick={() => doIssue('cantwork')}>🚫 {t('today.issue_cantwork')}</button>
-          <button className="btn-ghost justify-start !min-h-[56px] text-base" onClick={() => doIssue('photo')}>📷 {t('today.issue_photo')}</button>
+          <button className="btn-quiet justify-start text-[15px] text-bad" onClick={() => doIssue('scratch')}><TriangleAlert size={16} /> {t('today.issue_scratch')}</button>
+          <button className="btn-quiet justify-start text-[15px]" onClick={() => doIssue('cantwork')}><CircleAlert size={16} /> {t('today.issue_cantwork')}</button>
+          <button className="btn-quiet justify-start text-[15px]" onClick={() => doIssue('photo')}><Camera size={16} /> {t('today.issue_photo')}</button>
         </div>
       </Sheet>
 
-      <CarEditor
-        open={carEdit.open}
-        onClose={() => setCarEdit({ open: false, vehicle: null, plate: '' })}
-        vehicle={carEdit.vehicle}
-        defaultPlate={carEdit.plate}
-      />
+      <CarEditor open={carEdit.open} onClose={() => setCarEdit({ open: false, vehicle: null, plate: '' })} vehicle={carEdit.vehicle} defaultPlate={carEdit.plate} />
 
       <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} title={t('today.paste_dispatch')}>
         <ParsePanel onSaved={() => setPasteOpen(false)} />
@@ -353,25 +341,47 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   );
 }
 
+/** Live message banner — Korean original always shown, Uzbek translation below. */
+export function MessageBanner({ msg, onDismiss }: { msg: ChatMessage; onDismiss: () => void }) {
+  const { t, lang, showToast } = useApp();
+  const uz = msg.translations?.uz || '';
+  const ko = msg.translations?.ko || (msg.original_lang === 'ko' ? msg.original_text : '');
+  return (
+    <div className="mb-3 animate-riseIn rounded-card border border-accent/40 bg-accentSoft p-3.5 shadow-pill" data-testid="msg-banner">
+      <div className="flex items-center gap-2">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-white"><Bell size={15} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="t-micro text-accent">{msg.kind === 'new_car' ? t('msg.new_car') : t('msg.banner')} · {msg.from_name}</div>
+          <div className="num t-caption text-ink3">{fmtClock(msg.created_at)}</div>
+        </div>
+        <button className="btn-ghost shrink-0 text-[12px]" data-testid="msg-banner-dismiss" onClick={() => { onDismiss(); showToast(t('msg.dismiss')); }}>{t('msg.dismiss')}</button>
+      </div>
+      {ko ? <div className="mt-2 text-[16px] font-extrabold leading-snug" lang="ko" data-testid="msg-banner-ko">{ko}</div> : null}
+      {lang === 'uz' && uz && uz !== ko ? <div className="mt-1 text-[14px] font-semibold text-ink" data-testid="msg-banner-uz">{uz}</div> : null}
+      {lang === 'ko' && uz ? <div className="mt-1 text-[13px] font-medium text-ink2" data-testid="msg-banner-uz">{uz}</div> : null}
+    </div>
+  );
+}
+
 function CantFindCard({ job, onRetry }: { job: Job; onRetry: () => void }) {
   const { t, lang } = useApp();
   const tr = useTranslated(job.manager_reply);
   return (
-    <div className="card-flat p-3.5 border-amber/40 bg-amber/5" data-testid="cantfind-card">
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="chip bg-amber/15 text-amber border border-amber/40">⚠ {t('today.not_found')}</span>
-        <span className="font-extrabold text-cyan">{job.floor_code} · {job.pillar_code}</span>
-        <span className="text-lg font-black tabular">{job.plate || '—'}</span>
-        <button className="btn-soft !min-h-[36px] !px-3 text-xs ml-auto" onClick={onRetry}>↻ {t('route.next_car')}</button>
+    <div className="card border-warn/30 bg-warn/5 p-3.5" data-testid="cantfind-card">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="chip chip-warn">{t('today.not_found')}</span>
+        <span className="num font-extrabold text-route">{job.floor_code} · {job.pillar_code}</span>
+        <span className="num text-[17px] font-black">{job.plate || '—'}</span>
+        <button className="btn-quiet ml-auto !min-h-[34px] !px-3 text-[12px]" onClick={onRetry}><RotateCcw size={13} /> {t('route.next_car')}</button>
       </div>
       {job.manager_reply ? (
-        <div className="mt-2 text-sm">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-cyan">{t('today.manager_reply')}</div>
-          <div className="font-extrabold">{t('today.manager_said')} {job.manager_reply}</div>
-          {lang !== 'ko' && tr ? <div className="text-cyan font-semibold">{tr}</div> : null}
+        <div className="mt-2 text-[13px]">
+          <div className="t-micro text-route">{t('today.manager_reply')}</div>
+          <div className="font-extrabold">{t('today.manager_said')} <span lang="ko">{job.manager_reply}</span></div>
+          {lang === 'uz' && tr ? <div className="font-semibold text-route">{tr}</div> : null}
         </div>
       ) : (
-        <div className="mt-2 text-xs text-amber">⏳ {t('today.waiting_reply')}</div>
+        <div className="mt-2 text-[12px] font-semibold text-warn">⏳ {t('today.waiting_reply')}</div>
       )}
     </div>
   );

@@ -27,6 +27,9 @@ enabled = true
 
 [vars]
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+APP_BASE_URL = "https://nightops.useclasspilot.com"
+TELEGRAM_BOT_USERNAME = "nightops_uz_bot"
+KAKAO_CLIENT_ID = "fb042a7c9e549f335592166f3e253153"
 
 [[routes]]
 pattern = "nightops.useclasspilot.com"
