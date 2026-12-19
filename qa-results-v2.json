@@ -103,7 +103,7 @@
   {
    "name": "desktop: manager message appears in live thread",
    "ok": true,
-   "detail": "C07 5512\nMenejer\n19:07\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
+   "detail": "C07 5512\nMenejer\n19:11\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
   },
   {
    "name": "desktop: manager live zero overflow",
@@ -113,7 +113,7 @@
   {
    "name": "desktop: worker joins manager company via invite code",
    "ok": true,
-   "detail": "ZEN-9EK"
+   "detail": "ZEN-JY5"
   },
   {
    "name": "desktop: manager→worker message translated to Uzbek",
@@ -148,7 +148,7 @@
   {
    "name": "mobile: banner shows Korean original + Uzbek translation",
    "ok": true,
-   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n19:06\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
+   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n19:10\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
   },
   {
    "name": "mobile: HUD zero horizontal overflow",
@@ -188,7 +188,7 @@
   {
    "name": "mobile: Car Memory search 4483 → BMW 5",
    "ok": true,
-   "detail": "4483\nBMW 5 · Black\nTahrirlash\n📍 Near elevator · small scratc"
+   "detail": "4483\nBMW 5 · 검은색\nTahrirlash\n📍 엘리베이터 옆 · 뒤 범퍼 미세 기스\n2026-12-1"
   },
   {
    "name": "mobile: Learn speed levers render in Uzbek",

@@ -73,7 +73,7 @@ export function OnlinePill({ compact = false }: { compact?: boolean }) {
       )}
     >
       <span className={cls('h-1.5 w-1.5 rounded-full', !online ? 'bg-warn' : queueCount > 0 ? 'bg-accent' : 'bg-good')} />
-      {compact ? (!online ? 'Offline' : queueCount > 0 ? `${queueCount}` : 'On') : label}
+      {compact ? (!online ? t('common.offline') : queueCount > 0 ? `${t('common.online')} · ${queueCount}` : t('common.online')) : label}
     </span>
   );
 }

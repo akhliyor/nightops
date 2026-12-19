@@ -890,9 +890,9 @@ async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lan
   await insertParsedJobs(env, coId, building, sess, shiftId, parsed.jobs, 'demo', { applyRoute: true });
 
   const demoVehicles = [
-    { key: '4483', display: '4483', model: 'BMW 5', color: 'Black', notes: 'Near elevator · small scratch on rear bumper', scratch: ['2026-12-10 rear bumper scratch'], floor: 'B5', pillar: 'A04' },
-    { key: '587000', display: '58로 7000', model: 'Grandeur', color: 'White', notes: 'Near ramp entrance', scratch: [], floor: 'B5', pillar: 'B19' },
-    { key: '3824', display: '3824', model: 'Kia K5', color: 'Grey', notes: 'Next to pillar · tight space', scratch: [], floor: 'B5', pillar: 'A04' },
+    { key: '4483', display: '4483', model: 'BMW 5', color: '검은색', notes: '엘리베이터 옆 · 뒤 범퍼 미세 기스', scratch: ['2026-12-10 뒤 범퍼 기스'], floor: 'B5', pillar: 'A04' },
+    { key: '587000', display: '58로 7000', model: 'Grandeur', color: '흰색', notes: '램프 입구 근처', scratch: [], floor: 'B5', pillar: 'B19' },
+    { key: '3824', display: '3824', model: 'Kia K5', color: '회색', notes: '기둥 옆 · 공간 좁음', scratch: [], floor: 'B5', pillar: 'A04' },
   ];
   for (const v of demoVehicles) {
     await env.DB.prepare(
