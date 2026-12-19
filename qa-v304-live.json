@@ -1,6 +1,6 @@
 {
  "url": "https://nightops.useclasspilot.com",
- "timestamp": "2026-12-20 01:11:33",
+ "timestamp": "2026-12-20 01:52:45",
  "shots": [
   "/workspace/downloads/nightops-v304-audit/v304-landing-320-dark.png",
   "/workspace/downloads/nightops-v304-audit/v304-landing-768-dark.png",
@@ -179,7 +179,7 @@
    "model": "upstage:solar-pro-4",
    "fallback": false,
    "conversation_id": true,
-   "reply": "다음 차량은 B5층 B19 기둥의 흰색 Grandeur(번호판 끝 7000)입니다. 왁스 작업 대상이며 대기 중입니다. 현재 B5 A04에서 BMW 5(4483) 기스 주의 작업 진행 중입니다."
+   "reply": "현재 작업 중인 차량은 B5층 A04 기둥의 4483번입니다. BMW 5 모델로, 엘리베이터 옆 위치하며 뒤 범퍼에 미세 기스가 있어 scratch_caution(주의) 태그가 붙어 있습니다. 천천히 작업해 주세요."
   },
   "aiPhoto": {
    "model": "gemini:gemini-3.5-flash-lite",
@@ -209,9 +209,9 @@
   "aiManagerText": {
    "model": "upstage:solar-pro-4",
    "fallback": false,
-   "reply": "2026-12-20 (토) 해운대 두산위브더제니스 B5/B4 야간 세차 현황입니다.\n\n■ 현재 진행\n- 상태: dispatched (작업 시작 전, 대기 중)\n- 작업자: 팀장님 (온라인)\n- 오늘 배정: 총 5대 (완료 0대)\n\n■ 오늘 작업 목록 "
+   "reply": "팀장님, 2026년 12월 20일(토) 오늘 현황 요약입니다.\n\n■ 현재 시프트: B5-A04(4483)부터 시작, 총 5대 배정, 아직 시작 전(queued).\n  1) B5-A04 4483 — scratch_caution (기스 주의)\n  2) B"
   },
-  "clsManager": 0.00028616650323645405,
+  "clsManager": 0.0012935567638674554,
   "assets": {
    "/": 200,
    "/manifest.webmanifest": 200,

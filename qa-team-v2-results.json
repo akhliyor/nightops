@@ -1,0 +1,372 @@
+{
+ "url": "https://nightops.useclasspilot.com/",
+ "timestamp": "2026-12-20 01:49:00",
+ "checks": [
+  {
+   "name": "390: mobile KPI stacked cards visible, desktop table hidden",
+   "ok": true,
+   "detail": "cardsVisible=True tableVisible=False cards=1"
+  },
+  {
+   "name": "390: zero horizontal overflow (page)",
+   "ok": true,
+   "detail": "390 / 390"
+  },
+  {
+   "name": "390: KPI section has zero horizontal scroll (scrollWidth == clientWidth)",
+   "ok": true,
+   "detail": "{'left': 16, 'right': 374, 'w': 358, 'scrollW': 358, 'clientW': 358}"
+  },
+  {
+   "name": "390: every KPI card fits 100% inside 390px with no child overflow",
+   "ok": true,
+   "detail": "[(358, 16, 374, 356, 356, [])]"
+  },
+  {
+   "name": "390: card header has name, role pill and 30d line",
+   "ok": true,
+   "detail": "['작 | 작업자 | (Siz) | Ishchi | 30d · 28 kecha · 915 ta · 12.7 daq | ta/tun | 0 / 5 | daq/mashina | — | Muammo % | 0.0% | Mua']"
+  },
+  {
+   "name": "390: 4 compact stats (ta/tun · daq/mashina · Muammo % · Muammo) fit their cells",
+   "ok": true,
+   "detail": "[[{'tid': 'kpi-card-cars', 'text': '0 / 5', 'left': 42, 'top': -1060, 'right': 191, 'w': 149, 'sw': 149, 'cw': 149, 'parentW': 149, 'parentSW': 149, 'parentCW': 149}, {'tid': 'kpi-card-avg', 'text': '—', 'left': 199, 'top': -1060, 'right': 348, 'w': 149, 'sw': 149, 'cw': 149, 'parentW': 149, 'parentSW': 149, 'parentCW': 149}, {'tid': 'kpi-card-rate', 'text': '0.0%', 'left': 42, 'top': -1012, 'right': 191, 'w': 149, 'sw': 149, 'cw': 149, 'parentW': 149, 'parentSW': 149, 'parentCW': 149}, {'tid': "
+  },
+  {
+   "name": "390: stat grid is a compact 2×2 grid (2 cols × 2 rows)",
+   "ok": true,
+   "detail": "[{'l': 42, 't': -1077, 'w': 149, 'label': 'ta/tun', 'labelLines': 1, 'valLines': 1, 'val': '0 / 5'}, {'l': 199, 't': -1077, 'w': 149, 'label': 'daq/mashina', 'labelLines': 1, 'valLines': 1, 'val': '—'}, {'l': 42, 't': -1029, 'w': 149, 'label': 'Muammo %', 'labelLines': 1, 'valLines': 1, 'val': '0.0%'}, {'l': 199, 't': -1029, 'w': 149, 'label': 'Muammo', 'labelLines': 1, 'valLines': 1, 'val': '0'}]"
+  },
+  {
+   "name": "390: every stat label & value stays on one line (no mid-word wrap)",
+   "ok": true,
+   "detail": "[{'l': 42, 't': -1077, 'w': 149, 'label': 'ta/tun', 'labelLines': 1, 'valLines': 1, 'val': '0 / 5'}, {'l': 199, 't': -1077, 'w': 149, 'label': 'daq/mashina', 'labelLines': 1, 'valLines': 1, 'val': '—'}, {'l': 42, 't': -1029, 'w': 149, 'label': 'Muammo %', 'labelLines': 1, 'valLines': 1, 'val': '0.0%'}, {'l': 199, 't': -1029, 'w': 149, 'label': 'Muammo', 'labelLines': 1, 'valLines': 1, 'val': '0'}]"
+  },
+  {
+   "name": "390: weekly mini-trend lives inside every card (up to 4 bars)",
+   "ok": true,
+   "detail": "[(True, 4, True)]"
+  },
+  {
+   "name": "attendance: worker row present in manager Jamoa",
+   "ok": true,
+   "detail": "{'id': 'se_b66a2ae78621b9c3e645', 'st': {'chip': 'Keldi', 'name': '작'}}"
+  },
+  {
+   "name": "attendance: Kasallik flips status chip + payroll counts in < 50 ms (server stalled 900 ms)",
+   "ok": true,
+   "detail": "ms=2.3 how=mutation before={'chip': 'Keldi', 'counts': ['18', '0', '0'], 'net': '3,000,000원'} after={'chip': 'Kasallik', 'counts': ['17', '1', '0'], 'net': '2,880,000원'}"
+  },
+  {
+   "name": "attendance: Kasallik flips Keldi → Kasallik and increments Kasallik count",
+   "ok": true,
+   "detail": "counts ['18', '0', '0'] → ['17', '1', '0']"
+  },
+  {
+   "name": "attendance: Kasallik persists after POST /api/attendance returns (no refetch flicker)",
+   "ok": true,
+   "detail": "{'state': {'idx': 0, 'chip': 'Kasallik', 'sel': {'present': False, 'sick': True, 'absent': False}, 'counts': ['17', '1', '0'], 'net': '2,880,000원', 'ded': '-120,000원', 'netAll': ['2,880,000원'], 'calls': 1}, 'calls': 1}"
+  },
+  {
+   "name": "attendance: Keldi flips status chip + payroll counts in < 50 ms (server stalled 900 ms)",
+   "ok": true,
+   "detail": "ms=1.8 how=mutation before={'chip': 'Kasallik', 'counts': ['17', '1', '0'], 'net': '2,880,000원'} after={'chip': 'Keldi', 'counts': ['18', '0', '0'], 'net': '3,000,000원'}"
+  },
+  {
+   "name": "attendance: Keldi flips Kasallik → Keldi and restores counts",
+   "ok": true,
+   "detail": "counts ['17', '1', '0'] → ['18', '0', '0']"
+  },
+  {
+   "name": "attendance: Keldi persists after POST returns",
+   "ok": true,
+   "detail": "{'idx': 0, 'chip': 'Keldi', 'sel': {'present': True, 'sick': False, 'absent': False}, 'counts': ['18', '0', '0'], 'net': '3,000,000원', 'ded': '-0원', 'netAll': ['3,000,000원'], 'calls': 2}"
+  },
+  {
+   "name": "attendance: Kelmadi optimistically flips in < 50 ms before the failing request resolves",
+   "ok": true,
+   "detail": "ms=2 after={'chip': 'Kelmadi', 'counts': ['17', '0', '1'], 'net': '2,880,000원'}"
+  },
+  {
+   "name": "attendance: failed POST rolls the worker back to Keldi + previous counts",
+   "ok": true,
+   "detail": "{'chip': 'Keldi', 'counts': ['18', '0', '0'], 'want': ['18', '0', '0']}"
+  },
+  {
+   "name": "attendance: API posts fired in background with sick → present → absent",
+   "ok": true,
+   "detail": "['sick', 'present', 'absent']"
+  },
+  {
+   "name": "390-dark-uz: console/page errors 0",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "390-day: KPI cards fit with no horizontal scroll",
+   "ok": true,
+   "detail": "(390, 390, [[]])"
+  },
+  {
+   "name": "390-light-uz-day: console/page errors 0",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "320: KPI cards visible, zero horizontal overflow, 2×2 stat grid",
+   "ok": true,
+   "detail": "{'sw': 320, 'iw': 320, 'cells': [{'l': 42, 't': -1619.7, 'w': 114, 'label': 'ta/tun', 'labelLines': 1, 'valLines': 1, 'val': '0 / 5'}, {'l': 164, 't': -1619.7, 'w': 114, 'label': 'daq/mashina', 'labelLines': 1, 'valLines': 1, 'val': '—'}, {'l': 42, 't': -1571.7, 'w': 114, 'label': 'Muammo %', 'labelLines': 1, 'valLines': 1, 'val': '0.0%'}, {'l': 164, 't': -1571.7, 'w': 114, 'label': 'Muammo', 'labelLines': 1, 'valLines': 1, 'val': '0'}], 'over': [[]]}"
+  },
+  {
+   "name": "320-dark-uz: console/page errors 0",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "1440: desktop KPI table visible, mobile cards hidden",
+   "ok": true,
+   "detail": "{'tableVisible': True, 'cardsVisible': False, 'sw': 1440, 'iw': 1440}"
+  },
+  {
+   "name": "1440-dark-uz: console/page errors 0",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "shots": [
+  "/workspace/downloads/nightops-kpi-cards-390.png",
+  "/workspace/downloads/nightops-kpi-cards-390-day.png",
+  "/workspace/downloads/nightops-kpi-cards-320.png",
+  "/workspace/downloads/nightops-kpi-table-1440.png"
+ ],
+ "errors": [],
+ "kpi390": {
+  "sw": 390,
+  "iw": 390,
+  "cardsVisible": true,
+  "tableVisible": false,
+  "cardsCount": 1,
+  "wrap": {
+   "left": 16,
+   "right": 374,
+   "w": 358,
+   "scrollW": 358,
+   "clientW": 358
+  },
+  "cardInfo": [
+   {
+    "w": 358,
+    "left": 16,
+    "right": 374,
+    "scrollW": 356,
+    "clientW": 356,
+    "text": "작 | 작업자 | (Siz) | Ishchi | 30d · 28 kecha · 915 ta · 12.7 daq | ta/tun | 0 / 5 | daq/mashina | — | Muammo % | 0.0% | Muammo | 0 | 30 kunlik tendensiya | 206 | 214 | 197 | 201",
+    "stats": [
+     {
+      "tid": "kpi-card-cars",
+      "text": "0 / 5",
+      "left": 42,
+      "top": -1060,
+      "right": 191,
+      "w": 149,
+      "sw": 149,
+      "cw": 149,
+      "parentW": 149,
+      "parentSW": 149,
+      "parentCW": 149
+     },
+     {
+      "tid": "kpi-card-avg",
+      "text": "—",
+      "left": 199,
+      "top": -1060,
+      "right": 348,
+      "w": 149,
+      "sw": 149,
+      "cw": 149,
+      "parentW": 149,
+      "parentSW": 149,
+      "parentCW": 149
+     },
+     {
+      "tid": "kpi-card-rate",
+      "text": "0.0%",
+      "left": 42,
+      "top": -1012,
+      "right": 191,
+      "w": 149,
+      "sw": 149,
+      "cw": 149,
+      "parentW": 149,
+      "parentSW": 149,
+      "parentCW": 149
+     },
+     {
+      "tid": "kpi-card-issues",
+      "text": "0",
+      "left": 199,
+      "top": -1012,
+      "right": 348,
+      "w": 149,
+      "sw": 149,
+      "cw": 149,
+      "parentW": 149,
+      "parentSW": 149,
+      "parentCW": 149
+     }
+    ],
+    "hasTrend": true,
+    "trendBars": 4,
+    "trendIn": true,
+    "over": []
+   }
+  ],
+  "cellInfo": [
+   {
+    "l": 42,
+    "t": -1077,
+    "w": 149,
+    "label": "ta/tun",
+    "labelLines": 1,
+    "valLines": 1,
+    "val": "0 / 5"
+   },
+   {
+    "l": 199,
+    "t": -1077,
+    "w": 149,
+    "label": "daq/mashina",
+    "labelLines": 1,
+    "valLines": 1,
+    "val": "—"
+   },
+   {
+    "l": 42,
+    "t": -1029,
+    "w": 149,
+    "label": "Muammo %",
+    "labelLines": 1,
+    "valLines": 1,
+    "val": "0.0%"
+   },
+   {
+    "l": 199,
+    "t": -1029,
+    "w": 149,
+    "label": "Muammo",
+    "labelLines": 1,
+    "valLines": 1,
+    "val": "0"
+   }
+  ]
+ },
+ "attStart": {
+  "idx": 0,
+  "chip": "Keldi",
+  "sel": {
+   "present": true,
+   "sick": false,
+   "absent": false
+  },
+  "counts": [
+   "18",
+   "0",
+   "0"
+  ],
+  "net": "3,000,000원",
+  "ded": "-0원",
+  "netAll": [
+   "3,000,000원"
+  ],
+  "calls": 0
+ },
+ "tapSick": {
+  "ms": 2.3,
+  "how": "mutation",
+  "before": {
+   "chip": "Keldi",
+   "counts": [
+    "18",
+    "0",
+    "0"
+   ],
+   "net": "3,000,000원"
+  },
+  "after": {
+   "chip": "Kasallik",
+   "counts": [
+    "17",
+    "1",
+    "0"
+   ],
+   "net": "2,880,000원"
+  }
+ },
+ "tapPresent": {
+  "ms": 1.8,
+  "how": "mutation",
+  "before": {
+   "chip": "Kasallik",
+   "counts": [
+    "17",
+    "1",
+    "0"
+   ],
+   "net": "2,880,000원"
+  },
+  "after": {
+   "chip": "Keldi",
+   "counts": [
+    "18",
+    "0",
+    "0"
+   ],
+   "net": "3,000,000원"
+  }
+ },
+ "tapFail": {
+  "ms": 2,
+  "how": "mutation",
+  "before": {
+   "chip": "Keldi",
+   "counts": [
+    "18",
+    "0",
+    "0"
+   ],
+   "net": "3,000,000원"
+  },
+  "after": {
+   "chip": "Kelmadi",
+   "counts": [
+    "17",
+    "0",
+    "1"
+   ],
+   "net": "2,880,000원"
+  }
+ },
+ "afterFail": {
+  "idx": 0,
+  "chip": "Keldi",
+  "sel": {
+   "present": true,
+   "sick": false,
+   "absent": false
+  },
+  "counts": [
+   "18",
+   "0",
+   "0"
+  ],
+  "net": "3,000,000원",
+  "ded": "-0원",
+  "netAll": [
+   "3,000,000원"
+  ],
+  "calls": 3
+ },
+ "verdict": "PASS",
+ "passed": 26,
+ "total": 26
+}

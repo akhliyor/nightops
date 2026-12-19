@@ -167,13 +167,13 @@
   },
   "M-10": {
    "status": "PASS",
-   "reason": "Within JS/CSS budget: 214KB gz JS (<=320), 93KB gz CSS incl. font ranges (<=100)",
-   "proof": "vite build output (index-zyNVdycl.js 742.43 KB gzip 221.26 KB <= 320, index-CkYsUaEm.css 93.43 KB gz <= 100 incl. font ranges); DESIGN.md Performance budget"
+   "reason": "Within JS/CSS budget: 223KB gz JS (<=320), 93KB gz CSS incl. font ranges (<=100)",
+   "proof": "vite build output (index-Xej-dsje.js 750.17 KB gzip 222.95 KB <= 320, index-BmVxGgJm.css 93.48 KB gz <= 100 incl. font ranges); DESIGN.md Performance budget"
   },
   "E-02": {
    "status": "PASS",
-   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440, plus fresh v3.0.7 AI chat, auth sign-in/sign-up, payroll & calendar captures",
-   "proof": "downloads/nightops-ai-chatgpt-empty-390.png, nightops-ai-chatgpt-drawer-390.png, nightops-ai-chatgpt-reply-390.png, nightops-ai-chatgpt-1440.png, nightops-auth-signin-390.png, nightops-auth-signup-390.png, nightops-auth-signin-1440.png, nightops-auth-signup-1440.png, nightops-team-payroll-390.png, nightops-team-holidays-390.png, nightops-team-1440.png, nightops-me-holidays-390.png; downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
+   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440, plus fresh v3.0.8 footer v2 (UZ/KO · Day/Night), About sheet, hero hook and mobile KPI card captures",
+   "proof": "downloads/nightops-footer-v2-390.png, nightops-footer-v2-390-day.png, nightops-footer-v2-1440.png, nightops-footer-v2-1440-day.png, nightops-footer-about-390.png, nightops-footer-about-390-day.png, nightops-hero-v2-390.png, nightops-hero-v2-390-day.png, nightops-hero-v2-390-ko-day.png, nightops-kpi-cards-390.png, nightops-kpi-cards-390-day.png, nightops-kpi-cards-320.png, nightops-kpi-table-1440.png; downloads/nightops-ai-chatgpt-empty-390.png, nightops-ai-chatgpt-drawer-390.png, nightops-ai-chatgpt-reply-390.png, nightops-ai-chatgpt-1440.png, nightops-auth-signin-390.png, nightops-auth-signup-390.png, nightops-auth-signin-1440.png, nightops-auth-signup-1440.png, nightops-team-payroll-390.png, nightops-team-holidays-390.png, nightops-team-1440.png, nightops-me-holidays-390.png; downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
   },
   "E-03": {
    "status": "PASS",
@@ -187,8 +187,8 @@
   },
   "E-05": {
    "status": "PASS",
-   "reason": "Horizontal overflow checked at 320/390/768/1440/1920 with the full-bleed marquee (overflow-hidden wrapper + mask)",
-   "proof": "qa-v307-live.json: docOver=0/rightOver=0 on AI sheet, TeamTab, MeTab, Auth at 390 & 1440; qa-marquee-results.json overflow sw==iw at 320/390/768/1440/1920; qa-v304-live.json overflow sw==iw"
+   "reason": "Horizontal overflow checked at 320/390/768/1440/1920 with marquee, footer v2, KPI cards and AI sheet",
+   "proof": "qa-footer-v2-results.json 228/228 sw==iw (390/1440 Day/Night UZ/KO); qa-team-v2-results.json 26/26 KPI cards zero horizontal scroll at 390 & 320; qa-v307-live.json docOver=0/rightOver=0; qa-marquee-results.json sw==iw 320/390/768/1440/1920; audit_modes 60 scans overflow_screens=[]"
   },
   "E-06": {
    "status": "PASS",
@@ -198,7 +198,7 @@
   "E-07": {
    "status": "PASS",
    "reason": "Console clean on all live passes",
-   "proof": "qa-v307-live.json errors=0 (worker 390, manager 390, manager 1440); qa-v304-live.json errors=0; audit_modes 60 scans errors=0"
+   "proof": "qa-footer-v2-results.json errors=0 (8 combos); qa-team-v2-results.json errors=0; qa-v307-live.json errors=0 (45/45); qa-v304-live.json errors 0; audit_modes 60 scans errors=0"
   },
   "E-08": {
    "status": "PASS",

@@ -38,13 +38,13 @@ def check(name, cond, detail=''):
 HERO = {
     'ko': {
         'eyebrow': '지하 세차 현장 전용 OS',
-        'h1': '지하 B1–B5 세차 동선, 한 번에 잡힌다.',
-        'sub': '카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지.',
+        'h1': '어두운 지하에서도, 일은 가볍게.',
+        'sub': '팀장의 배정부터 정산까지 — 밤샘 작업이 한결 편해집니다.',
     },
     'uz': {
         'eyebrow': 'Yer osti avtoyuvish OS',
-        'h1': 'B1–B5 garaj marshruti — bir soniyada tayyor.',
-        'sub': 'Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn.',
+        'h1': 'Tungi mehnatga — kunduzgi tartib.',
+        'sub': 'Menejer buyrug‘idan to‘lovgacha: har bir smena tartibli, har bir mashina xotirada.',
     },
 }
 

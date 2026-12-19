@@ -1,6 +1,6 @@
 {
  "url": "https://nightops.useclasspilot.com",
- "timestamp": "2026-12-20 01:08:37",
+ "timestamp": "2026-12-20 01:51:38",
  "checks": {
   "api: GET /api/calendar.ics 200 text/calendar + BEGIN:VCALENDAR": {
    "ok": true,
@@ -28,11 +28,11 @@
   },
   "api: owner still sees conversation after cross-user delete attempt": {
    "ok": true,
-   "detail": "{'ok': True, 'conversations': [{'id': 'aichat_fea7368685650667fdc8', 'title': 'Qisqacha holat qanday?', 'role': 'worker', 'created_at': 1797696523635, 'updated_at': 1797696526842}]}"
+   "detail": "{'ok': True, 'conversations': [{'id': 'aichat_bd4da6270afe1fd024a5', 'title': 'Qisqacha holat qanday?', 'role': 'worker', 'created_at': 1797699105057, 'updated_at': 1797699108012}]}"
   },
   "api: owner DELETE conversation → 200 {ok, deleted}": {
    "ok": true,
-   "detail": "b'{\"ok\":true,\"deleted\":\"aichat_fea7368685650667fdc8\"}'"
+   "detail": "b'{\"ok\":true,\"deleted\":\"aichat_bd4da6270afe1fd024a5\"}'"
   },
   "api: deleted conversation gone from list": {
    "ok": true,
@@ -148,7 +148,7 @@
     "w": 44,
     "h": 44
    },
-   "reply": "Keyingi mashina: B5-qavat, B19 ustun yonidagi 7000 raqamli Grandeur (oq rang, mumlash/wax talab qilinadi)."
+   "reply": "Keyingi navbatdagi mashina: B5 qavat, B19 ustun, 7000 raqamli Grandeur (oq rang, 램프 입구 근처)."
   },
   "ai390: live AI reply (model, text) rendered": {
    "ok": true,
@@ -156,14 +156,14 @@
   },
   "ai390: user bubble rounded-2xl right; assistant borderless prose + 44px copy": {
    "ok": true,
-   "detail": "{'userRadius': '16px', 'userAlign': 0, 'aiBorder': '0px', 'aiBg': 'rgba(0, 0, 0, 0)', 'aiW': 356, 'copy': {'w': 44, 'h': 44}, 'reply': 'Keyingi mashina: B5-qavat, B19 ustun yonidagi 7000 raqamli Grandeur (oq rang, mumlash/wax talab qilinadi).'}"
+   "detail": "{'userRadius': '16px', 'userAlign': 0, 'aiBorder': '0px', 'aiBg': 'rgba(0, 0, 0, 0)', 'aiW': 356, 'copy': {'w': 44, 'h': 44}, 'reply': 'Keyingi navbatdagi mashina: B5 qavat, B19 ustun, 7000 raqamli Grandeur (oq rang, 램프 입구 근처).'}"
   },
   "ai390: + New Chat clears the thread": {
    "ok": true,
    "detail": ""
   },
   "aiDrawer": {
-   "text": "Soʻnggi suhbatlar\nBugun\nBugun qolgan mashinalar va taxminiy vaqt?\n01:09\nKeyingi mashina qaysi?\n01:09",
+   "text": "Soʻnggi suhbatlar\nBugun\nBugun qolgan mashinalar va taxminiy vaqt?\n01:52\nKeyingi mashina qaysi?\n01:51",
    "w": 320,
    "left": 1,
    "items": 2,
@@ -180,11 +180,11 @@
   },
   "ai390: drawer groups Today, shows saved chats, 44px delete buttons": {
    "ok": true,
-   "detail": "{'text': 'Soʻnggi suhbatlar\\nBugun\\nBugun qolgan mashinalar va taxminiy vaqt?\\n01:09\\nKeyingi mashina qaysi?\\n01:09', 'w': 320, 'left': 1, 'items': 2, 'dels': [{'w': 44, 'h': 44}, {'w': 44, 'h': 44}]}"
+   "detail": "{'text': 'Soʻnggi suhbatlar\\nBugun\\nBugun qolgan mashinalar va taxminiy vaqt?\\n01:52\\nKeyingi mashina qaysi?\\n01:51', 'w': 320, 'left': 1, 'items': 2, 'dels': [{'w': 44, 'h': 44}, {'w': 44, 'h': 44}]}"
   },
   "ai390: individual delete calls DELETE /api/ai/conversations/:id and removes row optimistically": {
    "ok": true,
-   "detail": "200 2->1 id=aichat_923923aa9b4163b97e5d"
+   "detail": "200 2->1 id=aichat_22862dffe7cfbc07022f"
   },
   "ai390: 1-tap reopening a saved chat restores messages": {
    "ok": true,
@@ -296,7 +296,7 @@
   "payrollDesktop": {
    "visible": true,
    "overX": "auto",
-   "minW": "620px",
+   "minW": "min(620px, 100%)",
    "cells": [
     {
      "t": "Ism",
@@ -344,7 +344,12 @@
      "ws": "nowrap"
     },
     {
-     "t": "17",
+     "t": "16",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "2",
      "lines": 1,
      "ws": "nowrap"
     },
@@ -354,17 +359,12 @@
      "ws": "nowrap"
     },
     {
-     "t": "1",
+     "t": "-240,000원",
      "lines": 1,
      "ws": "nowrap"
     },
     {
-     "t": "-120,000원",
-     "lines": 1,
-     "ws": "nowrap"
-    },
-    {
-     "t": "2,880,000원",
+     "t": "2,760,000원",
      "lines": 1,
      "ws": "nowrap"
     }

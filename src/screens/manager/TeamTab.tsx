@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Link2, ListChecks, LogOut, Printer, RefreshCw, Settings, Share2, TrendingUp, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { attendanceApi, managerInviteApi, reportUrl, shareBonusApi, teamApi, teamSettingsApi } from '../../lib/api';
@@ -37,7 +37,6 @@ export function TeamTab() {
   const [bonusBusy, setBonusBusy] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
   const [managerInvite, setManagerInvite] = useState<{ code: string; link: string } | null>(null);
-  const [attBusy, setAttBusy] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
 
   const fetchTeam = useCallback(async () => {
@@ -114,16 +113,52 @@ export function TeamTab() {
     });
   }, [workers, attendanceMonth, payrollSettings, data]);
 
-  const saveAttendance = async (workerId: string, status: 'present' | 'sick' | 'absent') => {
+  // Optimistic attendance: flip the status chip + payroll counts in 0 ms on tap, then persist
+  // in the background. Only a failed request rolls that worker's row back (latest tap wins).
+  const attSeq = useRef<Record<string, number>>({});
+  const saveAttendance = (workerId: string, status: 'present' | 'sick' | 'absent') => {
     if (!session) return;
-    setAttBusy(`${workerId}-${status}`);
-    try {
-      await attendanceApi(session.token, { session_id: workerId, date: todayKST(), status });
-      showToast(`${t('team.attendance')} · ${STATUS_KO[status]}`);
-      await fetchTeam();
-    } catch (e: any) {
-      showToast(e?.message || t('auth.error'));
-    } finally { setAttBusy(null); }
+    const date = todayKST();
+    const workerName = workers.find((w) => w.id === workerId)?.name || roster.find((m) => m.id === workerId)?.name || 'Crew';
+    const todayRows = (data?.attendance?.today || []) as AttendanceRow[];
+    const monthRows = (data?.attendance?.month || []) as AttendanceRow[];
+    const prevToday = todayRows.find((a) => a.session_id === workerId) || null;
+    const prevMonth = monthRows.find((a) => a.session_id === workerId && a.date === date) || null;
+    const seq = (attSeq.current[workerId] || 0) + 1;
+    attSeq.current[workerId] = seq;
+    setData((prev: any) => {
+      if (!prev) return prev;
+      const att = prev.attendance || {};
+      const tRows: AttendanceRow[] = [...(att.today || [])];
+      const ti = tRows.findIndex((a) => a.session_id === workerId);
+      if (ti >= 0) tRows[ti] = { ...tRows[ti], status };
+      else tRows.push({ session_id: workerId, name: workerName, date, status });
+      const mRows: AttendanceRow[] = [...(att.month || [])];
+      const mi = mRows.findIndex((a) => a.session_id === workerId && a.date === date);
+      if (mi >= 0) mRows[mi] = { ...mRows[mi], status };
+      else mRows.push({ session_id: workerId, name: workerName, date, status });
+      return { ...prev, attendance: { ...att, today: tRows, month: mRows } };
+    });
+    void attendanceApi(session.token, { session_id: workerId, date, status })
+      .then(() => {
+        if (attSeq.current[workerId] === seq) showToast(`${t('team.attendance')} · ${STATUS_KO[status]}`);
+      })
+      .catch((e: any) => {
+        if (attSeq.current[workerId] === seq) {
+          setData((prev: any) => {
+            if (!prev) return prev;
+            const att = prev.attendance || {};
+            let tRows: AttendanceRow[] = [...(att.today || [])];
+            if (prevToday) tRows = tRows.map((a) => (a.session_id === workerId ? { ...prevToday } : a));
+            else tRows = tRows.filter((a) => a.session_id !== workerId);
+            let mRows: AttendanceRow[] = [...(att.month || [])];
+            if (prevMonth) mRows = mRows.map((a) => ((a.session_id === workerId && a.date === date) ? { ...prevMonth } : a));
+            else mRows = mRows.filter((a) => !(a.session_id === workerId && a.date === date));
+            return { ...prev, attendance: { ...att, today: tRows, month: mRows } };
+          });
+        }
+        showToast(e?.message || t('auth.error'));
+      });
   };
 
   const saveRates = async () => {
@@ -392,49 +427,96 @@ export function TeamTab() {
       {roster.length === 0 ? (
         <Empty icon={<Users size={20} />} title={t('team.no_members')} />
       ) : (
-        <div className="card overflow-hidden mb-5">
-          <div className="overflow-x-auto no-scrollbar">
-            <table className="w-full min-w-[600px] text-left text-sm" data-testid="team-kpi-table">
-              <caption className="sr-only">{t('team.kpi')}</caption>
-              <thead>
-                <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5">{t('team.name')}</th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.cars_night')}</th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.avg_min')}</th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.issue_rate')}</th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.issues')}</th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.trend30')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {roster.map((m) => (
-                  <tr key={m.id} className="border-b border-hairline/50 last:border-0" data-testid="team-member-row">
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-2">
-                        <WorkerBadge name={m.name} seed={m.id} size="xs" />
-                        <span className="font-bold">{m.name}</span>
-                        {m.id === session.id ? <span className="text-[10px] text-route">({t('common.you')})</span> : null}
-                        <span className={cls('chip border px-1.5 py-0 text-[9.5px]', m.role === 'manager' ? 'bg-routeSoft text-route border-route/30' : 'bg-accentSoft text-accent border-accentEdge')}>
-                          {m.role === 'manager' ? t('team.manager') : t('team.worker')}
-                        </span>
-                      </div>
-                      {m.history30 ? (
-                        <div className="t-caption mt-1 text-ink3">30d · {m.history30.nights} {t('team.nights')} · {m.history30.cars} {t('common.cars')} · {m.history30.avg_sec ? minutes(m.history30.avg_sec) : '—'} {t('common.min')}</div>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular">{m.done}<span className="text-[11px] font-bold text-ink3"> / {m.total}</span></td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular">{m.avg_sec ? `${minutes(m.avg_sec)} ${t('common.min')}` : '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular">{Number(m.issue_rate || 0).toFixed(1)}%</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular text-bad">{m.issues}</td>
-                    <td className="px-3 py-3">
-                      <WeeklyTrend weekly={m.history30?.weekly || []} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <>
+          {/* mobile (< sm): stacked per-worker KPI cards — 100% width, zero horizontal scroll */}
+          <div className="mb-5 space-y-2.5 sm:hidden" data-testid="team-kpi-cards">
+            {roster.map((m) => (
+              <div key={m.id} className="card p-3.5" data-testid="team-kpi-card" data-kpi-worker={m.id}>
+                <div className="flex items-start gap-2.5">
+                  <WorkerBadge name={m.name} seed={m.id} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <span className="truncate text-[14px] font-bold leading-[19px]">{m.name}</span>
+                      {m.id === session.id ? <span className="text-[10px] text-route">({t('common.you')})</span> : null}
+                      <span className={cls('chip border px-1.5 py-0 text-[9.5px]', m.role === 'manager' ? 'bg-routeSoft text-route border-route/30' : 'bg-accentSoft text-accent border-accentEdge')}>
+                        {m.role === 'manager' ? t('team.manager') : t('team.worker')}
+                      </span>
+                    </div>
+                    {m.history30 ? (
+                      <div className="t-caption mt-0.5 text-ink3">30d · {m.history30.nights} {t('team.nights')} · {m.history30.cars} {t('common.cars')} · {m.history30.avg_sec ? minutes(m.history30.avg_sec) : '—'} {t('common.min')}</div>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 rounded-[14px] border border-hairline bg-inset px-2.5 py-2.5">
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.cars_night')}</div>
+                    <div className="num mt-0.5 text-[15px] font-bold leading-[20px] text-ink" data-testid="kpi-card-cars">{m.done}<span className="text-[11px] font-semibold text-ink3"> / {m.total}</span></div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.avg_min')}</div>
+                    <div className="num mt-0.5 text-[15px] font-bold leading-[20px] text-ink" data-testid="kpi-card-avg">{m.avg_sec ? `${minutes(m.avg_sec)} ${t('common.min')}` : '—'}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.issue_rate')}</div>
+                    <div className="num mt-0.5 text-[15px] font-bold leading-[20px] text-ink" data-testid="kpi-card-rate">{Number(m.issue_rate || 0).toFixed(1)}%</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.issues')}</div>
+                    <div className="num mt-0.5 text-[15px] font-bold leading-[20px] text-bad" data-testid="kpi-card-issues">{m.issues}</div>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <span className="t-caption text-ink3">{t('team.trend30')}</span>
+                  <WeeklyTrend weekly={m.history30?.weekly || []} />
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+          {/* desktop / tablet: wide KPI table (unchanged) */}
+          <div className="card hidden overflow-hidden sm:block mb-5" data-testid="team-kpi-table-wrap">
+            <div className="overflow-x-auto no-scrollbar">
+              <table className="w-full min-w-[min(600px,100%)] text-left text-sm" data-testid="team-kpi-table">
+                <caption className="sr-only">{t('team.kpi')}</caption>
+                <thead>
+                  <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">{t('team.name')}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.cars_night')}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.avg_min')}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.issue_rate')}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.issues')}</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.trend30')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {roster.map((m) => (
+                    <tr key={m.id} className="border-b border-hairline/50 last:border-0" data-testid="team-member-row">
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2">
+                          <WorkerBadge name={m.name} seed={m.id} size="xs" />
+                          <span className="font-bold">{m.name}</span>
+                          {m.id === session.id ? <span className="text-[10px] text-route">({t('common.you')})</span> : null}
+                          <span className={cls('chip border px-1.5 py-0 text-[9.5px]', m.role === 'manager' ? 'bg-routeSoft text-route border-route/30' : 'bg-accentSoft text-accent border-accentEdge')}>
+                            {m.role === 'manager' ? t('team.manager') : t('team.worker')}
+                          </span>
+                        </div>
+                        {m.history30 ? (
+                          <div className="t-caption mt-1 text-ink3">30d · {m.history30.nights} {t('team.nights')} · {m.history30.cars} {t('common.cars')} · {m.history30.avg_sec ? minutes(m.history30.avg_sec) : '—'} {t('common.min')}</div>
+                        ) : null}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular">{m.done}<span className="text-[11px] font-bold text-ink3"> / {m.total}</span></td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular">{m.avg_sec ? `${minutes(m.avg_sec)} ${t('common.min')}` : '—'}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular">{Number(m.issue_rate || 0).toFixed(1)}%</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular text-bad">{m.issues}</td>
+                      <td className="px-3 py-3">
+                        <WeeklyTrend weekly={m.history30?.weekly || []} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* 30-day trend chart */}
@@ -485,8 +567,7 @@ export function TeamTab() {
                         key={st}
                         type="button"
                         data-testid={`attendance-${w.id}-${st}`}
-                        disabled={attBusy === `${w.id}-${st}`}
-                        onClick={() => void saveAttendance(w.id, st)}
+                        onClick={() => saveAttendance(w.id, st)}
                         className={cls(
                           'tap min-h-[44px] rounded-full border px-3 text-[11.5px] font-bold',
                           cur === st
@@ -561,7 +642,7 @@ export function TeamTab() {
         )}
         {/* desktop / tablet: full table in a horizontal scroller; every cell stays on one line */}
         <div className="hidden overflow-x-auto scrollbar-none sm:block">
-          <table className="w-full min-w-[620px] text-left text-[12.5px]" data-testid="payroll-table">
+          <table className="w-full min-w-[min(620px,100%)] text-left text-[12.5px]" data-testid="payroll-table">
             <caption className="sr-only">{t('team.payroll_sub')}</caption>
             <thead>
               <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
@@ -597,7 +678,7 @@ export function TeamTab() {
       <HolidayCalendar prefix="team" />
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.7</span>
+        <span>NightOps v3.0.8</span>
         <button className="tap-text font-semibold underline underline-offset-2" onClick={copyCsv}>{t('team.export_csv')}</button>
       </div>
 

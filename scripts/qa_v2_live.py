@@ -104,7 +104,7 @@ def main():
         page.locator('[data-testid=lang-uz]').first.click()
         page.wait_for_timeout(250)
         uz_txt = page.locator('[data-testid=landing] h1').inner_text()
-        check('desktop: KO/UZ landing switch changes hero copy', 'B1–B5' in ko_txt and 'bir soniyada' in uz_txt, f'{ko_txt[:20]} | {uz_txt[:20]}')
+        check('desktop: KO/UZ landing switch changes hero copy', '어두운 지하에서도' in ko_txt and 'kunduzgi tartib' in uz_txt, f'{ko_txt[:20]} | {uz_txt[:20]}')
 
         # theme toggle light → dark
         page.click('[data-testid=theme-toggle]')

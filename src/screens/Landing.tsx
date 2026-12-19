@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useInView, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight, Car, Check, CheckCircle2, CircleDot, CloudOff, Command, Gauge, Layers, MapPin, Merge, Navigation,
+  ArrowRight, Car, Check, CheckCircle2, CircleDot, CloudOff, Command, Gauge, Layers, Mail, Merge, Navigation,
   Send, ShieldCheck, TriangleAlert, WifiOff, Zap,
 } from 'lucide-react';
 import { BrandMark, LangPill, ThemeToggle } from '../components/ui';
@@ -12,9 +12,10 @@ import { cls } from '../lib/utils';
 
 const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : uz);
 
-// footer rows keep the 44px tap target while the label sits flush on the column edge
-const footerItem = 'tap inline-flex min-h-[44px] w-full items-center justify-start text-left';
-const footerLink = 'tap inline-flex min-h-[44px] items-center justify-start text-left';
+// footer rows keep the 44px tap target while the label sits flush on the column edge;
+// the negative block margin tightens the visual rhythm to Iqra's footer list (~28px pitch)
+const footerRow = 'inline-flex min-h-[44px] w-full items-center justify-start text-left leading-snug -my-2';
+const footerLink = `tap ${footerRow} transition-colors hover:text-accent`;
 
 /* ── landing copy (KO / UZ inline, zero personal data) ───────────────────── */
 export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signup') => void; onDemo: (role: 'worker' | 'manager') => void }) {
@@ -94,16 +95,16 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
               {T(lang, '지하 세차 현장 전용 OS', 'Yer osti avtoyuvish OS')}
             </p>
             <h1 className={cls('balance mt-4 text-[34px] font-bold leading-[40px] tracking-[-0.035em] sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]', light ? 'text-[#0F172A]' : 'text-white')}>
-              {T(lang, '지하 B1–B5 세차 동선,', 'B1–B5 garaj marshruti —')}{' '}
+              {T(lang, '어두운 지하에서도,', 'Tungi mehnatga\u00A0—')}{' '}
               <span className={light ? 'text-accent' : 'text-[#10E5A3]'}>
-                {T(lang, '한 번에 잡힌다.', 'bir soniyada tayyor.')}
+                {T(lang, '일은 가볍게.', 'kunduzgi tartib.')}
               </span>
             </h1>
             <p className={cls('t-body pretty mx-auto mt-4 max-w-[520px] md:mx-0 md:text-[17px] md:leading-[26px]', light ? 'text-[#475569]' : 'text-white/80')}>
               {T(
                 lang,
-                '카톡 목록 붙여넣기 한 번이면 끝. 층별 동선 지도, 차량 기억, B5 오프라인까지.',
-                'Kakao ro‘yxatini joylang: qavatma-qavat xarita, mashina xotirasi va B5 oflayn.',
+                '팀장의 배정부터 정산까지 — 밤샘 작업이 한결 편해집니다.',
+                'Menejer buyrug‘idan to‘lovgacha: har bir smena tartibli, har bir mashina xotirada.',
               )}
             </p>
 
@@ -336,55 +337,78 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
 
       </main>
 
-      {/* ── footer ── */}
-      <footer className="mt-12 border-t border-hairline bg-card">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-9 sm:px-6 lg:grid-cols-[1.1fr_1.4fr]">
-          <div>
-            <BrandMark size={34} sub={T(lang, '지하 세차 현장 OS', 'Yer osti avtoyuvish OS')} />
-            <p className="t-secondary pretty mt-3 max-w-[360px] text-ink2">
-              {T(lang, '지하 출장 세차팀을 위한 동선·배차·차량 기억 앱. 한국어 · O‘zbekcha.', 'Yer osti yuvish jamoalari uchun marshrut, topshiriq va mashina xotirasi. Koreyscha · O‘zbekcha.')}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              <span className="chip chip-grey"><ShieldCheck size={12} /> HTTPS · TLS</span>
-              <span className="chip chip-grey"><MapPin size={12} /> Busan · Korea</span>
+      {/* ── footer — Iqra-style 2×2 → 4-column link map, tight row rhythm ── */}
+      <footer className="mt-12 border-t border-hairline bg-card" data-testid="landing-footer">
+        <div className="mx-auto max-w-6xl px-5 py-9 sm:px-6">
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_2fr]">
+            <div className="max-w-[380px]">
+              <BrandMark size={34} sub={T(lang, '지하 세차 현장 OS', 'Yer osti avtoyuvish OS')} />
+              <p className="t-secondary pretty mt-3 max-w-[360px] text-ink2">
+                {T(lang, '지하 출장 세차팀을 위한 동선·배차·차량 기억 앱. 한국어 · O‘zbekcha.', 'Yer osti yuvish jamoalari uchun marshrut, topshiriq va mashina xotirasi. Koreyscha · O‘zbekcha.')}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <span className="chip chip-grey"><ShieldCheck size={12} /> HTTPS · TLS</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 items-start gap-x-4 gap-y-6 text-left text-[12.5px] sm:gap-x-6 md:grid-cols-4" data-testid="footer-groups">
+              <div className="min-w-0" data-testid="footer-col-nightops">
+                <p className="t-micro text-ink3">NightOps</p>
+                <div className="mt-1.5 flex flex-col items-start text-ink2">
+                  <a href="#features" className={footerLink}>{T(lang, '기능', 'Imkoniyatlar')}</a>
+                  <a href="#bots" className={footerLink}>Telegram Bot</a>
+                  <a href="#teams" className={footerLink}>{T(lang, '건물·팀', 'Binolar va jamoalar')}</a>
+                  <button type="button" data-testid="footer-about" onClick={() => setLegal('about')} className={footerLink}>{T(lang, '회사 소개', 'Biz haqimizda')}</button>
+                </div>
+              </div>
+              <div className="min-w-0" data-testid="footer-col-boshlash">
+                <p className="t-micro text-ink3">{T(lang, '시작하기', 'Boshlash')}</p>
+                <div className="mt-1.5 flex flex-col items-start text-ink2">
+                  <button type="button" onClick={() => onStart('signup')} className={footerLink}>{T(lang, '무료 시작', 'Bepul boshlash')}</button>
+                  <button type="button" onClick={() => onStart('signin')} className={footerLink}>{T(lang, '로그인', 'Kirish')}</button>
+                  <button type="button" onClick={() => onDemo('manager')} className={footerLink}>{T(lang, '팀장님 데모', 'Menejer demo')}</button>
+                </div>
+              </div>
+              <div className="min-w-0" data-testid="footer-col-huquqiy">
+                <p className="t-micro text-ink3">{T(lang, '법적 고지', 'Huquqiy')}</p>
+                <div className="mt-1.5 flex flex-col items-start text-ink2">
+                  <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className={`${footerLink} font-semibold text-accent underline decoration-accent/30 underline-offset-2`}>{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+                  <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className={`${footerLink} font-semibold text-accent underline decoration-accent/30 underline-offset-2`}>{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+                  <span className={footerRow}>{T(lang, 'PIPA · 마지막 4자리', 'PIPA · Oxirgi 4 xona')}</span>
+                </div>
+              </div>
+              <div className="min-w-0" data-testid="footer-col-malumot">
+                <p className="t-micro text-ink3">{T(lang, '안내', 'Ma’lumot')}</p>
+                <div className="mt-1.5 flex flex-col items-start text-ink2">
+                  <span className={footerRow}>{T(lang, '사진은 비공개 저장', 'Rasmlar yopiq saqlanadi')}</span>
+                  <span className={footerRow}>{T(lang, '데모는 다시 시작', 'Demo qayta boshlanadi')}</span>
+                  <span className={footerRow}>{T(lang, '부산 · 한국', 'Busan · Korea')}</span>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-6 text-[13px] md:grid-cols-3">
-            <div>
-              <p className="t-micro text-ink3">NightOps</p>
-              <div className="mt-1 flex flex-col text-ink2">
-                <a href="#features" className={footerItem}>{T(lang, '기능', 'Imkoniyatlar')}</a>
-                <a href="#bots" className={footerItem}>Telegram Bot</a>
-                <a href="#teams" className={footerItem}>{T(lang, '건물·팀', 'Binolar va jamoalar')}</a>
+          {/* Iqra-style support card — Telegram only, no personal contact exposed */}
+          <div className="mt-8 flex flex-col items-start gap-3 rounded-[16px] border border-hairline bg-inset/60 px-4 py-3.5 text-left sm:flex-row sm:items-center sm:justify-between" data-testid="footer-support-card">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accentSoft text-accent"><Mail size={16} /></span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold leading-[18px] text-ink">{T(lang, '문의나 제안이 있으신가요?', 'Savol yoki taklifingiz bormi?')}</p>
+                <p className="mt-0.5 text-[11.5px] leading-[16px] text-ink2">{T(lang, '한국어 또는 우즈베크어로 작성 · @nightops_uz_bot · 48시간 이내 답장', 'Koreyscha yoki o‘zbekcha yozing · @nightops_uz_bot · 48 soat ichida javob')}</p>
               </div>
             </div>
-            <div>
-              <p className="t-micro text-ink3">{T(lang, '시작하기', 'Boshlash')}</p>
-              <div className="mt-1 flex flex-col text-ink2">
-                <button type="button" onClick={() => onStart('signup')} className={footerItem}>{T(lang, '무료 시작', 'Bepul boshlash')}</button>
-                <button type="button" onClick={() => onStart('signin')} className={footerItem}>{T(lang, '로그인', 'Kirish')}</button>
-                <button type="button" onClick={() => onDemo('manager')} className={footerItem}>{T(lang, '팀장님 데모', 'Menejer demo')}</button>
-              </div>
-            </div>
-            <div className="col-span-2 md:col-span-1">
-              <p className="t-micro text-ink3">{T(lang, '안내', 'Ma’lumot')}</p>
-              <div className="mt-1 flex flex-col gap-2 text-ink2">
-                <span>{T(lang, '번호판은 뒤 4자리만 저장', 'Raqamning oxirgi 4 xonasi saqlanadi')}</span>
-                <span>{T(lang, '사진은 비공개 저장', 'Rasmlar yopiq saqlanadi')}</span>
-                <span>{T(lang, '데모는 체험마다 새로 시작', 'Demo har safar boshidan boshlanadi')}</span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 text-ink2">
-                <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className={`${footerLink} font-semibold text-accent underline decoration-accent/30 underline-offset-2`}>{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
-                <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className={`${footerLink} font-semibold text-accent underline decoration-accent/30 underline-offset-2`}>{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
-              </div>
-            </div>
+            <a
+              href="https://t.me/nightops_uz_bot"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="footer-contact-cta"
+              className="tap inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-accent px-4 text-[12.5px] font-bold text-accent-fg"
+            >
+              {T(lang, '문의하기', 'Aloqa')} <ArrowRight size={13} />
+            </a>
           </div>
-        </div>
-        <div className="border-t border-hairline px-5 py-4 text-center text-[11.5px] text-ink3">
-          © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha', 'Koreyscha · O‘zbekcha')} ·{' '}
-          <button type="button" onClick={() => setLegal('privacy')} className="tap-text underline underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
-          {' · '}
-          <button type="button" onClick={() => setLegal('terms')} className="tap-text underline underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+
+          <div className="mt-6 border-t border-hairline pt-4 text-left text-[11.5px] leading-[17px] text-ink3" data-testid="footer-bottom">
+            <span>© 2026 NightOps · {T(lang, '한국어 · O‘zbekcha', 'Koreyscha · O‘zbekcha')}</span>
+          </div>
         </div>
       </footer>
       <LegalSheet kind={legal} onClose={() => setLegal(null)} />

@@ -1,19 +1,22 @@
 import React from 'react';
-import { FileText, ShieldCheck } from 'lucide-react';
+import { FileText, Info, ShieldCheck } from 'lucide-react';
 import { Sheet } from './ui';
 import { useApp } from '../lib/store';
 
-export type LegalKind = 'privacy' | 'terms';
+export type LegalKind = 'privacy' | 'terms' | 'about';
 
 const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : uz);
 
-/** Bilingual Privacy Policy / Terms of Service sheet (Landing footer + Auth screen). */
+/** Bilingual Privacy Policy / Terms / About sheet (Landing footer + Auth screen). */
 export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose: () => void }) {
   const { lang } = useApp();
   const privacy = kind === 'privacy';
-  const title = privacy
-    ? T(lang, '개인정보처리방침', 'Maxfiylik siyosati')
-    : T(lang, '이용약관', 'Foydalanish shartlari');
+  const about = kind === 'about';
+  const title = about
+    ? T(lang, '회사 소개', 'Biz haqimizda')
+    : privacy
+      ? T(lang, '개인정보처리방침', 'Maxfiylik siyosati')
+      : T(lang, '이용약관', 'Foydalanish shartlari');
 
   return (
     <Sheet
@@ -22,17 +25,65 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
       maxW="max-w-2xl"
       title={
         <span className="inline-flex items-center gap-2" data-testid="legal-sheet-title">
-          {privacy ? <ShieldCheck size={16} className="text-accent" /> : <FileText size={16} className="text-accent" />}
+          {about ? <Info size={16} className="text-accent" /> : privacy ? <ShieldCheck size={16} className="text-accent" /> : <FileText size={16} className="text-accent" />}
           {title}
         </span>
       }
     >
-      <div className="space-y-5 text-[13.5px] leading-relaxed text-ink2" data-testid={privacy ? 'legal-privacy' : 'legal-terms'}>
-        <p className="t-caption text-ink3">
-          {T(lang, '시행일: 2026년 12월 19일 · NightOps', 'Kuchga kirgan sana: 2026-yil 19-dekabr · NightOps')}
-        </p>
+      <div className="space-y-5 text-[13.5px] leading-relaxed text-ink2" data-testid={about ? 'legal-about' : privacy ? 'legal-privacy' : 'legal-terms'}>
+        {about ? null : (
+          <p className="t-caption text-ink3">
+            {T(lang, '시행일: 2026년 12월 19일 · NightOps', 'Kuchga kirgan sana: 2026-yil 19-dekabr · NightOps')}
+          </p>
+        )}
 
-        {privacy ? (
+        {about ? (
+          <>
+            <section className="space-y-2">
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '무엇을 하는가', 'Nima qilamiz')}</h3>
+              <p>
+                {T(
+                  lang,
+                  'NightOps는 부산과 한국의 아파트·상가 지하주차장에서 일하는 출장 세차팀을 위한 현장 운영 앱입니다. 팀장은 배차·동선·정산을, 팀원은 층별 동선과 차량 기억을 한 손으로 확인합니다.',
+                  'NightOps — Busan va Koreya kvartira hamda savdo binolarining yer osti garajlarida ishlaydigan avtoyuvish jamoalari uchun ish jarayoni ilovasi. Menejer topshiriq, marshrut va hisob-kitobni; ishchi qavatma-qavat yo‘l va mashina xotirasini bir qo‘lda ko‘radi.',
+                )}
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '누구를 위한가', 'Kimlar uchun')}</h3>
+              <p>
+                {T(
+                  lang,
+                  '밤새 지하주차장을 오가는 세차 팀원과 팀장님을 위해 만들었습니다. 한국어와 우즈베크어를 함께 지원합니다.',
+                  'Tungi smenada yer osti garajlarida ishlaydigan yuvish jamoalari va menejerlar uchun yaratilgan. Koreyscha va o‘zbekcha tillari qo‘llab-quvvatlanadi.',
+                )}
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '우리의 원칙', 'Tamoyillarimiz')}</h3>
+              <p>
+                {T(
+                  lang,
+                  '번호판은 마지막 4자리만 저장하고(개인정보 보호법), 사진은 비공개로 보관하며, 지하 B5에서도 오프라인으로 동작합니다. NightOps는 팀원을 감시하는 도구가 아니라 힘든 야간 작업을 덜어 주는 도구입니다.',
+                  'Davlat raqami faqat oxirgi 4 xona saqlanadi (PIPA), rasmlar yopiq saqlanadi va B5 qavatda ham oflayn ishlaydi. NightOps xodimlarni kuzatish vositasi emas — mashaqqatli tungi ishni yengillashtirish vositasi.',
+                )}
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '연락처', 'Aloqa')}</h3>
+              <p>
+                {T(
+                  lang,
+                  '질문이나 제안은 Telegram @nightops_uz_bot으로 보내 주세요. 48시간 이내에 답장합니다.',
+                  'Savol va takliflarni Telegram @nightops_uz_bot orqali yuboring. 48 soat ichida javob beramiz.',
+                )}
+              </p>
+            </section>
+          </>
+        ) : privacy ? (
           <>
             <section className="space-y-2">
               <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '1. 수집하는 정보', '1. Qanday maʼlumotlar saqlanadi')}</h3>
