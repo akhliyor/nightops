@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Check, ClipboardCopy, Loader2, MessageCircle, Send, ShieldCheck, Smartphone, UserRound, Users, Zap } from 'lucide-react';
-import { BrandMark, LangPill, Sheet, ThemeToggle } from '../components/ui';
+import { ArrowLeft, Check, ClipboardCopy, Send, ShieldCheck, Smartphone, UserRound, Users, Zap } from 'lucide-react';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
+import { BrandMark, LangPill, Sheet, Spinner, ThemeToggle } from '../components/ui';
 import { LegalSheet, type LegalKind } from '../components/LegalSheet';
 import { KakaoGlyph, TelegramGlyph } from './Landing';
 import { useApp } from '../lib/store';
 import { authConfigApi, googleAuthUrl, kakaoAuthUrl, telegramInitApi, telegramPollApi, type ServerAuthConfig } from '../lib/api';
-import { useTheme } from '../lib/theme';
 import { cls, copyText } from '../lib/utils';
 
 const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : uz);
@@ -24,7 +24,6 @@ function GoogleIcon({ size = 18 }: { size?: number }) {
 
 export function Auth({ onBack }: { onBack: () => void }) {
   const { t, lang, loginWithToken, startDemo, join, showToast } = useApp();
-  const { theme } = useTheme();
   const [config, setConfig] = useState<ServerAuthConfig | null>(null);
   const [tgOpen, setTgOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -73,8 +72,8 @@ export function Auth({ onBack }: { onBack: () => void }) {
     <div className="appframe" data-testid="auth-screen">
       <header className="glassbar sticky top-0 z-20 border-b px-4 pb-2.5 pt-3" style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)' }}>
         <div className="mx-auto flex w-full max-w-xl items-center gap-2">
-          <button type="button" onClick={onBack} data-testid="auth-back" aria-label={t('auth.back')} className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2">
-            <ArrowLeft size={17} />
+          <button type="button" onClick={onBack} data-testid="auth-back" aria-label={t('auth.back')} className="tap icon-btn">
+            <ArrowLeft size={18} />
           </button>
           <div className="min-w-0 flex-1"><BrandMark size={30} /></div>
           <LangPill />
@@ -85,11 +84,10 @@ export function Auth({ onBack }: { onBack: () => void }) {
       <main className="appscroll">
         <div className="mx-auto w-full max-w-md px-5 pb-10 pt-6">
           <div className="hero relative overflow-hidden p-5 text-center">
-            <div className="pointer-events-none absolute inset-0 opacity-60" aria-hidden style={{ background: theme === 'dark' ? 'radial-gradient(320px 160px at 80% 0%, rgba(16,229,163,.18), transparent 70%), radial-gradient(260px 160px at 10% 100%, rgba(56,189,248,.16), transparent 70%)' : 'radial-gradient(320px 160px at 80% 0%, rgba(5,150,105,.12), transparent 70%), radial-gradient(260px 160px at 10% 100%, rgba(2,132,199,.12), transparent 70%)' }} />
             <div className="relative mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[20px] bg-card shadow-pill">
-              <img src="/icons/nightops-logo-256.png" alt="" className="h-14 w-14 rounded-[15px] object-cover" decoding="async" />
+              <img src="/icons/nightops-logo-256.png" alt="" width={56} height={56} className="h-14 w-14 rounded-[15px] object-cover" decoding="async" />
             </div>
-            <h1 className="relative text-[24px] font-extrabold tracking-[-0.03em]">{t('auth.title')}</h1>
+            <h1 className="relative text-[24px] font-bold tracking-[-0.03em]">{t('auth.title')}</h1>
             <p className="t-secondary pretty relative mx-auto mt-1.5 max-w-[300px] text-ink2">{t('auth.sub')}</p>
           </div>
 
@@ -133,9 +131,9 @@ export function Auth({ onBack }: { onBack: () => void }) {
           {/* 1-tap demo */}
           <div className="card p-3.5" data-testid="auth-demo-box">
             <div className="mb-2.5 flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-accentSoft text-accent"><Zap size={15} /></span>
+              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-accentSoft text-accent"><Zap size={14} /></span>
               <div>
-                <div className="text-[14px] font-extrabold">{t('auth.demo_badge')} · 1-tap</div>
+                <div className="text-[14px] font-bold">{t('auth.demo_badge')} · 1-tap</div>
                 <div className="t-caption text-ink2">{t('auth.demo_sub')}</div>
               </div>
             </div>
@@ -147,8 +145,8 @@ export function Auth({ onBack }: { onBack: () => void }) {
                 onClick={() => demo('worker')}
                 className="tap flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-[14px] border border-accent/40 bg-accentSoft px-3 text-accent"
               >
-                {busy === 'demo-w' ? <Loader2 size={18} className="animate-spin" /> : <Smartphone size={18} />}
-                <span className="text-[12.5px] font-extrabold leading-tight">{t('auth.demo_worker')}</span>
+                {busy === 'demo-w' ? <Spinner size={18} /> : <Smartphone size={18} />}
+                <span className="text-[12.5px] font-bold leading-tight">{t('auth.demo_worker')}</span>
               </button>
               <button
                 type="button"
@@ -157,8 +155,8 @@ export function Auth({ onBack }: { onBack: () => void }) {
                 onClick={() => demo('manager')}
                 className="tap flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-[14px] border border-route/40 bg-routeSoft px-3 text-route"
               >
-                {busy === 'demo-m' ? <Loader2 size={18} className="animate-spin" /> : <Users size={18} />}
-                <span className="text-[12.5px] font-extrabold leading-tight">{t('auth.demo_manager')}</span>
+                {busy === 'demo-m' ? <Spinner size={18} /> : <Users size={18} />}
+                <span className="text-[12.5px] font-bold leading-tight">{t('auth.demo_manager')}</span>
               </button>
             </div>
           </div>
@@ -166,16 +164,17 @@ export function Auth({ onBack }: { onBack: () => void }) {
           {/* invite-code join */}
           <div className="mt-3">
             <button type="button" data-testid="auth-invite-toggle" onClick={() => setCodeOpen((v) => !v)} className="btn-quiet w-full">
-              <UserRound size={15} /> {t('auth.invite')}
+              <UserRound size={14} /> {t('auth.invite')}
             </button>
             <AnimatePresence initial={false}>
               {codeOpen && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                   <div className="card mt-2.5 space-y-2.5 p-3.5">
-                    <input className="field" data-testid="auth-join-name" placeholder={t('onb.name_ph')} value={joinName} onChange={(e) => setJoinName(e.target.value)} maxLength={40} />
+                    <input className="field" aria-label={t('onb.name_ph')} data-testid="auth-join-name" placeholder={t('onb.name_ph')} value={joinName} onChange={(e) => setJoinName(e.target.value)} maxLength={40} />
                     <input
-                      className="field num text-center text-[20px] font-extrabold uppercase tracking-[0.22em]"
+                      className="field num text-center text-[20px] font-bold uppercase tracking-[0.22em]"
                       data-testid="auth-join-code"
+                      aria-label={t('onb.code_ph')}
                       placeholder={t('onb.code_ph')}
                       value={joinCode}
                       maxLength={8}
@@ -194,7 +193,7 @@ export function Auth({ onBack }: { onBack: () => void }) {
 
           <div className="mx-auto mt-6 max-w-[320px] text-center">
             <p className="t-caption flex items-start justify-center gap-1.5 text-ink3">
-              <ShieldCheck size={13} className="mt-0.5 shrink-0" /> {t('auth.terms')}
+              <ShieldCheck size={12} className="mt-0.5 shrink-0" /> {t('auth.terms')}
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-[11.5px] font-bold">
               <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
@@ -264,7 +263,7 @@ export function TelegramLoginSheet({ open, onClose, onAuthed }: { open: boolean;
         <p className="t-secondary pretty mx-auto max-w-[320px] text-ink2">{t('auth.telegram_sub')}</p>
 
         {status === 'loading' && (
-          <div className="mt-6 flex flex-col items-center gap-2 text-ink2"><Loader2 size={22} className="animate-spin" /><span className="t-caption">{t('common.loading')}</span></div>
+          <div className="mt-6 flex flex-col items-center gap-2 text-ink2"><Spinner size={20} /><span className="t-caption">{t('common.loading')}</span></div>
         )}
 
         {status === 'unavailable' && (
@@ -290,27 +289,28 @@ export function TelegramLoginSheet({ open, onClose, onAuthed }: { open: boolean;
               className="btn-primary"
               style={{ display: 'inline-flex' }}
             >
-              <Send size={17} /> {t('auth.telegram_open')} · @{info.botUsername}
+              <Send size={16} /> {t('auth.telegram_open')} · @{info.botUsername}
             </a>
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-hairline bg-card px-3 py-2.5">
               <code className="num min-w-0 flex-1 truncate text-left text-[12px] text-ink2" data-testid="tg-login-link">{info.deepLink}</code>
               <button
                 type="button"
                 className="btn-ghost shrink-0"
+                aria-label={t('common.copy')}
                 onClick={async () => { await copyText(info.deepLink); setCopied(true); showToast(t('common.copied')); setTimeout(() => setCopied(false), 1500); }}
               >
                 {copied ? <Check size={14} /> : <ClipboardCopy size={14} />}
               </button>
             </div>
             <div className="flex items-center justify-center gap-2 text-[13px] font-semibold text-route">
-              <Loader2 size={15} className="animate-spin" /> {t('auth.telegram_waiting')}
+              <Spinner size={14} /> {t('auth.telegram_waiting')}
             </div>
           </div>
         )}
 
         {status === 'done' && (
           <div className="mt-6 flex flex-col items-center gap-2 text-good">
-            <Check size={26} /><span className="font-bold">{t('auth.telegram_done')}</span>
+            <Check size={24} /><span className="font-bold">{t('auth.telegram_done')}</span>
           </div>
         )}
       </div>

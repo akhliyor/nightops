@@ -188,8 +188,23 @@ export async function shareBonusApi(token: string): Promise<{ ok: boolean; newly
   return api('/team/share-bonus', { method: 'POST', token, body: {} });
 }
 
-export async function aiChatApi(token: string, body: { message: string; lang: string; role: string }): Promise<{ ok: boolean; reply: string; action: { type: string; floor: string; pillar: string; applied?: boolean; moved?: number; reason?: string } | null; model: string; fallback?: boolean }> {
-  return api('/ai/chat', { method: 'POST', token, body, timeoutMs: 40000 });
+export interface AiVehicleInfo { plate: string; model: string; color: string; size_class: 'small' | 'sedan' | 'suv'; notes: string }
+export interface AiCarInfo { floor: string | null; pillar: string | null; plate: string | null; model_text: string | null; tags: string[]; note_original: string | null }
+export type AiChatAction =
+  | { type: 'reroute'; floor: string; pillar: string; applied?: boolean; moved?: number; reason?: string | null }
+  | { type: 'save_car'; vehicle: AiVehicleInfo | null; car: AiCarInfo; applied?: boolean }
+  | null;
+
+export async function aiChatApi(token: string, body: { message: string; lang: string; role: string; conversation_id?: string | null; image_data?: string; image_mime?: string }): Promise<{ ok: boolean; reply: string; action: AiChatAction; model: string; fallback?: boolean; conversation_id?: string; has_image?: boolean }> {
+  return api('/ai/chat', { method: 'POST', token, body, timeoutMs: 60000 });
+}
+
+export interface AiConversationRow { id: string; title: string; role: string; created_at: number; updated_at: number }
+export async function aiConversationsApi(token: string, role: string): Promise<{ ok: boolean; conversations: AiConversationRow[] }> {
+  return api(`/ai/conversations?role=${encodeURIComponent(role)}`, { token });
+}
+export async function aiConversationApi(token: string, id: string): Promise<{ ok: boolean; conversation: AiConversationRow; messages: Array<{ id: string; role: 'user' | 'assistant'; content: string; created_at: number }> }> {
+  return api(`/ai/conversations/${encodeURIComponent(id)}`, { token });
 }
 
 export function reportUrl(token: string, kind: 'daily' | 'weekly' | 'monthly', ext: 'xlsx' | 'hwpx' | 'html', period: string, autoprint = false): string {

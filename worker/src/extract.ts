@@ -1,6 +1,7 @@
 // NightOps v3 — AI document / photo car-list extraction (XLSX, CSV, TXT, PDF text, image OCR/vision).
 import { parseDispatch } from '../../src/shared/parser';
 import { bytesToBase64 } from './zip';
+import { geminiGenerate, upstageGenerate } from './ai';
 
 export interface ExtractedCar {
   floor: string; pillar: string; plate: string | null;
@@ -230,9 +231,114 @@ export function extractPdfText(bytes: Uint8Array): string {
   return printable.length > 8 ? printable : '';
 }
 
-/* ── Vision (Workers AI) for photo car lists ─────────────────────────────────── */
-export async function visionTranscribe(env: { AI?: { run: (m: string, i: unknown) => Promise<any> } }, bytes: Uint8Array, contentType: string, lang: string): Promise<{ text: string; error?: string }> {
-  if (!env.AI) return { text: '', error: 'no_ai_binding' };
+/* ── Vision (Gemini 2.5 Flash first, then Workers AI) for photo car lists ────── */
+type VisionEnv = { AI?: { run: (m: string, i: unknown) => Promise<any> }; GEMINI_API_KEY?: string; GEMINI_MODEL?: string; UPSTAGE_API_KEY?: string; UPSTAGE_MODEL?: string };
+
+const AI_TAGS = ['scratch_caution', 'wax', 'sticker', 'all_glass', 'glass_coating', 'lower_body', 'wheel', 'interior', 'trunk', 'mats', 'key_handover', 'ev_caution'];
+
+function sanitizeExtractedCars(list: any[]): ExtractedCar[] {
+  const out: ExtractedCar[] = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const floorRaw = String(raw.floor ?? '').toUpperCase().replace(/\s+/g, '');
+    const fm = floorRaw.match(/^B?([1-7])$/);
+    const floor = fm ? `B${fm[1]}` : 'B1';
+    const pm = String(raw.pillar ?? '').toUpperCase().replace(/\s+/g, '').match(/^([A-F])-?(\d{1,2})$/);
+    const pillar = pm ? `${pm[1]}${String(Number(pm[2])).padStart(2, '0')}` : 'A01';
+    const plateDigits = String(raw.plate ?? '').replace(/[^0-9]/g, '');
+    const plate = plateDigits ? plateDigits.slice(-4) : null;
+    const tags: string[] = Array.from(new Set<string>((Array.isArray(raw.tags) ? raw.tags : []).map((x: any) => String(x)))).filter((x: string) => AI_TAGS.includes(x));
+    const model_text = raw.model_text ? String(raw.model_text).trim().slice(0, 40) : null;
+    const note_original = raw.note_original ? String(raw.note_original).trim().slice(0, 200) : null;
+    if (!plate && !model_text && !pm) continue;
+    out.push({ floor, pillar, plate, model_text, tags, note_original });
+  }
+  return out;
+}
+
+/** Gemini 2.5 Flash multimodal extraction → structured cars (single car photo or a dispatch list photo). */
+export async function geminiExtractCars(env: VisionEnv, bytes: Uint8Array, contentType: string, lang: string): Promise<{ cars: ExtractedCar[]; text: string } | null> {
+  if (!env.GEMINI_API_KEY) return null;
+  const b64 = bytesToBase64(bytes);
+  const system = [
+    'You are NightOps AI Vision. You read photos taken in an underground apartment parking garage in Korea for a car-wash crew.',
+    'The photo may be (a) a single car — read its number plate (keep ONLY the last 4 digits), make/model, colour and body size (small=경차/compact, sedan, suv=SUV/대형), plus any visible pillar sign like "A04" or floor sign like "B5"; or (b) a paper/KakaoTalk/iMessage dispatch list or table screenshot with many cars; or (c) a wall/floor map with pillar numbers.',
+    'Return STRICT JSON only: {"cars":[{"floor":"B5","pillar":"A04","plate":"4483","model_text":"BMW 5","color":"Black","size_class":"sedan","tags":["scratch_caution"],"note_original":"기스주의"}],"note":"<short readable summary of what the photo shows>"}',
+    'Rules: plate = last 4 digits only (never the full plate). pillar = letter A–F + 2 digits (A04). floor = B1..B7 (note 5층 = B5, 1층 = B1). tags may only use: scratch_caution, wax, sticker, all_glass, glass_coating, lower_body, wheel, interior, trunk, mats, key_handover, ev_caution. If a field is not visible use null (floor/pillar may be null for a single-car photo). Never invent data.',
+    lang === 'ko' ? 'note는 한국어로 써 주세요.' : "note ni o'zbekcha yozing.",
+  ].join('\n');
+  const out = await geminiGenerate(env, {
+    system,
+    parts: [{ text: 'Read this photo and return the JSON.' }, { inline: { mime: contentType || 'image/jpeg', data: b64 } }],
+    json: true, maxTokens: 900, temperature: 0.1,
+  });
+  if (!out?.text) return null;
+  let parsed: any = null;
+  const t = out.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  try { parsed = JSON.parse(t); } catch {
+    const a = t.indexOf('{'); const b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { parsed = JSON.parse(t.slice(a, b + 1)); } catch { parsed = null; } }
+  }
+  if (!parsed || !Array.isArray(parsed.cars)) return null;
+  const cars = sanitizeExtractedCars(parsed.cars);
+  // Keep model/color/size info that parseDispatch cannot hold inside note_original for the edit sheet.
+  for (let i = 0; i < cars.length; i++) {
+    const raw = parsed.cars[i] || {};
+    const extras = [raw.color, raw.size_class ? `size:${raw.size_class}` : ''].filter(Boolean).join(' · ');
+    if (extras && cars[i].note_original) cars[i].note_original = `${cars[i].note_original} · ${extras}`;
+    else if (extras) cars[i].note_original = extras;
+  }
+  return { cars, text: String(parsed.note || '').slice(0, 300) };
+}
+
+/** Upstage Solar — Korean-heavy free-text dispatch parsing into structured cars (used when the deterministic parser finds nothing). */
+export async function upstageExtractCars(env: VisionEnv, text: string, lang: string): Promise<ExtractedCar[] | null> {
+  if (!env.UPSTAGE_API_KEY || !text.trim()) return null;
+  try {
+    const system = [
+      'You are NightOps AI — an expert at reading Korean car-wash dispatch messages (KakaoTalk/iMessage) for underground apartment parking garages.',
+      'Extract every car into STRICT JSON: {"cars":[{"floor":"B5","pillar":"A04","plate":"4483","model_text":"BMW 5","tags":["scratch_caution"],"note_original":"기스주의"}]}',
+      'Rules: 5층/지하5층 → B5, 1층 → B1; pillar = letter A–F + 2 digits (A04); plate = LAST 4 digits only (58로 7000 → 7000); tags may only use: scratch_caution, wax, sticker, all_glass, glass_coating, lower_body, wheel, interior, trunk, mats, key_handover, ev_caution; keep the original Korean note in note_original. Never invent a car.',
+      lang === 'ko' ? '답변은 JSON만.' : 'Faqat JSON qaytaring.',
+    ].join('\n');
+    const out = await upstageGenerate(env, { system, userText: text.slice(0, 6000), json: true, maxTokens: 1200, temperature: 0.1 });
+    if (!out?.text) return null;
+    let parsed: any = null;
+    const t = out.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    try { parsed = JSON.parse(t); } catch {
+      const a = t.indexOf('{'); const b = t.lastIndexOf('}');
+      if (a >= 0 && b > a) { try { parsed = JSON.parse(t.slice(a, b + 1)); } catch { parsed = null; } }
+    }
+    if (!parsed || !Array.isArray(parsed.cars)) return null;
+    const cars = sanitizeExtractedCars(parsed.cars);
+    return cars.length ? cars : null;
+  } catch { return null; }
+}
+
+export async function visionTranscribe(env: VisionEnv, bytes: Uint8Array, contentType: string, lang: string): Promise<{ text: string; error?: string }> {
+  const errors: string[] = [];
+  // 0) Gemini 2.5 Flash Vision — primary when GEMINI_API_KEY is configured.
+  if (env.GEMINI_API_KEY) {
+    try {
+      const prompt = [
+        'Read this photo from an underground parking-garage car wash.',
+        'If it is a dispatch list / note / table screenshot: transcribe EVERY car into one line: <floor> <pillar> <plate last 4 digits> <note>. floor: "5층" means B5, pillar: letter A–F + 2 digits like A04, plate: ONLY the last 4 digits, note: keep Korean request words like 기스주의, Wax 세차, 전체유리, 하단 신경, 휠 집중, 스티커, 실내 포함.',
+        'If it is a single car: output ONE line: 1층 A01 <plate last 4 digits> <model> <color> <size compact|sedan|suv>.',
+        'Output ONLY the lines, no explanation, no markdown.',
+        lang === 'ko' ? '원문 그대로 한국어로 출력하세요.' : "Asl nusxani o'zgartirmasdan yozing (koreyscha so'zlar saqlansin).",
+      ].join('\n');
+      const out = await geminiGenerate(env, {
+        system: 'You are NightOps AI Vision — a careful OCR + car recognizer for Korean underground parking car-wash crews.',
+        parts: [{ text: prompt }, { inline: { mime: contentType || 'image/jpeg', data: bytesToBase64(bytes) } }],
+        json: false, maxTokens: 700, temperature: 0.1,
+      });
+      if (out?.text && out.text.trim().length > 3) return { text: out.text.trim() };
+      errors.push('gemini:empty');
+    } catch (e: any) {
+      errors.push('gemini:' + String(e?.message || e).slice(0, 120));
+    }
+  }
+  if (!env.AI) return { text: '', error: errors.join(' | ') || 'no_ai_binding' };
   const prompt = [
     'You read a car-wash dispatch list (paper note, KakaoTalk/iMessage screenshot, or CSV table screenshot) for an underground parking garage in Korea.',
     'Transcribe EVERY car into one line with this exact shape: <floor> <pillar> <plate last 4 digits> <note>',
@@ -244,7 +350,6 @@ export async function visionTranscribe(env: { AI?: { run: (m: string, i: unknown
   ].join('\n');
   const b64 = bytesToBase64(bytes);
   const dataUrl = `data:${contentType || 'image/jpeg'};base64,${b64}`;
-  const errors: string[] = [];
   const extractText = (out: any): string => {
     if (!out) return '';
     if (typeof out.response === 'string') return out.response;

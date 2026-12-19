@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCircle2, Clock, Copy, MessageSquare, Radio, Send, TriangleAlert, Users } from 'lucide-react';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
+import { CalendarDays, Copy, MessageSquare, Radio, Reply, Send, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { liveApi } from '../../lib/api';
 import { Empty, Sheet, TagPill } from '../../components/ui';
@@ -110,7 +111,7 @@ export function LiveTab() {
 
   const summaryKo = () => {
     const lines = [
-      `✅ 오늘 세차 완료 ${done.length}/${jobs.length}`,
+      `오늘 세차 완료 ${done.length}/${jobs.length}`,
       ...done.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}`.trim()),
       `미실시 ${jobs.filter((j) => j.status === 'skipped').length} · 문제 ${jobs.filter((j) => j.status === 'issue').length}`,
       `완료 시각 ${fmtClock(done.length ? Math.max(...done.map((j) => j.done_at || 0)) : Date.now())}`,
@@ -129,8 +130,7 @@ export function LiveTab() {
   if (!activeShift || jobs.length === 0) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-3">
-        <h1 className="mb-3 text-[22px] font-extrabold tracking-[-0.03em]">{t('live.title')}</h1>
-        <Empty icon={<Radio size={26} />} title={t('live.title')} sub={t('live.no_shift')} />
+        <Empty icon={<Radio size={24} />} title={t('live.title')} sub={t('live.no_shift')} />
       </div>
     );
   }
@@ -143,9 +143,9 @@ export function LiveTab() {
         if (!next) return null;
         return (
           <div className="card mb-3 flex items-center gap-2.5 border-warn/30 bg-warn/5 p-3" data-testid="live-holiday-banner">
-            <span className="text-[18px]">📅</span>
+            <CalendarDays size={18} className="shrink-0 text-warn" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12.5px] font-extrabold">{next.date} {holidayName(next, lang)} → {next.night_off_date} {t('team.night_off')}</div>
+              <div className="truncate text-[12.5px] font-bold">{next.date} {holidayName(next, lang)} → {next.night_off_date} {t('team.night_off')}</div>
               <div className="t-caption text-ink2">{t('team.holidays_sub')}</div>
             </div>
           </div>
@@ -154,35 +154,35 @@ export function LiveTab() {
 
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('live.title')}</h1>
+          <h1 className="text-[22px] font-bold tracking-[-0.03em]">{t('live.title')}</h1>
           <p className="t-caption text-ink2">{t('live.sub')} · {t('live.live_polling')}</p>
         </div>
         <div className="text-right">
           <div className="t-caption text-ink3">{activeShift.date} · {activeShift.status}</div>
           {activeShift.status !== 'closed' ? (
-            <button className="btn-quiet mt-1 whitespace-nowrap !min-h-[36px] !px-3 text-[12px]" data-testid="live-close-shift" onClick={doClose} disabled={closing}>{t('live.close_shift')}</button>
+            <button className="btn-quiet mt-1 whitespace-nowrap !min-h-[44px] !px-3 text-[12px]" data-testid="live-close-shift" onClick={doClose} disabled={closing}>{t('live.close_shift')}</button>
           ) : <span className="chip chip-grey mt-1">{activeShift.status}</span>}
         </div>
       </div>
 
       <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.done')}</div><div className="num mt-1 text-2xl font-extrabold text-accent" data-testid="live-done">{done.length}<span className="text-[14px] font-bold text-ink3"> / {jobs.length}</span></div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.in_progress')}</div><div className="num mt-1 text-2xl font-extrabold text-route">{inProg.length}</div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.remaining')}</div><div className="num mt-1 text-2xl font-extrabold">{remaining.length}</div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.eta')}</div><div className="num mt-1 text-2xl font-extrabold text-warn">{eta ? fmtClock(eta) : '--:--'}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.done')}</div><div className="num mt-1 text-2xl font-bold text-accent" data-testid="live-done">{done.length}<span className="text-[14px] font-bold text-ink3"> / {jobs.length}</span></div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.in_progress')}</div><div className="num mt-1 text-2xl font-bold text-route">{inProg.length}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.remaining')}</div><div className="num mt-1 text-2xl font-bold">{remaining.length}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.eta')}</div><div className="num mt-1 text-2xl font-bold text-warn">{eta ? fmtClock(eta) : '--:--'}</div></div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div>
           <h2 className="t-micro mb-2 text-ink3">{t('live.workers')} · {workers.length}</h2>
-          {workers.length === 0 ? <Empty icon={<Users size={22} />} title={t('live.no_workers')} /> : (
+          {workers.length === 0 ? <Empty icon={<Users size={20} />} title={t('live.no_workers')} /> : (
             <div className="space-y-2">
               {workers.map((w) => (
                 <div key={w.session_id} className="card p-4 sm:p-5" data-testid="live-worker-card">
                   <div className="flex items-center gap-2">
                     <span className={cls('h-2.5 w-2.5 rounded-full', w.online ? 'bg-accent' : 'bg-ink3')} />
                     <WorkerBadge name={w.name} seed={w.session_id} size="xs" />
-                    <span className="truncate text-[15px] font-extrabold">{w.name}</span>
+                    <span className="truncate text-[15px] font-bold">{w.name}</span>
                     <span className="chip chip-grey">{w.role === 'manager' ? t('team.manager') : t('team.worker')}</span>
                     {w.telegram_linked ? <span className="chip bg-routeSoft text-route text-[10px]">TG</span> : null}
                     <span className="num t-caption ml-auto text-ink3">{w.avg_sec ? t('live.pace', { n: minutes(w.avg_sec) }) : '—'}</span>
@@ -198,10 +198,10 @@ export function LiveTab() {
                     {w.current_job ? <span className="font-semibold text-route">{t('live.current')}: {w.current_job.floor_code} · {w.current_job.pillar_code} {w.current_job.plate || ''}</span> : null}
                   </div>
                   <div className="mt-3 flex gap-2">
-                    <button type="button" className="btn-quiet !min-h-[40px] flex-1 text-[12.5px]" data-testid={`live-msg-${w.session_id}`} onClick={() => openComposer(w, 'chat')}>
+                    <button type="button" className="btn-quiet !min-h-[44px] flex-1 text-[12.5px]" data-testid={`live-msg-${w.session_id}`} onClick={() => openComposer(w, 'chat')}>
                       <MessageSquare size={14} /> {t('msg.quick_message')}
                     </button>
-                    <button type="button" className="btn-quiet whitespace-nowrap !min-h-[40px] flex-1 !px-2 text-[12.5px]" data-testid={`live-car-${w.session_id}`} onClick={() => openComposer(w, 'new_car')}>
+                    <button type="button" className="btn-quiet whitespace-nowrap !min-h-[44px] flex-1 !px-2 text-[12.5px]" data-testid={`live-car-${w.session_id}`} onClick={() => openComposer(w, 'new_car')}>
                       <Send size={14} /> {t('msg.quick_new_car')}
                     </button>
                   </div>
@@ -232,10 +232,10 @@ export function LiveTab() {
               })}
             </div>
             <div className="flex gap-2 border-t border-hairline p-2.5">
-              <button type="button" className="btn-primary !min-h-[42px] !w-auto !px-4 !text-[13px]" data-testid="live-compose-open" onClick={() => openComposer(null, 'chat')}>
+              <button type="button" className="btn-primary !min-h-[44px] !w-auto !px-4 !text-[13px]" data-testid="live-compose-open" onClick={() => openComposer(null, 'chat')}>
                 <MessageSquare size={14} /> {t('msg.quick_message')}
               </button>
-              <button type="button" className="btn-quiet whitespace-nowrap !min-h-[42px] flex-1 text-[13px]" data-testid="live-drop-open" onClick={() => openComposer(workers[0] || null, 'new_car')}>
+              <button type="button" className="btn-quiet whitespace-nowrap !min-h-[44px] flex-1 text-[13px]" data-testid="live-drop-open" onClick={() => openComposer(workers[0] || null, 'new_car')}>
                 <Send size={14} /> {t('msg.quick_new_car')}
               </button>
             </div>
@@ -252,14 +252,14 @@ export function LiveTab() {
                 <div key={j.id} className={cls('card border-l-4 p-4', j.status === 'issue' ? 'border-l-bad' : 'border-l-warn')} data-testid="live-alert">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={cls('chip', j.status === 'issue' ? 'chip-bad' : 'chip-warn')}>{j.status === 'issue' ? t('live.issue_alert') : t('live.not_found_alert')}</span>
-                    <span className="num font-extrabold text-route">{j.floor_code} · {j.pillar_code}</span>
-                    <span className="num text-[18px] font-black">{j.plate || '—'}</span>
+                    <span className="num font-bold text-route">{j.floor_code} · {j.pillar_code}</span>
+                    <span className="num text-[18px] font-bold">{j.plate || '—'}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">{j.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}</div>
                   {j.manager_reply ? (
-                    <div className="mt-2 rounded-[12px] border border-route/30 bg-routeSoft px-3 py-2 text-[12px] text-route">↩ {t('today.manager_reply')}: <b lang="ko">{j.manager_reply}</b></div>
+                    <div className="mt-2 flex items-start gap-1.5 rounded-[12px] border border-route/30 bg-routeSoft px-3 py-2 text-[12px] text-route"><Reply size={12} className="mt-0.5 shrink-0" /> <span>{t('today.manager_reply')}: <b lang="ko">{j.manager_reply}</b></span></div>
                   ) : (
-                    <button className="btn-primary mt-3 !min-h-[42px] !text-[13px]" data-testid="live-reply-open" onClick={() => { setReplyFor(j); setReplyText(suggestReply(j)); }}>
+                    <button className="btn-primary mt-3 !min-h-[44px] !text-[13px]" data-testid="live-reply-open" onClick={() => { setReplyFor(j); setReplyText(suggestReply(j)); }}>
                       <MessageSquare size={14} /> {t('live.reply')}
                     </button>
                   )}
@@ -271,7 +271,7 @@ export function LiveTab() {
           <h2 className="t-micro mb-2 mt-5 text-ink3">{t('live.summary_title')}</h2>
           <div className="card p-4">
             <pre className="whitespace-pre-wrap rounded-[14px] bg-inset p-3 font-sans text-[12px] leading-relaxed text-ink2">{summaryKo()}</pre>
-            <button className="btn-quiet mt-3 w-full !min-h-[42px] text-[13px]" data-testid="live-copy-summary" onClick={async () => { await copyText(summaryKo()); showToast(t('live.summary_copied')); }}>
+            <button className="btn-quiet mt-3 w-full !min-h-[44px] text-[13px]" data-testid="live-copy-summary" onClick={async () => { await copyText(summaryKo()); showToast(t('live.summary_copied')); }}>
               <Copy size={14} /> {t('live.copy_summary')}
             </button>
           </div>
@@ -287,7 +287,7 @@ export function LiveTab() {
         <div data-testid="msg-composer">
           <div className="mb-3 flex gap-2">
             {(['chat', 'new_car'] as const).map((m) => (
-              <button key={m} type="button" onClick={() => setComposer((c) => ({ ...c, mode: m }))} className={cls('tap min-h-[42px] flex-1 rounded-btn border text-[13px] font-bold', composer.mode === m ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2')}>
+              <button key={m} type="button" onClick={() => setComposer((c) => ({ ...c, mode: m }))} className={cls('tap min-h-[44px] flex-1 rounded-btn border text-[13px] font-bold', composer.mode === m ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2')}>
                 {m === 'chat' ? t('msg.quick_message') : t('msg.quick_new_car')}
               </button>
             ))}
@@ -309,13 +309,13 @@ export function LiveTab() {
                 type="button"
                 data-testid={`live-ko-chip-${label}`}
                 onClick={() => setDraft((prev) => (prev.includes(label) ? prev : prev ? `${prev} ${label}` : label))}
-                className="rounded-full border border-hairline bg-inset px-3 py-1.5 text-[12px] font-bold text-ink2 tap"
+                className="min-h-[44px] rounded-full border border-hairline bg-inset px-3 py-1.5 text-[12px] font-bold text-ink2 tap"
               >{label}</button>
             ))}
           </div>
           {composer.mode === 'new_car' ? (
             <textarea
-              className="field min-h-[120px] font-mono text-[13px] leading-relaxed"
+              className="field min-h-[120px] text-[16px] leading-relaxed"
               data-testid="msg-composer-input"
               placeholder={t('merge.placeholder_default')}
               value={draft}
@@ -332,6 +332,7 @@ export function LiveTab() {
               </div>
               <input
                 className="field"
+                aria-label={t('msg.placeholder')}
                 data-testid="msg-composer-input"
                 placeholder={t('msg.placeholder')}
                 value={draft}
@@ -343,7 +344,7 @@ export function LiveTab() {
           )}
           <p className="t-caption mt-2 text-ink3">{t('msg.tg_pushed')} · {t('msg.auto_translated')}</p>
           <button className="btn-primary mt-3" data-testid="msg-composer-send" onClick={submitComposer} disabled={sending || !draft.trim()}>
-            <Send size={15} /> {sending ? t('common.loading') : t('msg.send')}
+            <Send size={14} /> {sending ? t('common.loading') : t('msg.send')}
           </button>
         </div>
       </Sheet>
@@ -352,8 +353,8 @@ export function LiveTab() {
         {replyFor && (
           <div>
             <div className="mb-3 flex flex-wrap gap-1.5">{replyFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}</div>
-            <label className="t-micro mb-1.5 block text-ink3">{t('live.reply')}</label>
-            <input className="field mb-3" data-testid="live-reply-input" placeholder={t('live.reply_ph')} value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sendReply(); }} autoFocus />
+            <label className="t-micro mb-1.5 block text-ink3" htmlFor="live-reply-input">{t('live.reply')}</label>
+            <input id="live-reply-input" className="field mb-3" aria-label={t('live.reply')} data-testid="live-reply-input" placeholder={t('live.reply_ph')} value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sendReply(); }} autoFocus />
             <button className="btn-primary" data-testid="live-reply-send" onClick={sendReply} disabled={!replyText.trim()}>{t('live.send_reply')}</button>
           </div>
         )}

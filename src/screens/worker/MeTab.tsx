@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Check, LogOut, MessageCircle, Moon, RefreshCw, Send, Sun, UserRound } from 'lucide-react';
+import { Check, LogOut, MessageCircle, Moon, RefreshCw, Send, Smartphone, Sun, UserRound } from 'lucide-react';
 import { useApp } from '../../lib/store';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
 import { LangSwitch, Sheet } from '../../components/ui';
 import { LinkedAccounts } from '../../components/LinkedAccounts';
 import { telegramLinkApi } from '../../lib/api';
@@ -42,30 +43,30 @@ export function MeTab() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-3">
-      <h1 className="mb-3 text-[22px] font-extrabold tracking-[-0.03em]">{t('me.title')}</h1>
+      <h1 className="mb-3 text-[22px] font-bold tracking-[-0.03em]">{t('me.title')}</h1>
 
       <div className="card mb-5 p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-accentSoft text-[22px] font-black text-accent">
+          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-accentSoft text-[22px] font-bold text-accent">
             {(myName || 'N').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-extrabold">{myName}</div>
+            <div className="truncate text-[18px] font-bold">{myName}</div>
             <div className="t-caption truncate text-ink2">{companyName} · {building?.name_ko || building?.name || '—'}</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <span className="chip bg-accentSoft text-accent">{roleLabel}</span>
               {session.demo ? <span className="chip bg-routeSoft text-route">{t('me.demo_session')}</span> : null}
-              {authUser ? <span className="chip chip-grey"><UserRound size={11} /> {authUser.via}</span> : null}
+              {authUser ? <span className="chip chip-grey"><UserRound size={12} /> {authUser.via}</span> : null}
             </div>
           </div>
         </div>
       </div>
 
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.cars_tonight')}</div><div className="num mt-1 text-2xl font-extrabold" data-testid="me-done">{stats.done}<span className="text-[14px] font-bold text-ink3"> / {stats.total}</span></div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.min_per_car')}</div><div className="num mt-1 text-2xl font-extrabold">{stats.avg ? minutes(stats.avg) : '—'}<span className="text-[12px] font-bold text-ink3"> {t('common.min')}</span></div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.total_done')}</div><div className="num mt-1 text-2xl font-extrabold">{stats.done}<span className="text-[12px] font-bold text-ink3"> {t('common.cars')}</span></div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.issues')}</div><div className="num mt-1 text-2xl font-extrabold text-bad">{stats.issues}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.cars_tonight')}</div><div className="num mt-1 text-2xl font-bold" data-testid="me-done">{stats.done}<span className="text-[14px] font-bold text-ink3"> / {stats.total}</span></div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.min_per_car')}</div><div className="num mt-1 text-2xl font-bold">{stats.avg ? minutes(stats.avg) : '—'}<span className="text-[12px] font-bold text-ink3"> {t('common.min')}</span></div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.total_done')}</div><div className="num mt-1 text-2xl font-bold">{stats.done}<span className="text-[12px] font-bold text-ink3"> {t('common.cars')}</span></div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.issues')}</div><div className="num mt-1 text-2xl font-bold text-bad">{stats.issues}</div></div>
       </div>
 
       {/* appearance */}
@@ -93,14 +94,14 @@ export function MeTab() {
       <div className="card mb-5 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[14px] font-extrabold"><Send size={15} className="text-route" /> {t('tg.title')}</div>
+            <div className="inline-flex items-center gap-1.5 text-[14px] font-bold"><Send size={14} className="text-route" /> {t('tg.title')}</div>
             <p className="t-caption mt-1 text-ink2">{t('tg.sub')}</p>
           </div>
           {session.telegram_linked || tgLink?.linked ? <span className="chip chip-good shrink-0"><Check size={12} /> {t('tg.connected')}</span> : null}
         </div>
         {tgLink ? (
           <div className="mt-3 space-y-2">
-            <a href={tgLink.deepLink} target="_blank" rel="noreferrer" className="btn-primary" data-testid="tg-link-open"><Send size={15} /> {t('tg.connect')} · @{tgLink.botUsername}</a>
+            <a href={tgLink.deepLink} target="_blank" rel="noreferrer" className="btn-primary" data-testid="tg-link-open"><Send size={14} /> {t('tg.connect')} · @{tgLink.botUsername}</a>
             <button className="btn-quiet w-full text-[13px]" onClick={async () => { await copyText(tgLink.deepLink); showToast(t('common.copied')); }}><MessageCircle size={14} /> {t('tg.copy_link')}</button>
           </div>
         ) : (
@@ -116,8 +117,8 @@ export function MeTab() {
             <div className="t-micro text-ink3">{t('me.sync')}</div>
             <div className="mt-0.5 text-[14px] font-bold">{online ? t('sync.online') : t('sync.offline')} · {queueCount > 0 ? t('sync.pending_ops', { n: queueCount }) : t('me.synced')}</div>
           </div>
-          <button className="btn-quiet !min-h-[40px] shrink-0 text-[12.5px]" data-testid="me-sync-now" onClick={async () => { await syncNow(); showToast(t('sync.synced')); }} disabled={syncing || !online}>
-            <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} /> {syncing ? t('sync.syncing') : t('me.sync_now')}
+          <button className="btn-quiet !min-h-[44px] shrink-0 text-[12.5px]" data-testid="me-sync-now" onClick={async () => { await syncNow(); showToast(t('sync.synced')); }} disabled={syncing || !online}>
+            <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} /> {syncing ? t('sync.syncing') : t('me.sync_now')}
           </button>
         </div>
         <div className="t-caption mt-2 space-y-0.5 text-ink3">
@@ -139,12 +140,12 @@ export function MeTab() {
       </div>
 
       <div className="card-inset mb-3 p-4">
-        <div className="text-[14px] font-bold">📱 {t('me.install_title')}</div>
+        <div className="inline-flex items-center gap-1.5 text-[14px] font-bold"><Smartphone size={14} className="text-ink2" /> {t('me.install_title')}</div>
         <p className="t-caption mt-1 break-keep text-ink2">{t('me.install_sub')}</p>
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.0</span>
+        <span>NightOps v3.0.4</span>
         <button className="font-semibold underline underline-offset-2" data-testid="me-leave" onClick={() => setLeaveOpen(true)}>{t('me.leave')}</button>
       </div>
 
@@ -157,7 +158,7 @@ export function MeTab() {
             data-testid="me-leave-confirm"
             onClick={async () => { setLeaveOpen(false); await leaveAll(); }}
           >
-            <LogOut size={15} /> {t('common.confirm')}
+            <LogOut size={14} /> {t('common.confirm')}
           </button>
         </div>
       </Sheet>

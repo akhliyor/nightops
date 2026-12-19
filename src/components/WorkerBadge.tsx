@@ -35,13 +35,13 @@ export function WorkerBadge({ name, seed, size = 'sm', showName = false, classNa
   return (
     <span className={cls('inline-flex min-w-0 items-center gap-1.5', className)}>
       <span
-        className={cls('grid shrink-0 place-items-center rounded-full font-black text-white shadow-[0_2px_6px_rgba(0,0,0,.18)]', dim)}
+        className={cls('grid shrink-0 place-items-center rounded-full font-bold text-white shadow-[0_2px_6px_rgba(0,0,0,.18)]', dim)}
         style={{ background: c.bg }}
         aria-hidden
       >
         {workerInitial(name)}
       </span>
-      {showName ? <span className="truncate text-[12.5px] font-extrabold">{name || '—'}</span> : null}
+      {showName ? <span className="truncate text-[12.5px] font-bold">{name || '—'}</span> : null}
     </span>
   );
 }
@@ -58,13 +58,13 @@ export function WorkerPickChip({ name, seed, selected, onClick, testid, sub }: {
       data-allow-wrap="true"
       onClick={onClick}
       className={cls(
-        'tap inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-extrabold transition',
+        'tap inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-bold transition',
         selected ? 'border-transparent text-white shadow-pill' : 'border-hairline bg-card text-ink',
       )}
       style={selected ? { background: c.bg } : undefined}
     >
       <span
-        className={cls('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[9.5px] font-black')}
+        className={cls('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[9.5px] font-bold')}
         style={selected ? { background: 'rgba(255,255,255,.25)', color: '#fff' } : { background: c.soft, color: c.fg }}
       >
         {workerInitial(name)}

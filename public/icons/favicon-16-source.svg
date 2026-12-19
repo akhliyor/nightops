@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 16 px cut: two bold floor plates + larger beacon so the mark stays legible in a browser tab. -->
+  <rect width="64" height="64" fill="#0B1220"/>
+  <path d="M32 9 L56 23 L32 37 L8 23 Z" fill="#EAF4FC" stroke="#FFFFFF" stroke-width="2"/>
+  <path d="M32 27 L56 41 L32 55 L8 41 Z" fill="#8FB4D0" stroke="#DCEBF7" stroke-width="2"/>
+  <circle cx="32" cy="41" r="10" fill="#10E5A3"/>
+  <circle cx="32" cy="41" r="3.6" fill="#EFFFF9"/>
+</svg>

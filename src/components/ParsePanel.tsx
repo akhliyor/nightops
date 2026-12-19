@@ -5,7 +5,9 @@ import { TAG_DEFS, matchTags } from '../shared/glossary';
 import { teamApi } from '../lib/api';
 import { WorkerPickChip } from './WorkerBadge';
 import type { ParsedJob, TagKey } from '../shared/types';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
 import { Sheet, TagPill } from './ui';
+import { Car, ClipboardList, Pencil, TriangleAlert } from 'lucide-react';
 import { cls, uid } from '../lib/utils';
 
 interface Props {
@@ -103,7 +105,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
       showToast(t('disp.saved_toast'));
       onSaved(id);
     } catch (e: any) {
-      showToast(e?.message || 'Save failed');
+      showToast(e?.message || t('auth.error'));
     } finally {
       setSaving(false);
     }
@@ -120,19 +122,19 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
             <label className="label block" htmlFor="dispatch-raw">{t('disp.paste_label')}</label>
             <p className="text-[11px] text-ink2 mt-0.5">{t('disp.paste_hint')}</p>
           </div>
-          <span className="chip bg-white/5 text-ink2 border border-hairline">{t('common.optional')}: 📋</span>
+          <span className="chip bg-inset text-ink2 border border-hairline"><ClipboardList size={12} /> {t('common.optional')}</span>
         </div>
         <textarea
           id="dispatch-raw"
           data-testid="dispatch-textarea"
-          className="w-full min-h-[148px] rounded-[14px] bg-inset border border-hairline p-3.5 text-[15px] leading-relaxed font-medium placeholder:text-ink3 focus:outline-none focus:ring-2 focus:ring-accent/40"
+          className="w-full min-h-[148px] rounded-[14px] bg-inset border border-hairline p-3.5 text-[16px] leading-relaxed font-medium placeholder:text-ink3 focus:outline-none focus:ring-2 focus:ring-accent/40"
           placeholder={t('disp.paste_ph')}
           value={raw}
           onChange={(e) => { setRaw(e.target.value); setSource(''); }}
           spellCheck={false}
         />
         <div className="flex flex-wrap gap-2 mt-2.5">
-          <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample1" onClick={() => loadSample(1)}>📋 {t('disp.sample')}</button>
+          <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample1" onClick={() => loadSample(1)}><ClipboardList size={14} /> {t('disp.sample')}</button>
           <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample2" onClick={() => loadSample(2)}>{t('disp.sample2')}</button>
           {raw ? <button className="btn-quiet !min-h-[44px] text-sm" onClick={() => { setRaw(''); setSource(''); }}>{t('disp.clear')}</button> : null}
         </div>
@@ -145,12 +147,12 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
             <span className="chip bg-routeSoft text-route border border-route/30">{summary.floors.join(' · ')}</span>
             <span className="chip bg-routeSoft text-route border border-route/30">{t('disp.summary_tags', { n: summary.tags })}</span>
             {summary.unresolved > 0 && <span className="chip chip-warn border border-warn/40">{t('disp.summary_unresolved', { n: summary.unresolved })}</span>}
-            {parseMs != null && <span className="chip bg-inset text-ink2 border border-hairline">{t('disp.parse_time', { n: parseMs })} ↗</span>}
+            {parseMs != null && <span className="chip bg-inset text-ink2 border border-hairline">{t('disp.parse_time', { n: parseMs })}</span>}
           </div>
 
           {unresolved.length > 0 && (
             <div className="card-inset border-warn/40 bg-warn/5 p-3 mb-3">
-              <div className="text-xs font-bold text-warn uppercase tracking-wide mb-1">⚠ {t('disp.unresolved')}</div>
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-warn"><TriangleAlert size={12} /> {t('disp.unresolved')}</div>
               {unresolved.map((u, i) => (
                 <div key={i} className="text-xs text-warn leading-relaxed break-words">• {u}</div>
               ))}
@@ -165,10 +167,10 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <div key={j.temp_id} data-testid="parsed-job" className={cls('card-inset p-3', j.needs_review && 'border-warn/50')}>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-bold text-ink2 tabular">#{String(idx + 1).padStart(2, '0')}</span>
-                    <span className="px-2 py-0.5 rounded-lg bg-routeSoft text-route font-extrabold text-sm border border-route/30">{j.floor}</span>
-                    <span className="px-2 py-0.5 rounded-lg bg-accentSoft text-accent font-extrabold text-sm border border-accentEdge">{j.pillar || '—'}</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-routeSoft text-route font-bold text-sm border border-route/30">{j.floor}</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-accentSoft text-accent font-bold text-sm border border-accentEdge">{j.pillar || '—'}</span>
                     {j.plate ? (
-                      <span className="px-2 py-0.5 rounded-lg bg-inset font-extrabold text-base tracking-wide">{j.plate}</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-inset font-bold text-base tracking-wide">{j.plate}</span>
                     ) : (
                       <span className="chip chip-bad">{t('q.no_plate')}</span>
                     )}
@@ -180,12 +182,12 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                       {j.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}
                     </div>
                   )}
-                  {j.model_text && <div className="text-xs text-route mt-1.5 font-semibold">🚗 {j.model_text}</div>}
-                  {j.note_original && <div className="text-xs text-ink2 mt-1">✎ {j.note_original}</div>}
-                  <div className="flex gap-2 mt-2.5">
-                    <button className="btn-quiet !min-h-[40px] !px-3 text-xs flex-1" data-testid="edit-parsed" onClick={() => setEditing(j)}>✎ {t('disp.edit_job')}</button>
-                    <button className="btn-quiet !min-h-[40px] !px-3 text-xs" onClick={() => setRawOpen((p) => ({ ...p, [j.temp_id]: !p[j.temp_id] }))}>{t('disp.raw_line')}</button>
-                    <button className="btn-quiet !min-h-[40px] !px-3 text-xs text-bad" onClick={() => setJobs((prev) => prev.filter((x) => x.temp_id !== j.temp_id))}>{t('disp.delete_job')}</button>
+                  {j.model_text && <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-route"><Car size={12} /> {j.model_text}</div>}
+                  {j.note_original && <div className="mt-1 flex items-start gap-1.5 text-xs text-ink2"><Pencil size={12} className="mt-0.5 shrink-0" /> <span>{j.note_original}</span></div>}
+                  <div className="mt-2.5 flex gap-2">
+                    <button className="btn-quiet !min-h-[44px] !px-3 text-xs flex-1" data-testid="edit-parsed" onClick={() => setEditing(j)}><Pencil size={12} /> {t('disp.edit_job')}</button>
+                    <button className="btn-quiet !min-h-[44px] !px-3 text-xs" onClick={() => setRawOpen((p) => ({ ...p, [j.temp_id]: !p[j.temp_id] }))}>{t('disp.raw_line')}</button>
+                    <button className="btn-quiet !min-h-[44px] !px-3 text-xs text-bad" onClick={() => setJobs((prev) => prev.filter((x) => x.temp_id !== j.temp_id))}>{t('disp.delete_job')}</button>
                   </div>
                   {open && <div className="mt-2 text-[11px] font-mono text-ink2 bg-inset rounded-xl p-2 break-all">{j.raw_line}</div>}
                 </div>
@@ -212,7 +214,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
               <div className="mb-4" data-testid="dispatch-assign">
                 <label className="label block mb-1.5">{t('team.assign')}</label>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" data-testid="dispatch-assign-none" onClick={() => setAssigneeId('')} className={cls('tap inline-flex min-h-[38px] items-center rounded-full border px-3 text-[12px] font-extrabold', !assigneeId ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                  <button type="button" data-testid="dispatch-assign-none" onClick={() => setAssigneeId('')} className={cls('tap inline-flex min-h-[44px] items-center rounded-full border px-3 text-[12px] font-bold', !assigneeId ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
                     {t('team.assign_unassigned')}
                   </button>
                   {workers.map((w) => (
@@ -222,8 +224,8 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <p className="t-caption mt-1.5 text-ink3">{t('disp.reassign_note')}</p>
               </div>
             )}
-            <label className="label block mb-1.5">{t('disp.shift_message')}</label>
-            <input className="field mb-4" placeholder={t('disp.shift_message_ph')} value={shiftMessage} onChange={(e) => setShiftMessage(e.target.value)} />
+            <label className="label block mb-1.5" htmlFor="dispatch-shift-message">{t('disp.shift_message')}</label>
+            <input id="dispatch-shift-message" className="field mb-4" aria-label={t('disp.shift_message')} placeholder={t('disp.shift_message_ph')} value={shiftMessage} onChange={(e) => setShiftMessage(e.target.value)} />
             <button className="btn-primary w-full !min-h-[56px] text-base" data-testid="dispatch-save" onClick={submit} disabled={saving || jobs.length === 0}>
               {saving ? t('common.loading') : t('disp.build_route')}
             </button>
@@ -244,6 +246,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <label className="label block mb-1">{t('disp.floor')}</label>
                 <select
                   className="field"
+                  aria-label={t('disp.floor')}
                   value={editing.floor}
                   onChange={(e) => updateJob(editing.temp_id, { floor: e.target.value })}
                 >
@@ -254,6 +257,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <label className="label block mb-1">{t('disp.pillar')}</label>
                 <input
                   className="field uppercase"
+                  aria-label={t('disp.pillar')}
                   value={editing.pillar}
                   onChange={(e) => updateJob(editing.temp_id, { pillar: e.target.value.toUpperCase() })}
                 />
@@ -264,6 +268,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <label className="label block mb-1">{t('disp.plate')}</label>
                 <input
                   className="field"
+                  aria-label={t('disp.plate')}
                   value={editing.plate ?? ''}
                   onChange={(e) => {
                     const rawPlate = e.target.value;
@@ -274,12 +279,12 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
               </div>
               <div>
                 <label className="label block mb-1">{t('disp.model')}</label>
-                <input className="field" value={editing.model_text ?? ''} onChange={(e) => updateJob(editing.temp_id, { model_text: e.target.value || null })} />
+                <input className="field" aria-label={t('disp.model')} value={editing.model_text ?? ''} onChange={(e) => updateJob(editing.temp_id, { model_text: e.target.value || null })} />
               </div>
             </div>
             <div>
               <label className="label block mb-1">{t('disp.note')}</label>
-              <input className="field" value={editing.note_original ?? ''} onChange={(e) => updateJob(editing.temp_id, { note_original: e.target.value || null })} />
+              <input className="field" aria-label={t('disp.note')} value={editing.note_original ?? ''} onChange={(e) => updateJob(editing.temp_id, { note_original: e.target.value || null })} />
               <div className="mt-2 flex flex-wrap gap-1.5" data-testid="ko-instruction-chips">
                 {KO_CHIPS.map((c) => (
                   <button
@@ -292,7 +297,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                       const auto = matchTags(nextNote);
                       updateJob(editing.temp_id, { note_original: nextNote, tags: Array.from(new Set([...editing.tags, ...auto, c.tag])) });
                     }}
-                    className="rounded-full border border-hairline bg-inset px-3 py-1.5 text-[12px] font-bold text-ink2"
+                    className="min-h-[44px] rounded-full border border-hairline bg-inset px-3 py-1.5 text-[12px] font-bold text-ink2"
                   >{c.label}</button>
                 ))}
               </div>
@@ -306,9 +311,10 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                     <button
                       key={tg}
                       onClick={() => updateJob(editing.temp_id, { tags: on ? editing.tags.filter((x) => x !== tg) : [...editing.tags, tg] })}
-                      className={cls('rounded-full border px-3 py-1.5 text-xs font-semibold', on ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}
+                      aria-pressed={on}
+                      className={cls('min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-semibold', on ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}
                     >
-                      {TAG_DEFS[tg].icon} {TAG_DEFS[tg].ko}
+                      {TAG_DEFS[tg].ko}
                     </button>
                   );
                 })}

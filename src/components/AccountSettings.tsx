@@ -22,15 +22,15 @@ export function AccountSettings({ onClose }: { onClose?: () => void }) {
       <div className="card mb-3 p-4">
         <div className="t-micro text-ink3">{t('settings.account')}</div>
         <div className="mt-2 flex items-center gap-3">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-accentSoft text-[18px] font-black text-accent">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-accentSoft text-[18px] font-bold text-accent">
             {(session.name || 'N').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[16px] font-extrabold">{session.name}</div>
+            <div className="truncate text-[16px] font-bold">{session.name}</div>
             <div className="t-caption truncate text-ink2">{company?.name_ko || company?.name} · {building?.name_ko || building?.name}</div>
             <div className="mt-1 flex flex-wrap gap-1.5">
               <span className="chip bg-accentSoft text-accent">{session.role === 'manager' ? t('team.manager') : t('team.worker')}</span>
-              {authUser ? <span className="chip chip-grey"><UserRound size={11} /> {authUser.via}{authUser.email ? ` · ${authUser.email}` : ''}</span> : <span className="chip chip-grey">{t('me.demo_session')}</span>}
+              {authUser ? <span className="chip chip-grey"><UserRound size={12} /> {authUser.via}{authUser.email ? ` · ${authUser.email}` : ''}</span> : <span className="chip chip-grey">{t('me.demo_session')}</span>}
             </div>
           </div>
         </div>
@@ -61,7 +61,7 @@ export function AccountSettings({ onClose }: { onClose?: () => void }) {
         data-testid="settings-logout"
         onClick={signOut}
       >
-        <LogOut size={17} /> {t('settings.signout')}
+        <LogOut size={16} /> {t('settings.signout')}
       </button>
       <p className="t-caption mt-1.5 text-center text-ink3">{t('settings.signout_sub')}</p>
     </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Minus, Plus, RotateCcw } from 'lucide-react';
 import type { BuildingMap, Job, Zone } from '../shared/types';
 import { pillarPosition, parsePillar, zoneRange } from '../shared/route';
 import { clamp } from '../lib/utils';
@@ -203,9 +204,9 @@ export function Map3D(props: Map3DProps) {
                 data-testid={`map2d-floor-${f.code}`}
                 data-allow-wrap="true"
                 onClick={() => setFloor(f.code)}
-                className={`tap shrink-0 rounded-[12px] border px-3 py-1.5 text-left transition ${on ? 'border-accent bg-accent text-white shadow-pill' : 'border-hairline bg-card text-ink2'}`}
+                className={`tap min-h-[44px] shrink-0 rounded-[12px] border px-3 py-1.5 text-left transition-colors ${on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2'}`}
               >
-                <span className="num text-[14px] font-extrabold leading-none">{f.code}</span>
+                <span className="num text-[14px] font-bold leading-none">{f.code}</span>
                 <span className={`num ml-1.5 text-[10.5px] font-bold ${on ? 'text-white/90' : 'text-ink3'}`}>{done}/{list.length}</span>
               </button>
             );
@@ -394,20 +395,18 @@ export function Map3D(props: Map3DProps) {
           <div
             data-testid="offline-pack-badge"
             title={`${(building.name_ko || building.name)} · ${floorsRange} · ${building.floors.length} floors cached`}
-            className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-accent/30 px-2.5 py-1 text-[9.5px] font-extrabold text-accent shadow-pill backdrop-blur"
+            className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-accent/30 px-2.5 py-1 text-[9.5px] font-bold text-accent shadow-pill backdrop-blur"
             style={{ background: `${p.card}e6` }}
           >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M12 3v11" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" />
-            </svg>
+            <Download size={12} />
             <span>{props.lang === 'ko' ? '오프라인 팩 준비됨' : 'Oflayn paket tayyor'} · {floorsRange}</span>
           </div>
         )}
         {/* single compact zoom capsule */}
         <div className="absolute bottom-2.5 right-2.5 flex flex-col overflow-hidden rounded-[12px] border border-hairline shadow-pill" style={{ background: `${p.card}f2` }}>
-          <button type="button" aria-label="zoom in" onClick={() => zoomBy(1.25)} data-testid="map-zoom-in" className="tap grid h-8 w-8 place-items-center text-[17px] font-black leading-none text-ink">+</button>
-          <button type="button" aria-label="zoom out" onClick={() => zoomBy(0.8)} data-testid="map-zoom-out" className="tap grid h-8 w-8 place-items-center border-t border-hairline text-[17px] font-black leading-none text-ink">−</button>
-          <button type="button" aria-label="reset view" onClick={() => setView({ s: 1, tx: 0, ty: 0 })} data-testid="map-zoom-reset" className="tap grid h-8 w-8 place-items-center border-t border-hairline text-[11px] font-black text-ink2">⟲</button>
+          <button type="button" aria-label={props.lang === 'ko' ? '지도 확대' : 'Xaritani kattalashtirish'} onClick={() => zoomBy(1.25)} data-testid="map-zoom-in" className="tap grid h-11 w-11 place-items-center text-ink"><Plus size={16} /></button>
+          <button type="button" aria-label={props.lang === 'ko' ? '지도 축소' : 'Xaritani kichraytirish'} onClick={() => zoomBy(0.8)} data-testid="map-zoom-out" className="tap grid h-11 w-11 place-items-center border-t border-hairline text-ink"><Minus size={16} /></button>
+          <button type="button" aria-label={props.lang === 'ko' ? '지도 초기화' : 'Xaritani tiklash'} onClick={() => setView({ s: 1, tx: 0, ty: 0 })} data-testid="map-zoom-reset" className="tap grid h-11 w-11 place-items-center border-t border-hairline text-ink2"><RotateCcw size={14} /></button>
         </div>
       </div>
     </div>

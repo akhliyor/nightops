@@ -7,7 +7,7 @@ import { clamp, cls } from '../lib/utils';
 const ZONE_TINT = ['bg-teal-600/40 border-teal-400/60', 'bg-accent-700/40 border-accent-400/60', 'bg-sky-700/40 border-sky-400/60', 'bg-blue-700/40 border-blue-400/60', 'bg-indigo-700/40 border-indigo-400/60', 'bg-route-700/40 border-route-400/60'];
 
 export function Calibrator({ building, onClose }: { building: BuildingMap; onClose: () => void }) {
-  const { t, saveCalibration } = useApp();
+  const { t, lang, saveCalibration } = useApp();
   const floors = building.floors;
   const [floorCode, setFloorCode] = useState(floors[floors.length - 1]?.code ?? 'B1');
   const floor = floors.find((f) => f.code === floorCode) ?? floors[0];
@@ -63,8 +63,8 @@ export function Calibrator({ building, onClose }: { building: BuildingMap; onClo
       <div className="max-w-3xl mx-auto p-4 pb-28 safe-top">
         <div className="flex items-center justify-between mb-3 sticky top-0 z-10 py-2 bg-canvas/90">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-route">{t('bld.calibrating')}</div>
-            <h1 className="text-xl font-extrabold">{building.name_ko || building.name}</h1>
+            <div className="text-[12px] font-semibold text-route">{t('bld.calibrating')}</div>
+            <h2 className="text-xl font-bold">{building.name_ko || building.name}</h2>
           </div>
           <button className="btn-quiet" onClick={onClose}>{t('common.close')}</button>
         </div>
@@ -75,7 +75,7 @@ export function Calibrator({ building, onClose }: { building: BuildingMap; onClo
               key={f.code}
               data-testid={`cal-floor-${f.code}`}
               onClick={() => setFloorCode(f.code)}
-              className={cls('btn !min-h-[44px] !px-4 border', floorCode === f.code ? 'bg-accent text-white border-accent' : 'bg-inset border-hairline text-ink')}
+              className={cls('min-h-[44px] rounded-btn border px-4 text-[13px] font-semibold', floorCode === f.code ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink')}
             >
               {f.code}
             </button>
@@ -101,12 +101,13 @@ export function Calibrator({ building, onClose }: { building: BuildingMap; onClo
               style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%`, touchAction: 'none' }}
               onPointerDown={(e) => onPointerDown(e, z, 'move')}
             >
-              <span className="m-1.5 px-2 py-0.5 rounded-lg bg-card/85 text-sm font-extrabold text-ink pointer-events-none">{z.code}</span>
+              <span className="m-1.5 px-2 py-0.5 rounded-lg bg-card/85 text-sm font-bold text-ink pointer-events-none">{z.code}</span>
               <span className="absolute bottom-1 left-2 text-[10px] font-semibold text-ink/70 pointer-events-none">{z.pillar_start}–{z.pillar_end}</span>
               <div
-                className="absolute -right-2 -bottom-2 w-7 h-7 rounded-full bg-accent border-2 border-canvas cursor-nwse-resize shadow-lg"
+                role="button"
+                className="absolute -right-2 -bottom-2 h-8 w-8 rounded-full border-2 border-canvas bg-accent cursor-nwse-resize"
                 onPointerDown={(e) => onPointerDown(e, z, 'resize')}
-                aria-label="resize"
+                aria-label={lang === 'ko' ? `${z.code} 구역 크기 조절` : `${z.code} zonasini o‘lchash`}
               />
             </div>
           ))}
@@ -116,13 +117,13 @@ export function Calibrator({ building, onClose }: { building: BuildingMap; onClo
           {sortedZones.map((z) => (
             <div key={z.code} className="card-inset p-3">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-extrabold text-route">{z.code}</span>
+                <span className="font-bold text-route">{z.code}</span>
                 <span className="text-[10px] text-ink2 tabular">{Math.round(z.x * 100)},{Math.round(z.y * 100)} · {Math.round(z.w * 100)}×{Math.round(z.h * 100)}</span>
               </div>
               <label className="label block mb-1">{t('bld.pillar_range')}</label>
               <div className="flex gap-1.5">
-                <input className="field !min-h-[40px] !px-2 !text-sm" value={z.pillar_start} onChange={(e) => updateField(z.code, 'pillar_start', e.target.value)} />
-                <input className="field !min-h-[40px] !px-2 !text-sm" value={z.pillar_end} onChange={(e) => updateField(z.code, 'pillar_end', e.target.value)} />
+                <input className="field !min-h-[44px] !px-2" aria-label={`${z.code} ${t('bld.pillar_range')} start`} value={z.pillar_start} onChange={(e) => updateField(z.code, 'pillar_start', e.target.value)} />
+                <input className="field !min-h-[44px] !px-2" aria-label={`${z.code} ${t('bld.pillar_range')} end`} value={z.pillar_end} onChange={(e) => updateField(z.code, 'pillar_end', e.target.value)} />
               </div>
             </div>
           ))}

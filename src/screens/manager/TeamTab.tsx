@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, ListChecks, LogOut, Printer, Settings, Share2, TrendingUp, Users } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Link2, ListChecks, LogOut, Moon, Printer, RefreshCw, Settings, Share2, TrendingUp, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { attendanceApi, managerInviteApi, reportUrl, shareBonusApi, teamApi, teamSettingsApi } from '../../lib/api';
 import { CrossfadeIcon, Empty, Sheet } from '../../components/ui';
@@ -214,14 +214,14 @@ export function TeamTab() {
     <div className="px-4 pt-2 pb-6 max-w-4xl mx-auto">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight">{t('team.title')}</h1>
+          <h1 className="text-xl font-bold tracking-tight">{t('team.title')}</h1>
           <p className="text-[11px] text-ink2">{t('team.sub')}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" className="btn-quiet whitespace-nowrap !min-h-[40px] !px-3 text-[12px]" data-testid="team-open-settings" onClick={() => setSettingsOpen(true)}>
+          <button type="button" className="btn-quiet whitespace-nowrap !min-h-[44px] !px-3 text-[12px]" data-testid="team-open-settings" onClick={() => setSettingsOpen(true)}>
             <Settings size={14} /> {t('team.open_settings')}
           </button>
-          <button type="button" className="btn-danger !min-h-[40px] !px-3 text-[12px]" data-testid="team-logout" onClick={() => void leaveAll()}>
+          <button type="button" className="btn-danger !min-h-[44px] !px-3 text-[12px]" data-testid="team-logout" onClick={() => void leaveAll()}>
             <LogOut size={14} /> {t('team.logout')}
           </button>
         </div>
@@ -230,8 +230,8 @@ export function TeamTab() {
       {/* Zeigarnik #10302 — clean 3-step setup progress bar */}
       <div className="card p-4 sm:p-5 mb-5" data-testid="team-setup-progress" data-done={setupDoneCount} data-total={3}>
         <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[12.5px] font-extrabold"><ListChecks size={14} className="text-accent" /> {t('team.setup_progress')}</div>
-          <span className="num chip bg-inset text-[10.5px] font-extrabold text-ink2" data-testid="setup-count">
+          <div className="inline-flex items-center gap-1.5 text-[12.5px] font-bold"><ListChecks size={14} className="text-accent" /> {t('team.setup_progress')}</div>
+          <span className="num chip bg-inset text-[10.5px] font-bold text-ink2" data-testid="setup-count">
             {setupDoneCount}/3{setupDoneCount === 3 ? ` · ${t('team.setup_ready')}` : ''}
           </span>
         </div>
@@ -249,7 +249,7 @@ export function TeamTab() {
                   data-state={s.done ? 'done' : isNext ? 'next' : 'todo'}
                   onClick={canTap ? async () => { await copyText(inviteCode); showToast(t('team.code_copied')); } : undefined}
                   className={cls(
-                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-extrabold',
+                    'inline-flex min-h-[44px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-bold',
                     s.done ? 'border-accent/30 bg-accentSoft text-accent' : isNext ? 'border-accent bg-accent text-white tap' : 'border-hairline bg-inset text-ink2',
                     !canTap && 'cursor-default',
                   )}
@@ -267,11 +267,11 @@ export function TeamTab() {
       <div className="card p-4 sm:p-5 mb-5 border-accent/30">
         <div className="label mb-1">{t('team.invite_code')}</div>
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-4xl font-black tracking-[0.18em] text-route tabular" data-testid="team-invite-code">{inviteCode}</span>
+          <span className="text-4xl font-bold tracking-[0.18em] text-route tabular" data-testid="team-invite-code">{inviteCode}</span>
           <div className="flex gap-2 ml-auto flex-wrap">
-            <button className="btn-quiet !min-h-[44px] whitespace-nowrap !px-3 text-xs" data-testid="team-copy-code" data-allow-wrap="true" onClick={async () => { await copyText(inviteCode); showToast(t('team.code_copied')); setCodeCopied(true); setTimeout(() => setCodeCopied(false), 1500); }}><CrossfadeIcon on={codeCopied} from={<span aria-hidden>📋</span>} to={<Check size={14} className="text-accent" />} /> {t('team.copy_code')}</button>
-            <button className="btn-quiet !min-h-[44px] !px-3 text-xs" onClick={async () => { await copyText(t('team.share_text', { code: inviteCode })); showToast(t('common.copied')); }}>🔗 {t('team.share')}</button>
-            <button className="btn-quiet !min-h-[44px] !px-3 text-xs" data-testid="team-rotate" onClick={doRotate} disabled={rotating}>↻ {t('team.rotate')}</button>
+            <button className="btn-quiet !min-h-[44px] whitespace-nowrap !px-3 text-xs" data-testid="team-copy-code" data-allow-wrap="true" onClick={async () => { await copyText(inviteCode); showToast(t('team.code_copied')); setCodeCopied(true); setTimeout(() => setCodeCopied(false), 1500); }}><CrossfadeIcon on={codeCopied} from={<Copy size={14} />} to={<Check size={14} className="text-accent" />} /> {t('team.copy_code')}</button>
+            <button className="btn-quiet !min-h-[44px] !px-3 text-xs" onClick={async () => { await copyText(t('team.share_text', { code: inviteCode })); showToast(t('common.copied')); }}><Link2 size={12} /> {t('team.share')}</button>
+            <button className="btn-quiet !min-h-[44px] !px-3 text-xs" data-testid="team-rotate" onClick={doRotate} disabled={rotating}><RefreshCw size={12} /> {t('team.rotate')}</button>
           </div>
         </div>
         <p className="text-[11px] text-ink2 mt-2">{t('team.join_hint')}</p>
@@ -280,11 +280,11 @@ export function TeamTab() {
       <div className="grid grid-cols-2 gap-2 mb-4">
         <div className="card-inset p-3">
           <div className="label">{t('team.total_cars')}</div>
-          <div className="text-2xl font-black tabular mt-1 text-accent">{totals.cars}</div>
+          <div className="text-2xl font-bold tabular mt-1 text-accent">{totals.cars}</div>
         </div>
         <div className="card-inset p-3">
           <div className="label">{t('team.total_time')}</div>
-          <div className="text-2xl font-black tabular mt-1">{Math.round(totals.sec / 60)}<span className="text-xs text-ink2 font-bold"> {t('common.min')}</span></div>
+          <div className="text-2xl font-bold tabular mt-1">{Math.round(totals.sec / 60)}<span className="text-xs text-ink2 font-bold"> {t('common.min')}</span></div>
         </div>
       </div>
 
@@ -295,23 +295,23 @@ export function TeamTab() {
         <div className="grid grid-cols-3 gap-2 mb-3">
           <div className="card-inset p-3 text-center">
             <div className="t-micro text-ink3">{t('team.free_plan')}</div>
-            <div className="num text-[22px] font-black mt-0.5">{referral.free_slots ?? 5}</div>
+            <div className="num text-[22px] font-bold mt-0.5">{referral.free_slots ?? 5}</div>
           </div>
           <div className="card-inset p-3 text-center">
             <div className="t-micro text-ink3">{t('team.slots_used')}</div>
-            <div className="num text-[22px] font-black mt-0.5 text-route" data-testid="team-workers-used">{referral.worker_count ?? workers.length} <span className="text-xs text-ink3">/ {referral.max_workers ?? 5}</span></div>
+            <div className="num text-[22px] font-bold mt-0.5 text-route" data-testid="team-workers-used">{referral.worker_count ?? workers.length} <span className="text-xs text-ink3">/ {referral.max_workers ?? 5}</span></div>
           </div>
           <div className="card-inset p-3 text-center">
             <div className="t-micro text-ink3">{t('team.bonus_slots')}</div>
-            <div className="num text-[22px] font-black mt-0.5 text-accent" data-testid="team-bonus-slots">+{referral.bonus_slots ?? 0}</div>
+            <div className="num text-[22px] font-bold mt-0.5 text-accent" data-testid="team-bonus-slots">+{referral.bonus_slots ?? 0}</div>
           </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" className="btn-primary whitespace-nowrap !min-h-[46px] w-full sm:flex-1 !px-3 !text-[13px]" data-testid="team-share-bonus" onClick={shareBonus} disabled={bonusBusy}>
-            <Share2 size={15} className="shrink-0" /> {(referral.bonus_slots ?? 0) >= 3 ? t('team.copy_referral') : t('team.share_unlock')}
+            <Share2 size={14} className="shrink-0" /> {(referral.bonus_slots ?? 0) >= 3 ? t('team.copy_referral') : t('team.share_unlock')}
           </button>
           <button type="button" className="btn-quiet whitespace-nowrap !min-h-[46px] w-full sm:flex-1 !px-3 !text-[13px]" data-testid="team-manager-invite" onClick={createManagerInvite} disabled={inviteBusy}>
-            <Users size={15} className="shrink-0" /> {t('team.invite_manager')}
+            <Users size={14} className="shrink-0" /> {t('team.invite_manager')}
           </button>
         </div>
         {managerInvite && (
@@ -333,20 +333,21 @@ export function TeamTab() {
               type="button"
               data-testid={`report-kind-${k}`}
               onClick={() => setReportKind(k)}
-              className={cls('min-h-[42px] rounded-[13px] border text-[12.5px] font-extrabold', reportKind === k ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
+              aria-pressed={reportKind === k}
+              className={cls('min-h-[44px] rounded-[13px] border text-[12.5px] font-bold', reportKind === k ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
             >
               {k === 'daily' ? t('team.report_daily') : k === 'weekly' ? t('team.report_weekly') : t('team.report_monthly')}
             </button>
           ))}
         </div>
         <div className="mb-3 flex items-center gap-2">
-          <button type="button" className="btn-quiet !min-h-[40px] !px-3" onClick={() => shiftReportDay(-1)} aria-label="prev"><ChevronLeft size={15} /></button>
+          <button type="button" className="btn-quiet !min-h-[44px] !px-3" onClick={() => shiftReportDay(-1)} aria-label={lang === 'ko' ? '이전 기간' : 'Oldingi davr'}><ChevronLeft size={14} /></button>
           {reportKind === 'monthly' ? (
-            <input type="month" className="field flex-1 text-center font-bold" data-testid="report-period" value={reportMonth} onChange={(e) => setReportMonth(e.target.value || todayKST().slice(0, 7))} />
+            <input type="month" className="field flex-1 text-center font-bold" aria-label={t('team.reports')} data-testid="report-period" value={reportMonth} onChange={(e) => setReportMonth(e.target.value || todayKST().slice(0, 7))} />
           ) : (
-            <input type="date" className="field flex-1 text-center font-bold" data-testid="report-period" value={reportKind === 'weekly' ? weekStartOf(reportDay) : reportDay} onChange={(e) => setReportDay(e.target.value || todayKST())} />
+            <input type="date" className="field flex-1 text-center font-bold" aria-label={t('team.reports')} data-testid="report-period" value={reportKind === 'weekly' ? weekStartOf(reportDay) : reportDay} onChange={(e) => setReportDay(e.target.value || todayKST())} />
           )}
-          <button type="button" className="btn-quiet !min-h-[40px] !px-3" onClick={() => shiftReportDay(1)} aria-label="next"><ChevronRight size={15} /></button>
+          <button type="button" className="btn-quiet !min-h-[44px] !px-3" onClick={() => shiftReportDay(1)} aria-label={lang === 'ko' ? '다음 기간' : 'Keyingi davr'}><ChevronRight size={14} /></button>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <a
@@ -378,25 +379,26 @@ export function TeamTab() {
             <Printer size={16} /> {t('team.dl_pdf')}
           </a>
         </div>
-        <p className="text-[10.5px] text-ink3 mt-2">📅 {reportKind === 'daily' ? reportPeriod : reportKind === 'weekly' ? `${reportPeriod} – ${addDaysISO(reportPeriod, 6)}` : reportPeriod}</p>
+        <p className="mt-2 flex items-center gap-1.5 text-[10.5px] text-ink3"><CalendarDays size={12} /> {reportKind === 'daily' ? reportPeriod : reportKind === 'weekly' ? `${reportPeriod} – ${addDaysISO(reportPeriod, 6)}` : reportPeriod}</p>
       </div>
 
       {/* ── WORKER KPI DASHBOARD ── */}
       <h2 className="label mb-2">{t('team.kpi')} · {roster.length}</h2>
       {roster.length === 0 ? (
-        <Empty icon={<Users size={22} />} title={t('team.no_members')} />
+        <Empty icon={<Users size={20} />} title={t('team.no_members')} />
       ) : (
         <div className="card overflow-hidden mb-5">
           <div className="overflow-x-auto no-scrollbar">
-            <table className="w-full text-left text-sm min-w-[640px]" data-testid="team-kpi-table">
+            <table className="w-full min-w-[min(640px,100%)] text-left text-sm" data-testid="team-kpi-table">
+              <caption className="sr-only">{t('team.kpi')}</caption>
               <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-ink2 border-b border-hairline">
-                  <th className="px-3 py-2.5">{t('team.name')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('team.cars_night')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('team.avg_min')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('team.issue_rate')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('team.issues')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('team.trend30')}</th>
+                <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
+                  <th scope="col" className="px-3 py-2.5">{t('team.name')}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.cars_night')}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.avg_min')}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.issue_rate')}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.issues')}</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.trend30')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -405,7 +407,7 @@ export function TeamTab() {
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
                         <WorkerBadge name={m.name} seed={m.id} size="xs" />
-                        <span className="font-extrabold">{m.name}</span>
+                        <span className="font-bold">{m.name}</span>
                         {m.id === session.id ? <span className="text-[10px] text-route">({t('common.you')})</span> : null}
                         <span className={cls('chip border px-1.5 py-0 text-[9.5px]', m.role === 'manager' ? 'bg-routeSoft text-route border-route/30' : 'bg-accentSoft text-accent border-accentEdge')}>
                           {m.role === 'manager' ? t('team.manager') : t('team.worker')}
@@ -415,7 +417,7 @@ export function TeamTab() {
                         <div className="t-caption mt-1 text-ink3">30d · {m.history30.nights} {t('team.nights')} · {m.history30.cars} {t('common.cars')} · {m.history30.avg_sec ? minutes(m.history30.avg_sec) : '—'} {t('common.min')}</div>
                       ) : null}
                     </td>
-                    <td className="px-3 py-3 text-right font-extrabold tabular">{m.done}<span className="text-[11px] font-bold text-ink3"> / {m.total}</span></td>
+                    <td className="px-3 py-3 text-right font-bold tabular">{m.done}<span className="text-[11px] font-bold text-ink3"> / {m.total}</span></td>
                     <td className="px-3 py-3 text-right tabular">{m.avg_sec ? `${minutes(m.avg_sec)} ${t('common.min')}` : '—'}</td>
                     <td className="px-3 py-3 text-right tabular">{Number(m.issue_rate || 0).toFixed(1)}%</td>
                     <td className="px-3 py-3 text-right tabular text-bad">{m.issues}</td>
@@ -433,7 +435,7 @@ export function TeamTab() {
       {/* 30-day trend chart */}
       <div className="card p-4 sm:p-5 mb-5" data-testid="team-trend-30">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold"><TrendingUp size={15} className="text-accent" /> {t('team.trend30')}</div>
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-bold"><TrendingUp size={14} className="text-accent" /> {t('team.trend30')}</div>
           <span className="t-caption text-ink3">{t('team.trend_sub')}</span>
         </div>
         {last30.length === 0 ? (
@@ -481,7 +483,7 @@ export function TeamTab() {
                         disabled={attBusy === `${w.id}-${st}`}
                         onClick={() => void saveAttendance(w.id, st)}
                         className={cls(
-                          'tap min-h-[36px] rounded-full border px-3 text-[11.5px] font-extrabold',
+                          'tap min-h-[44px] rounded-full border px-3 text-[11.5px] font-bold',
                           cur === st
                             ? st === 'present' ? 'border-accent bg-accent text-white' : st === 'sick' ? 'border-warn bg-warn text-white' : 'border-bad bg-bad text-white'
                             : 'border-hairline bg-card text-ink2',
@@ -499,30 +501,31 @@ export function TeamTab() {
 
         <div className="grid grid-cols-2 gap-2 mb-2">
           <div>
-            <label className="label block mb-1">{t('team.monthly_rate')}</label>
-            <input className="field tabular" inputMode="numeric" data-testid="salary-monthly-input" placeholder="3,000,000" value={monthlyRate} onChange={(e) => setMonthlyRate(e.target.value.replace(/[^0-9]/g, ''))} />
+            <label className="label block mb-1" htmlFor="salary-monthly-input">{t('team.monthly_rate')}</label>
+            <input id="salary-monthly-input" className="field tabular" aria-label={t('team.monthly_rate')} inputMode="numeric" data-testid="salary-monthly-input" placeholder="3,000,000" value={monthlyRate} onChange={(e) => setMonthlyRate(e.target.value.replace(/[^0-9]/g, ''))} />
           </div>
           <div>
-            <label className="label block mb-1">{t('team.daily_rate')}</label>
-            <input className="field tabular" inputMode="numeric" data-testid="salary-daily-input" placeholder={t('team.daily_auto')} value={dailyRate} onChange={(e) => setDailyRate(e.target.value.replace(/[^0-9]/g, ''))} />
+            <label className="label block mb-1" htmlFor="salary-daily-input">{t('team.daily_rate')}</label>
+            <input id="salary-daily-input" className="field tabular" aria-label={t('team.daily_rate')} inputMode="numeric" data-testid="salary-daily-input" placeholder={t('team.daily_auto')} value={dailyRate} onChange={(e) => setDailyRate(e.target.value.replace(/[^0-9]/g, ''))} />
           </div>
         </div>
-        <button type="button" className="btn-quiet w-full !min-h-[42px] text-[13px] mb-4" data-testid="salary-save" onClick={saveRates} disabled={savingRate}>
+        <button type="button" className="btn-quiet mb-4 w-full !min-h-[44px] text-[13px]" data-testid="salary-save" onClick={saveRates} disabled={savingRate}>
           {savingRate ? t('common.loading') : t('team.save_rate')}
         </button>
 
         <div className="t-micro mb-1.5 text-ink3">{t('team.payroll_sub')}</div>
         <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full text-left text-[12.5px] min-w-[560px]" data-testid="payroll-table">
+          <table className="w-full min-w-[min(560px,100%)] text-left text-[12.5px]" data-testid="payroll-table">
+            <caption className="sr-only">{t('team.payroll_sub')}</caption>
             <thead>
-              <tr className="text-[10px] uppercase tracking-wider text-ink2 border-b border-hairline">
-                <th className="px-2 py-2">{t('team.name')}</th>
-                <th className="px-2 py-2 text-right">{t('team.monthly_rate')}</th>
-                <th className="px-2 py-2 text-right">{t('team.present')}</th>
-                <th className="px-2 py-2 text-right">{t('team.sick')}</th>
-                <th className="px-2 py-2 text-right">{t('team.absent')}</th>
-                <th className="px-2 py-2 text-right">{t('team.deduction')}</th>
-                <th className="px-2 py-2 text-right">{t('team.net')}</th>
+              <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
+                <th scope="col" className="px-2 py-2">{t('team.name')}</th>
+                <th scope="col" className="px-2 py-2 text-right">{t('team.monthly_rate')}</th>
+                <th scope="col" className="px-2 py-2 text-right">{t('team.present')}</th>
+                <th scope="col" className="px-2 py-2 text-right">{t('team.sick')}</th>
+                <th scope="col" className="px-2 py-2 text-right">{t('team.absent')}</th>
+                <th scope="col" className="px-2 py-2 text-right">{t('team.deduction')}</th>
+                <th scope="col" className="px-2 py-2 text-right">{t('team.net')}</th>
               </tr>
             </thead>
             <tbody>
@@ -530,13 +533,13 @@ export function TeamTab() {
                 <tr><td colSpan={7} className="px-2 py-3 text-center text-ink3">{t('team.no_workers')}</td></tr>
               ) : payroll.map((p) => (
                 <tr key={p.id} className="border-b border-hairline/50 last:border-0" data-testid="payroll-row">
-                  <td className="px-2 py-2.5 font-extrabold">{p.name}</td>
+                  <td className="px-2 py-2.5 font-bold">{p.name}</td>
                   <td className="px-2 py-2.5 text-right tabular">{p.monthly ? won(p.monthly) : '—'}</td>
                   <td className="px-2 py-2.5 text-right tabular">{p.present}</td>
                   <td className="px-2 py-2.5 text-right tabular text-warn">{p.sick}</td>
                   <td className="px-2 py-2.5 text-right tabular text-bad">{p.absent}</td>
                   <td className="px-2 py-2.5 text-right tabular text-bad" data-testid="payroll-deduction">-{won(p.deduction)}</td>
-                  <td className="px-2 py-2.5 text-right font-extrabold tabular text-accent" data-testid="payroll-net">{won(p.net)}</td>
+                  <td className="px-2 py-2.5 text-right font-bold tabular text-accent" data-testid="payroll-net">{won(p.net)}</td>
                 </tr>
               ))}
             </tbody>
@@ -547,17 +550,17 @@ export function TeamTab() {
       {/* ── KOREAN PUBLIC HOLIDAY CALENDAR ── */}
       <h2 className="label mb-2">{t('team.holidays')}</h2>
       <div className="card p-4 sm:p-5 mb-5" data-testid="team-holidays">
-        <div className="flex items-center gap-1.5 text-[13px] font-extrabold"><CalendarDays size={15} className="text-warn" /> {t('team.holidays_sub')}</div>
+        <div className="flex items-center gap-1.5 text-[13px] font-bold"><CalendarDays size={14} className="text-warn" /> {t('team.holidays_sub')}</div>
         {offTonight && (
-          <div className="mt-2 rounded-[12px] border border-warn/40 bg-warn/10 px-3 py-2 text-[12px] font-extrabold text-warn" data-testid="holiday-today-off">
-            🌙 {t('team.today_off')} · {offTonight.night_off_date} → {offTonight.date} {holidayName(offTonight, lang)}
+          <div className="mt-2 rounded-[12px] border border-warn/40 bg-warn/10 px-3 py-2 text-[12px] font-bold text-warn" data-testid="holiday-today-off">
+            <span className="inline-flex items-center gap-1.5"><Moon size={12} /> {t('team.today_off')} · {offTonight.night_off_date} → {offTonight.date} {holidayName(offTonight, lang)}</span>
           </div>
         )}
         {christmas && (
           <div className="mt-3 flex items-center gap-2 rounded-[14px] border border-bad/30 bg-badSoft px-3 py-2.5" data-testid="holiday-2026-12-25">
-            <span className="text-[18px]">🎄</span>
+            <CalendarDays size={18} className="shrink-0 text-bad" />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-extrabold">{christmas.date} {holidayName(christmas, lang)} <span className="text-ink2">({christmas.name_en})</span></div>
+              <div className="text-[13px] font-bold">{christmas.date} {holidayName(christmas, lang)} <span className="text-ink2">({christmas.name_en})</span></div>
               <div className="t-caption font-bold text-bad" data-testid="holiday-2026-12-24">→ {christmas.night_off_date} ({weekdayShort(christmas.night_off_date, lang)}) {t('team.night_off')}</div>
             </div>
           </div>
@@ -565,7 +568,7 @@ export function TeamTab() {
         <div className="mt-2 space-y-1.5" data-testid="holiday-list">
           {holidays.map((h) => (
             <div key={h.date + h.name_ko} className="flex items-center gap-2 rounded-[12px] bg-inset px-3 py-2 text-[12px]">
-              <span className="num w-[86px] shrink-0 font-extrabold text-route">{h.date}</span>
+              <span className="num w-[86px] shrink-0 font-bold text-route">{h.date}</span>
               <span className="min-w-0 flex-1 truncate font-bold">{holidayName(h, lang)}</span>
               <span className="chip chip-warn shrink-0 px-1.5 py-0 text-[10px]">{h.night_off_date.slice(5)} {t('team.night_off')}</span>
             </div>
@@ -574,7 +577,7 @@ export function TeamTab() {
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.0</span>
+        <span>NightOps v3.0.4</span>
         <button className="font-semibold underline underline-offset-2" onClick={copyCsv}>{t('team.export_csv')}</button>
       </div>
 

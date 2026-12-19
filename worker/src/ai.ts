@@ -30,17 +30,126 @@ export interface AiContext {
   holidays_note?: string | null;
 }
 
-export interface AiAction {
-  type: 'reroute';
-  floor: string;
-  pillar: string;
+export interface AiVehicleInfo {
+  plate: string; model: string; color: string; size_class: 'small' | 'sedan' | 'suv'; notes: string;
 }
+export interface AiCarInfo {
+  floor: string | null; pillar: string | null; plate: string | null; model_text: string | null; tags: string[]; note_original: string | null;
+}
+export interface AiRerouteAction { type: 'reroute'; floor: string; pillar: string }
+/** Car photo/note understood by the assistant → 1-tap Save to Car Memory / Add to Shift card. */
+export interface AiSaveCarAction { type: 'save_car'; vehicle: AiVehicleInfo | null; car: AiCarInfo }
+export type AiAction = AiRerouteAction | AiSaveCarAction;
 
 export interface AiResult {
   reply: string;
   action: AiAction | null;
   model: string;
   fallback?: boolean;
+}
+
+export interface AiImageInput { data: string; mime: string }
+export interface AiChatOpts {
+  image?: AiImageInput | null;
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+}
+
+export interface AiEnv {
+  AI?: { run: (m: string, i: unknown) => Promise<any> };
+  AI_MODEL?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  UPSTAGE_API_KEY?: string;
+  UPSTAGE_MODEL?: string;
+}
+
+export const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash';
+export const UPSTAGE_DEFAULT_MODEL = 'solar-pro';
+const AI_TAG_KEYS = ['scratch_caution', 'wax', 'sticker', 'all_glass', 'glass_coating', 'lower_body', 'wheel', 'interior', 'trunk', 'mats', 'key_handover', 'ev_caution'];
+
+function normPlate4(v: any): string | null {
+  const d = String(v ?? '').replace(/[^0-9]/g, '');
+  return d ? d.slice(-4) : null;
+}
+function normFloor(v: any): string | null {
+  const s = String(v ?? '').toUpperCase().replace(/\s+/g, '');
+  if (/^B[1-7]$/.test(s)) return s;
+  const m = s.match(/^([1-7])(층|F)?$/);
+  return m ? `B${m[1]}` : null;
+}
+function normPillar(v: any): string | null {
+  const s = String(v ?? '').toUpperCase().replace(/\s+/g, '');
+  const m = s.match(/^([A-F])-?(\d{1,2})$/);
+  return m ? `${m[1]}${String(Number(m[2])).padStart(2, '0')}` : null;
+}
+function normSizeClass(v: any): 'small' | 'sedan' | 'suv' {
+  const t = String(v ?? '').toLowerCase();
+  if (/compact|small|경차|소형|kichik|mini/.test(t)) return 'small';
+  if (/suv|대형|large|katta|truck|van|카니발|palisa|palisade/.test(t)) return 'suv';
+  return 'sedan';
+}
+
+/** Gemini 2.5 Flash (multimodal Vision + Chat) — primary model when GEMINI_API_KEY is set. */
+export async function geminiGenerate(env: AiEnv, opts: {
+  system: string;
+  parts: Array<{ text?: string; inline?: AiImageInput }>;
+  json?: boolean;
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ text: string; model: string } | null> {
+  if (!env.GEMINI_API_KEY) return null;
+  const model = env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+  const body: any = {
+    systemInstruction: { parts: [{ text: opts.system }] },
+    contents: [{
+      role: 'user',
+      parts: opts.parts.map((p) => (p.inline ? { inline_data: { mime_type: p.inline.mime || 'image/jpeg', data: p.inline.data } } : { text: p.text || '' })),
+    }],
+    generationConfig: {
+      temperature: opts.temperature ?? 0.2,
+      maxOutputTokens: opts.maxTokens ?? 900,
+      ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+    },
+  };
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`gemini_${res.status}`);
+  const data: any = await res.json();
+  const text = (data?.candidates?.[0]?.content?.parts || []).map((p: any) => p?.text || '').join('').trim();
+  if (!text) return null;
+  return { text, model: `gemini:${model}` };
+}
+
+/** Upstage Solar (solar-pro) — Korean-first chat model; preferred for Korean-heavy dispatch & Korean questions. */
+export async function upstageGenerate(env: AiEnv, opts: {
+  system: string;
+  userText: string;
+  json?: boolean;
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ text: string; model: string } | null> {
+  if (!env.UPSTAGE_API_KEY) return null;
+  const model = env.UPSTAGE_MODEL || UPSTAGE_DEFAULT_MODEL;
+  const body: any = {
+    model,
+    messages: [
+      { role: 'system', content: opts.system },
+      { role: 'user', content: opts.userText },
+    ],
+    temperature: opts.temperature ?? 0.2,
+    max_tokens: opts.maxTokens ?? 900,
+    ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+  };
+  const res = await fetch('https://api.upstage.ai/v1/solar/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${env.UPSTAGE_API_KEY}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`upstage_${res.status}`);
+  const data: any = await res.json();
+  const text = String(data?.choices?.[0]?.message?.content || '').trim();
+  if (!text) return null;
+  return { text, model: `upstage:${model}` };
 }
 
 const fmtMin = (sec: number | null | undefined): string => (sec && sec > 0 ? (sec / 60).toFixed(1) : '—');
@@ -82,7 +191,16 @@ function rerouteReply(floor: string, pillar: string, lang: string): string {
 }
 
 /** Deterministic, context-grounded fallback when Workers AI is unavailable or returns garbage. */
-export function localAiReply(ctx: AiContext, message: string, lang: string): AiResult {
+export function localAiReply(ctx: AiContext, message: string, lang: string, opts?: AiChatOpts): AiResult {
+  const ko0 = lang === 'ko';
+  if (opts?.image) {
+    return {
+      reply: ko0
+        ? '사진을 읽는 모델에 지금 연결하지 못했습니다. 잠시 후 다시 시도하거나, 사진 속 번호판 뒤 4자리와 차종을 함께 적어 주세요.'
+        : "Rasmni o'qish modeliga hozir ulanib bo'lmadi. Birozdan so'ng qayta urinib ko'ring yoki rasmda ko'ringan raqamning oxirgi 4 xonasi va mashina modelini yozib yuboring.",
+      action: null, model: 'nightops-rules', fallback: true,
+    };
+  }
   const q = message.trim();
   const lower = q.toLowerCase();
   const rr = detectRerouteRequest(q);
@@ -227,66 +345,181 @@ function extractJson(text: string): any | null {
   return null;
 }
 
-export async function runAiChat(env: { AI?: { run: (m: string, i: unknown) => Promise<any> }; AI_MODEL?: string }, ctx: AiContext, message: string, lang: string): Promise<AiResult> {
+export function buildSystemPrompt(ctx: AiContext, lang: string, withImage: boolean): string {
+  const langRule = lang === 'ko' ? 'Reply in natural Korean (한국어).' : "Reply in natural Uzbek (Latin script, o'zbekcha).";
+  const roleRule = ctx.role === 'manager'
+    ? 'You are the MANAGER assistant: summarize live worker progress/KPIs, flag slow or stuck cars (in_progress started >20 min, issue, cant_find), draft Korean HQ/resident notices when asked (draft in Korean inside the reply), and compare against the 30-day history.'
+    : "You are the WORKER assistant: answer route/car/tag/SOP questions, compare tonight to last week's rotation, guide the next car, and if the worker asks to re-optimize the remaining route from a named pillar, return action {\"type\":\"reroute\",\"floor\":\"B5\",\"pillar\":\"A12\"}.";
+  const photoRule = [
+    'You ARE multimodal and you CAN see and read photos the user attaches: car photos (number plate — keep ONLY the last 4 digits, make/model, colour, body size), parking pillar signs (e.g. "B5 · A04" or "A04"), wall/floor maps, KakaoTalk/iMessage dispatch screenshots and paper notes.',
+    'NEVER say that you cannot view, open, read or process images, and never mention models, APIs, quotas or Workers AI limits. If an image is attached, just read it.',
+    'When a car photo (or a photo + prompt) identifies a car, ALWAYS answer with an action of type "save_car" so the app shows a 1-tap "Save to Car Memory" / "Add to Shift" card:',
+    '{"type":"save_car","vehicle":{"plate":"<last 4 digits>","model":"<e.g. BMW 5>","color":"<Black/White/...>","size_class":"small|sedan|suv","notes":"<short visible detail or empty>"},"car":{"floor":"B5"|null,"pillar":"A04"|null,"plate":"<last 4 digits>"|null,"model_text":"<model>"|null,"tags":[],"note_original":"<visible note>"|null}}',
+    'Only fill floor/pillar when they are visible in the photo or written in the user text; otherwise use null. size_class: small = 경차/compact, sedan = sedan, suv = SUV/대형.',
+    'If the photo is not a car (e.g. a dispatch list or wall map), read its text/list into the reply and, when cars are readable, still use save_car for the first car and list the rest in the reply.',
+  ].join(' ');
+  return [
+    'You are NightOps AI, embedded in an underground car-wash operations app (Korean apartment car-wash crews; underground parking floors B1–B7).',
+    roleRule,
+    langRule,
+    photoRule,
+    'Ground EVERY claim 100% in the CONTEXT below. If the data is not in context, say so briefly. Never invent plates, names or numbers. Plates are privacy-truncated to last 4 digits — never expand them.',
+    'Respond with STRICT JSON only, no markdown: {"reply":"<string>","action":null | {"type":"reroute","floor":"B<n>","pillar":"<A-F><nn>"} | {"type":"save_car","vehicle":{...},"car":{...}}}',
+    'Use action reroute only when the user explicitly asks to reroute/re-order remaining cars. Use action save_car when a car is identified from a photo or from the user message and the user wants to save it to Car Memory or add it to tonight\'s shift (also when an image is attached and the user gives no instruction — offer the save card).',
+    ctx.holidays_note ? `Holiday note: ${ctx.holidays_note}` : '',
+    withImage ? 'An image is attached to this message — read it carefully (plate last 4 digits, model, colour, size, pillar/floor signs).' : '',
+    `CONTEXT:\n${JSON.stringify({
+      role: ctx.role, name: ctx.name, company: ctx.company, building: ctx.building, today: ctx.today,
+      shift: ctx.shift, jobs: ctx.jobs, current_job: ctx.current_job, vehicles: ctx.vehicles,
+      messages: ctx.messages.slice(-12), team: ctx.team,
+      history_summary: ctx.history_summary,
+      history30_days: ctx.history30.days,
+      worker_totals_30d: ctx.history30.worker_totals,
+      rotation_memory: ctx.history30.rotation,
+    })}`,
+  ].filter(Boolean).join('\n\n');
+}
+
+export function parseAction(act: any, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): AiAction | null {
+  if (!act || typeof act !== 'object') {
+    return rrIntent ? { type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar } : null;
+  }
+  if (act.type === 'reroute') {
+    let floor = String(act.floor || '').toUpperCase().trim();
+    let pillar = String(act.pillar || '').toUpperCase().replace(/\s+/g, '');
+    if (/^[1-7]$/.test(floor)) floor = `B${floor}`;
+    const pm = pillar.match(/^([A-F])-?(\d{1,2})$/);
+    if (pm && /^B[1-7]$/.test(floor)) {
+      pillar = `${pm[1]}${String(Number(pm[2])).padStart(2, '0')}`;
+      return { type: 'reroute', floor, pillar };
+    }
+    return rrIntent ? { type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar } : null;
+  }
+  if (act.type === 'save_car' || act.type === 'save_vehicle' || act.type === 'add_to_shift' || act.vehicle || act.car) {
+    const vRaw = act.vehicle || act;
+    const cRaw = act.car || act;
+    const plate = normPlate4(vRaw.plate ?? cRaw.plate ?? cRaw.plate_last4 ?? act.plate);
+    const model = String(vRaw.model || cRaw.model_text || cRaw.model || act.model || '').trim().slice(0, 40);
+    const color = String(vRaw.color || act.color || '').trim().slice(0, 24);
+    const notes = String(vRaw.notes || cRaw.notes || act.notes || '').trim().slice(0, 200);
+    const pillar = normPillar(cRaw.pillar ?? act.pillar);
+    const floor = normFloor(cRaw.floor ?? act.floor) || (pillar ? (ctx.current_job?.floor_code || ctx.jobs[0]?.floor_code || 'B1') : null);
+    const tags: string[] = Array.from(new Set<string>((Array.isArray(cRaw.tags) ? cRaw.tags : []).map((x: any) => String(x)))).filter((x: string) => AI_TAG_KEYS.includes(x));
+    const noteOriginal = cRaw.note_original ? String(cRaw.note_original).slice(0, 200) : (notes || null);
+    if (!plate && !pillar) return null;
+    const vehicle: AiVehicleInfo | null = plate ? {
+      plate, model, color, size_class: normSizeClass(vRaw.size_class ?? vRaw.size ?? act.size_class ?? model), notes,
+    } : null;
+    const car: AiCarInfo = {
+      floor, pillar, plate, model_text: model || null, tags, note_original: noteOriginal,
+    };
+    return { type: 'save_car', vehicle, car };
+  }
+  return rrIntent ? { type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar } : null;
+}
+
+function parseModelOutput(raw: string, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): { reply: string; action: AiAction | null } {
+  const parsed = extractJson(raw);
+  const reply = parsed && typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : raw.trim();
+  const action = parseAction(parsed?.action, ctx, rrIntent);
+  return { reply, action };
+}
+
+const extractAiText = (out: any): string => {
+  if (!out) return '';
+  if (typeof out.response === 'string') return out.response;
+  if (typeof out.result?.response === 'string') return out.result.response;
+  if (typeof out.response?.content === 'string') return out.response.content;
+  if (typeof out.choices?.[0]?.message?.content === 'string') return out.choices[0].message.content;
+  if (typeof out.description === 'string') return out.description;
+  return '';
+};
+
+export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lang: string, opts: AiChatOpts = {}): Promise<AiResult> {
   const rrIntent = detectRerouteRequest(message);
+  const image = opts.image && opts.image.data ? opts.image : null;
+  const historyText = opts.history?.length
+    ? `Recent conversation (context only):\n${opts.history.slice(-8).map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 500)}`).join('\n')}\n\n`
+    : '';
+  const userText = message || (image ? (lang === 'ko' ? '이 사진을 보고 차량 정보를 알려주고 저장할 수 있게 해줘.' : "Bu rasmni ko'rib mashina ma'lumotlarini aytib, saqlashga tayyorlab ber.") : '');
+  const sys = buildSystemPrompt(ctx, lang, !!image);
+
+  // 1) Primary text/vision models:
+  //    · image attached  → Gemini 2.5 Flash (multimodal Vision) first
+  //    · Korean-heavy text (Hangul present or KO UI / dispatch copy) → Upstage Solar first, then Gemini
+  //    · other text → Gemini first, then Upstage Solar
+  const koreanHeavy = /[\uAC00-\uD7A3]/.test(userText) || lang === 'ko' || /기스|세차|층|기둥|번호|차량/.test(userText);
+  const tryGemini = async (): Promise<AiResult | null> => {
+    if (!env.GEMINI_API_KEY) return null;
+    try {
+      const parts: Array<{ text?: string; inline?: AiImageInput }> = [{ text: `${historyText}${userText}` }];
+      if (image) parts.push({ inline: image });
+      const out = await geminiGenerate(env, { system: sys, parts, json: true, maxTokens: 900, temperature: 0.2 });
+      if (out?.text && out.text.trim().length > 1) {
+        const { reply, action } = parseModelOutput(out.text, ctx, rrIntent);
+        const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
+        return { reply, action: rerouteOk ? action : null, model: out.model, fallback: false };
+      }
+    } catch { /* try next model */ }
+    return null;
+  };
+  const tryUpstage = async (): Promise<AiResult | null> => {
+    if (!env.UPSTAGE_API_KEY || image) return null; // Solar is text-only; photos go to Gemini / Workers AI vision
+    try {
+      const out = await upstageGenerate(env, { system: sys, userText: `${historyText}${userText}`, json: true, maxTokens: 900, temperature: 0.2 });
+      if (out?.text && out.text.trim().length > 1) {
+        const { reply, action } = parseModelOutput(out.text, ctx, rrIntent);
+        const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
+        return { reply, action: rerouteOk ? action : null, model: out.model, fallback: false };
+      }
+    } catch { /* try next model */ }
+    return null;
+  };
+  const primaryOrder = image ? [tryGemini] : (koreanHeavy ? [tryUpstage, tryGemini] : [tryGemini, tryUpstage]);
+  for (const attempt of primaryOrder) {
+    const hit = await attempt();
+    if (hit) return hit;
+  }
+
+  // 2) Workers AI — vision model for image turns (llama-3.2-11b-vision), text model otherwise.
   if (env.AI) {
     try {
-      const model = env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-      const langRule = lang === 'ko' ? 'Reply in natural Korean (한국어).' : "Reply in natural Uzbek (Latin script, o'zbekcha).";
-      const roleRule = ctx.role === 'manager'
-        ? 'You are the MANAGER assistant: summarize live worker progress/KPIs, flag slow or stuck cars (in_progress started >20 min, issue, cant_find), draft Korean HQ/resident notices when asked (draft in Korean inside the reply), and compare against the 30-day history.'
-        : 'You are the WORKER assistant: answer route/car/tag/SOP questions, compare tonight to last week\'s rotation, guide the next car, and if the worker asks to re-optimize the remaining route from a named pillar, return action {"type":"reroute","floor":"B5","pillar":"A12"}.';
-      const sys = [
-        'You are NightOps AI, embedded in an underground car-wash operations app.',
-        roleRule,
-        langRule,
-        'Ground EVERY claim 100% in the CONTEXT below. If the data is not in context, say so briefly. Never invent plates, names or numbers. Plates are privacy-truncated to last 4 digits — never expand them.',
-        'Respond with STRICT JSON only, no markdown: {"reply": "<string>", "action": null | {"type":"reroute","floor":"B<n>","pillar":"<A-F><nn>"}}',
-        'Only include an action when the user explicitly asks to reroute/re-order remaining cars. For reroute the floor must be like B1..B5 and pillar like A04 or C12 (a letter A-F + 1-2 digits).',
-        ctx.holidays_note ? `Holiday note: ${ctx.holidays_note}` : '',
-        `CONTEXT:\n${JSON.stringify({
-          role: ctx.role, name: ctx.name, company: ctx.company, building: ctx.building, today: ctx.today,
-          shift: ctx.shift, jobs: ctx.jobs, current_job: ctx.current_job, vehicles: ctx.vehicles,
-          messages: ctx.messages.slice(-12), team: ctx.team,
-          history_summary: ctx.history_summary,
-          history30_days: ctx.history30.days,
-          worker_totals_30d: ctx.history30.worker_totals,
-          rotation_memory: ctx.history30.rotation,
-        })}`,
-      ].filter(Boolean).join('\n\n');
-
-      const out = await env.AI.run(model, {
-        messages: [{ role: 'system', content: sys }, { role: 'user', content: message }],
-        max_tokens: 800,
-        temperature: 0.2,
-      });
-      let raw = '';
-      if (typeof out?.response === 'string') raw = out.response;
-      else if (typeof out?.response?.content === 'string') raw = out.response.content;
-      else if (typeof out?.choices?.[0]?.message?.content === 'string') raw = out.choices[0].message.content;
-      if (raw && raw.trim().length > 1) {
-        const parsed = extractJson(raw);
-        let reply = parsed && typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : raw.trim();
-        let action: AiAction | null = null;
-        const act = parsed?.action;
-        if (act && act.type === 'reroute') {
-          let floor = String(act.floor || '').toUpperCase().trim();
-          let pillar = String(act.pillar || '').toUpperCase().replace(/\s+/g, '');
-          if (/^[1-7]$/.test(floor)) floor = `B${floor}`;
-          const pm = pillar.match(/^([A-F])-?(\d{1,2})$/);
-          if (pm && /^B[1-7]$/.test(floor)) {
-            pillar = `${pm[1]}${String(Number(pm[2])).padStart(2, '0')}`;
-            action = { type: 'reroute', floor, pillar };
+      if (image) {
+        const dataUrl = `data:${image.mime || 'image/jpeg'};base64,${image.data}`;
+        const MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+        const prompt = `${sys}\n\nUSER: ${historyText}${userText}`;
+        let raw = '';
+        const runV = async (input: unknown) => env.AI!.run(MODEL, input as any);
+        try {
+          raw = extractAiText(await runV({ messages: [{ role: 'user', content: prompt }], image: dataUrl, max_tokens: 900, temperature: 0.2 }));
+        } catch (e: any) {
+          if (/license|agree|terms/i.test(String(e?.message || e))) {
+            try {
+              await runV({ prompt: 'agree' });
+              raw = extractAiText(await runV({ messages: [{ role: 'user', content: prompt }], image: dataUrl, max_tokens: 900, temperature: 0.2 }));
+            } catch { /* keep empty */ }
           }
         }
-        // Safety net: if the user explicitly asked to reroute and the model gave no action, use the parsed target.
-        if (!action && rrIntent) action = { type: 'reroute', ...rrIntent };
-        if (!action || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress')) {
-          return { reply, action, model: 'workers-ai', fallback: false };
+        if (raw && raw.trim().length > 1) {
+          const { reply, action } = parseModelOutput(raw, ctx, rrIntent);
+          const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
+          return { reply, action: rerouteOk ? action : null, model: 'workers-ai-vision', fallback: false };
         }
-        return { reply, action: null, model: 'workers-ai', fallback: false };
+      } else {
+        const model = env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+        const out = await env.AI.run(model, {
+          messages: [{ role: 'system', content: sys }, { role: 'user', content: `${historyText}${userText}` }],
+          max_tokens: 800,
+          temperature: 0.2,
+        });
+        const raw = extractAiText(out);
+        if (raw && raw.trim().length > 1) {
+          const { reply, action } = parseModelOutput(raw, ctx, rrIntent);
+          const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
+          return { reply, action: rerouteOk ? action : null, model: 'workers-ai', fallback: false };
+        }
       }
     } catch { /* fall back below */ }
   }
-  return localAiReply(ctx, message, lang);
+  return localAiReply(ctx, userText, lang, opts);
 }

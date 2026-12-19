@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, ClipboardList, Crosshair, Search, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, ClipboardList, Crosshair, Search, ShieldAlert } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { BUILDING_CATALOG, COMPANY_PRESETS, ZENITH_SLUG, buildingSearchText } from '../shared/catalog';
 import type { Role } from '../shared/types';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
 import { BrandMark, LangPill, ThemeToggle, Toast } from '../components/ui';
 import { cls } from '../lib/utils';
 
@@ -68,15 +69,24 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
 
   const canNextCompany = !!companyKey || !!companyCustom.trim();
   const canNextBuilding = !!buildingSlug || !!customName.trim();
+  const stepTitle = inviteMode
+    ? t('onb.name_title')
+    : step === 'company' ? t('onb.company_title')
+      : step === 'building' ? t('onb.building_title')
+        : step === 'role' ? t('onb.role_title')
+          : t('onb.name_title');
+  const stepKicker = inviteMode
+    ? t('onb.code_title')
+    : `${t(step === 'company' ? 'onb.step_company' : step === 'building' ? 'onb.step_building' : step === 'role' ? 'onb.step_role' : 'onb.step_name')} · ${stepIdx + 1}/4`;
 
   return (
     <div className="appframe" data-testid="onboarding">
       <header className="glassbar sticky top-0 z-20 border-b px-4 pb-2.5 pt-3" style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)' }}>
         <div className="mx-auto flex w-full max-w-xl items-center gap-2">
           {stepIdx > 0 && !inviteMode ? (
-            <button type="button" data-testid="onb-back" onClick={back} className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2"><ArrowLeft size={17} /></button>
+            <button type="button" data-testid="onb-back" onClick={back} aria-label={t('auth.back')} className="tap icon-btn"><ArrowLeft size={18} /></button>
           ) : authUser ? (
-            <button type="button" onClick={() => void logoutAuth()} className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2"><ArrowLeft size={17} /></button>
+            <button type="button" onClick={() => void logoutAuth()} aria-label={t('me.leave')} className="tap icon-btn"><ArrowLeft size={18} /></button>
           ) : null}
           <div className="min-w-0 flex-1"><BrandMark size={30} /></div>
           <LangPill />
@@ -93,16 +103,18 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
             ))}
           </div>
 
+          <p className="t-micro text-accent">{stepKicker}</p>
+          <h1 className="mt-1 text-[26px] font-bold tracking-[-0.03em]">{stepTitle}</h1>
+
           {inviteMode ? (
             <div className="animate-riseIn">
-              <p className="t-micro text-accent">{t('onb.code_title')}</p>
-              <h1 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">{t('onb.name_title')}</h1>
               <p className="t-secondary mt-1 text-ink2">{t('onb.code_sub')}</p>
               <div className="card mt-4 space-y-3 p-4">
-                <input className="field" data-testid="onb-code-name" placeholder={t('onb.name_ph')} value={name} onChange={(e) => setName(e.target.value)} />
+                <input className="field" aria-label={t('onb.name_ph')} data-testid="onb-code-name" placeholder={t('onb.name_ph')} value={name} onChange={(e) => setName(e.target.value)} />
                 <input
-                  className="field num text-center text-[22px] font-extrabold uppercase tracking-[0.22em]"
+                  className="field num text-center text-[22px] font-bold uppercase tracking-[0.22em]"
                   data-testid="onb-code-input"
+                  aria-label={t('onb.code_ph')}
                   placeholder={t('onb.code_ph')}
                   value={code}
                   maxLength={8}
@@ -122,8 +134,6 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
 
           {!inviteMode && step === 'company' && (
             <div className="animate-riseIn" data-testid="onb-step-company">
-              <p className="t-micro text-accent">{t('onb.step_company')} · 1/4</p>
-              <h1 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">{t('onb.company_title')}</h1>
               <p className="t-secondary mt-1 text-ink2">{t('onb.company_sub')}</p>
 
               <p className="t-micro mt-4 text-ink3">{t('onb.big_company')}</p>
@@ -139,7 +149,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
                       className={cls('tap flex min-h-[68px] items-center gap-2 rounded-[18px] border p-3 text-left transition', on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card')}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-extrabold" lang="ko">{c.name_ko}</span>
+                        <span className="block truncate text-[15px] font-bold" lang="ko">{c.name_ko}</span>
                         <span className="t-caption block truncate text-ink3">{c.name}</span>
                       </span>
                       {on && <Check size={16} className="shrink-0 text-accent" />}
@@ -149,7 +159,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
               </div>
               {companyKey && !companyCustom.trim() ? (
                 <p className="t-caption mt-2 flex items-start gap-1.5 text-ink2" data-testid="trust-hint">
-                  <ShieldAlert size={13} className="mt-0.5 shrink-0 text-ink3" /> {t('trust.unverified_hint')}
+                  <ShieldAlert size={12} className="mt-0.5 shrink-0 text-ink3" /> {t('trust.unverified_hint')}
                 </p>
               ) : null}
 
@@ -157,26 +167,25 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
               <input
                 className="field mt-2"
                 data-testid="onb-company-input"
+                aria-label={t('onb.company_custom_ph')}
                 placeholder={t('onb.company_custom_ph')}
                 value={companyCustom}
                 onChange={(e) => { setCompanyCustom(e.target.value); if (e.target.value) setCompanyKey(''); }}
               />
 
               <button type="button" className="btn-primary mt-5" data-testid="onb-company-next" disabled={!canNextCompany} onClick={next}>
-                {t('common.next')} <ArrowRight size={17} />
+                {t('common.next')} <ArrowRight size={16} />
               </button>
             </div>
           )}
 
           {!inviteMode && step === 'building' && (
             <div className="animate-riseIn" data-testid="onb-step-building">
-              <p className="t-micro text-accent">{t('onb.step_building')} · 2/4</p>
-              <h1 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">{t('onb.building_title')}</h1>
               <p className="t-secondary mt-1 text-ink2">{t('onb.building_sub')}</p>
 
               <div className="relative mt-3">
                 <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink3" />
-                <input className="field pl-10" placeholder={t('common.search')} value={buildingSearch} onChange={(e) => setBuildingSearch(e.target.value)} />
+                <input className="field pl-10" aria-label={t('common.search')} placeholder={t('common.search')} value={buildingSearch} onChange={(e) => setBuildingSearch(e.target.value)} />
               </div>
 
               <div className="mt-3 grid grid-cols-1 gap-2">
@@ -193,7 +202,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
                       <span className={cls('grid h-10 w-10 shrink-0 place-items-center rounded-[12px]', on ? 'bg-accent text-white' : 'bg-inset text-ink2')}><Building2 size={18} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-[15px] font-extrabold" lang="ko">{b.name_ko}</span>
+                          <span className="truncate text-[15px] font-bold" lang="ko">{b.name_ko}</span>
                           {b.slug === ZENITH_SLUG && <span className="chip chip-blue text-[10px]">{t('onb.building_flagship')}</span>}
                         </span>
                         <span className="t-caption block truncate text-ink3">{b.name} · {b.region}</span>
@@ -210,6 +219,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
                 <input
                   className="field mt-2"
                   data-testid="onb-building-custom-name"
+                  aria-label={t('onb.building_add_ph')}
                   placeholder={t('onb.building_add_ph')}
                   value={customName}
                   onChange={(e) => { setCustomName(e.target.value); if (e.target.value) setBuildingSlug(''); }}
@@ -222,7 +232,8 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
                         key={n}
                         type="button"
                         onClick={() => setCustomLevels(n)}
-                        className={cls('num h-9 w-9 rounded-[11px] text-[13px] font-extrabold', customLevels === n ? 'bg-accent text-white' : 'bg-inset text-ink2')}
+                        aria-pressed={customLevels === n}
+                        className={cls('num h-11 w-11 rounded-[11px] text-[13px] font-bold', customLevels === n ? 'bg-accent text-white' : 'bg-inset text-ink2')}
                       >{n}</button>
                     ))}
                   </div>
@@ -230,55 +241,54 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
               </div>
 
               <button type="button" className="btn-primary mt-5" data-testid="onb-building-next" disabled={!canNextBuilding} onClick={next}>
-                {t('common.next')} <ArrowRight size={17} />
+                {t('common.next')} <ArrowRight size={16} />
               </button>
             </div>
           )}
 
           {!inviteMode && step === 'role' && (
             <div className="animate-riseIn" data-testid="onb-step-role">
-              <p className="t-micro text-accent">{t('onb.step_role')} · 3/4</p>
-              <h1 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">{t('onb.role_title')}</h1>
               <p className="t-secondary mt-1 text-ink2">{t('onb.role_sub')}</p>
 
               <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
                   data-testid="onb-role-manager"
+                  aria-pressed={role === 'manager'}
                   onClick={() => setRole('manager')}
                   className={cls('tap rounded-card border p-4 text-left transition', role === 'manager' ? 'border-route bg-routeSoft' : 'border-hairline bg-card')}
                 >
                   <span className={cls('mb-2 grid h-11 w-11 place-items-center rounded-[14px]', role === 'manager' ? 'bg-route text-white' : 'bg-inset text-ink2')}><ClipboardList size={20} /></span>
-                  <span className="block text-[18px] font-extrabold">{t('onb.role_manager')}</span>
+                  <span className="block text-[18px] font-bold">{t('onb.role_manager')}</span>
                   <span className="t-secondary mt-1 block text-ink2">{t('onb.role_manager_desc')}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="onb-role-worker"
+                  aria-pressed={role === 'worker'}
                   onClick={() => setRole('worker')}
                   className={cls('tap rounded-card border p-4 text-left transition', role === 'worker' ? 'border-accent bg-accentSoft' : 'border-hairline bg-card')}
                 >
                   <span className={cls('mb-2 grid h-11 w-11 place-items-center rounded-[14px]', role === 'worker' ? 'bg-accent text-white' : 'bg-inset text-ink2')}><Crosshair size={20} /></span>
-                  <span className="block text-[18px] font-extrabold">{t('onb.role_worker')}</span>
+                  <span className="block text-[18px] font-bold">{t('onb.role_worker')}</span>
                   <span className="t-secondary mt-1 block text-ink2">{t('onb.role_worker_desc')}</span>
                 </button>
               </div>
 
               <button type="button" className="btn-primary mt-5" data-testid="onb-role-next" onClick={next}>
-                {t('common.next')} <ArrowRight size={17} />
+                {t('common.next')} <ArrowRight size={16} />
               </button>
             </div>
           )}
 
           {!inviteMode && step === 'name' && (
             <div className="animate-riseIn" data-testid="onb-step-name">
-              <p className="t-micro text-accent">{t('onb.step_name')} · 4/4</p>
-              <h1 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">{t('onb.name_title')}</h1>
               <p className="t-secondary mt-1 text-ink2">{t('onb.name_sub')}</p>
 
               <input
                 className="field mt-4 min-h-[54px] text-[17px] font-semibold"
                 data-testid="onb-name-input"
+                aria-label={t('onb.name_ph')}
                 placeholder={t('onb.name_ph')}
                 value={name}
                 maxLength={40}
@@ -296,14 +306,14 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
 
               {error && <p className="mt-3 text-[13px] font-semibold text-bad">{error}</p>}
               <button type="button" className="btn-primary mt-5 min-h-[56px] text-[17px]" data-testid="onb-start" disabled={busy} onClick={submit}>
-                {busy ? t('common.loading') : role === 'manager' ? t('onb.start_manager') : t('onb.start_worker')} <Sparkles size={17} />
+                {busy ? t('common.loading') : role === 'manager' ? t('onb.start_manager') : t('onb.start_worker')} <ArrowRight size={16} />
               </button>
               <button
                 type="button"
                 className="btn-quiet mt-2.5 w-full"
                 onClick={() => { const c = window.prompt(t('onb.code_ph')); if (c) { setCode(c.toUpperCase()); void join(c.toUpperCase(), name.trim() || 'Ishchi').then((r) => { if (r === 'invalid') showToast(t('onb.code_invalid')); }); } }}
               >
-                {t('onb.have_code')} <ChevronRight size={15} />
+                {t('onb.have_code')} <ChevronRight size={14} />
               </button>
             </div>
           )}

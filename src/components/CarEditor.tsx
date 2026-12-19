@@ -66,7 +66,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
         <div>
           <label className="label block mb-1.5">{t('cars.plate')}</label>
           <input
-            className="field text-xl font-extrabold tracking-wide"
+            className="field text-xl font-bold tracking-wide"
             data-testid="car-plate-input"
             placeholder={t('cars.plate_ph')}
             value={plate}
@@ -98,7 +98,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
                 type="button"
                 data-testid={`car-size-${s.key}`}
                 onClick={() => setSizeClass(s.key)}
-                className={cls('rounded-[13px] border px-1.5 py-2 text-center text-[11px] font-extrabold leading-tight', sizeClass === s.key ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
+                className={cls('rounded-[13px] border px-1.5 py-2 text-center text-[11px] font-bold leading-tight', sizeClass === s.key ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
               >
                 <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
                 <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>

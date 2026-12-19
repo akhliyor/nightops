@@ -10,7 +10,7 @@ import { optimizeRoute, mergeRemainingRoute, RETURN_TAIL_SECTION } from '../../s
 import { glossaryTranslate, TAG_DEFS } from '../../src/shared/glossary';
 import type { BuildingMap, Job, Lang, ParsedJob, Shift, TagKey, Zone } from '../../src/shared/types';
 import { runAiChat, type AiContext, type AiAction } from './ai';
-import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, type ExtractedCar } from './extract';
+import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, geminiExtractCars, upstageExtractCars, type ExtractedCar } from './extract';
 import { reportXlsx, reportHwpx, reportHtml, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportPayrollRow, type ReportDayRow, type ReportJobRow } from './reports';
 import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/holidays';
 import { ttsAudio, TTS_MAX_CHARS } from './tts';
@@ -31,13 +31,17 @@ interface Env {
   KAKAO_REDIRECT_URI?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  UPSTAGE_API_KEY?: string;
+  UPSTAGE_MODEL?: string;
 }
 
 type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.0';
+const VERSION = '3.0.4';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -465,6 +469,53 @@ async function openLoginSession(env: Env, userId: string): Promise<string> {
   return token;
 }
 
+/* ── 1-person = 1-account session hint cookie ───────────────────────────────
+ * A signed HttpOnly `np_uid` cookie remembers which NightOps account is active in this browser.
+ * If the person signs in with another provider (Google / KakaoTalk / Telegram) while this cookie is
+ * valid, the provider is linked to the SAME user_id instead of creating a second account.
+ * Signed with SESSION_SECRET — fails closed when the secret is missing or the signature is wrong. */
+const UID_COOKIE = 'np_uid';
+async function signUidPayload(env: Env, payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SESSION_SECRET || ''), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
+  return Array.from(sig).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+async function uidCookieHeader(env: Env, request: Request, userId: string): Promise<string> {
+  const expires = nowMs() + SESSION_DAYS * 86_400_000;
+  const sig = env.SESSION_SECRET ? await signUidPayload(env, `${userId}.${expires}`) : '';
+  const secure = new URL(request.url).protocol === 'https:' ? ' Secure' : '';
+  return `${UID_COOKIE}=${userId}.${expires}.${sig}; Path=/; Max-Age=${SESSION_DAYS * 86_400}; HttpOnly; SameSite=Lax;${secure}`;
+}
+function clearUidCookieHeader(): string {
+  return `${UID_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+}
+function uidCookieRaw(request: Request): string {
+  const cookie = (request.headers.get('Cookie') || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${UID_COOKIE}=`));
+  return cookie ? cookie.slice(UID_COOKIE.length + 1) : '';
+}
+export async function authUserFromCookie(env: Env, request: Request): Promise<any | null> {
+  if (!env.SESSION_SECRET) return null;
+  const raw = uidCookieRaw(request);
+  const parts = raw.split('.');
+  if (parts.length !== 3) return null;
+  const [userId, expStr, sig] = parts;
+  const exp = Number(expStr);
+  if (!userId || !Number.isFinite(exp) || exp <= nowMs()) return null;
+  const expect = await signUidPayload(env, `${userId}.${expStr}`);
+  if (!sig || !safeEqual(sig, expect)) return null;
+  return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(userId).first();
+}
+function withCookies(res: Response, cookies: Array<string | null | undefined>): Response {
+  for (const c of cookies) if (c) res.headers.append('Set-Cookie', c);
+  return res;
+}
+async function mintLinkNonce(env: Env, userId: string, provider: Provider): Promise<string> {
+  const linkNonce = randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  await env.DB.prepare('DELETE FROM identity_link_codes WHERE created_at < ?1').bind(nowMs() - 15 * 60_000).run().catch(() => undefined);
+  await env.DB.prepare('INSERT INTO identity_link_codes (nonce, user_id, provider, created_at) VALUES (?1,?2,?3,?4)').bind(linkNonce, userId, provider, nowMs()).run();
+  return linkNonce;
+}
+
 /* ── v3: unified single-account identity linking ─────────────────────────────
  * One `users` row can own Google + KakaoTalk + Telegram identities in `user_identities`.
  * A returning OAuth login auto-links by provider id, legacy users column, or a VERIFIED email.
@@ -490,7 +541,7 @@ async function ensureIdentity(env: Env, userId: string, provider: Provider, prov
     .bind(uid('uid'), userId, provider, providerUserId, email || null, displayName || null, createdAt).run();
 }
 
-async function findUserByIdentity(env: Env, provider: Provider, externalId: string): Promise<any | null> {
+export async function findUserByIdentity(env: Env, provider: Provider, externalId: string): Promise<any | null> {
   const ident = await env.DB.prepare('SELECT user_id FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2').bind(provider, externalId).first();
   if (ident?.user_id) return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(ident.user_id).first();
   const legacy = await env.DB.prepare(`SELECT * FROM users WHERE ${PROVIDER_COL[provider]} = ?1`).bind(externalId).first();
@@ -501,7 +552,7 @@ async function findUserByIdentity(env: Env, provider: Provider, externalId: stri
   return null;
 }
 
-async function upsertUserBy(env: Env, provider: Provider, externalId: string, name: string, email?: string, opts: { verifiedEmail?: boolean; linkUserId?: string } = {}): Promise<any> {
+export async function upsertUserBy(env: Env, provider: Provider, externalId: string, name: string, email?: string, opts: { verifiedEmail?: boolean; linkUserId?: string } = {}): Promise<any> {
   const cleanName = (name || '').trim().slice(0, 40) || (provider === 'telegram' ? 'Telegram foydalanuvchi' : provider === 'kakao' ? 'Kakao foydalanuvchi' : 'NightOps user');
   const cleanEmail = email ? String(email).trim().toLowerCase() : '';
   const col = PROVIDER_COL[provider];
@@ -664,6 +715,11 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       const lr = await env.DB.prepare('SELECT * FROM identity_link_codes WHERE nonce = ?1 AND provider = ?2').bind(linkNonce, 'google').first().catch(() => null);
       if (lr && Number(lr.created_at) > nowMs() - 15 * 60_000) linkSuffix = `.${b64url(linkNonce)}`;
     }
+    if (!linkSuffix) {
+      // Active session (signed-in hint cookie or bearer) → link Google to THAT account, never a duplicate.
+      const active = (await authUserFromCookie(env, request).catch(() => null)) || (await authUser(env, request).catch(() => null));
+      if (active?.id) linkSuffix = `.${b64url(await mintLinkNonce(env, active.id, 'google'))}`;
+    }
     const state = `${nonce}.${b64url(from)}${linkSuffix}`;
     const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     u.searchParams.set('client_id', env.GOOGLE_CLIENT_ID!);
@@ -700,13 +756,14 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       const claims = JSON.parse(dec.decode(Uint8Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
       if (claims.aud !== env.GOOGLE_CLIENT_ID) throw new Error('bad_aud');
       const name = String(claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || '').trim();
-      const linkUserId = await resolveLinkUserId(env, state, 'google');
+      const activeCookie = await authUserFromCookie(env, request).catch(() => null);
+      const linkUserId = (await resolveLinkUserId(env, state, 'google')) || activeCookie?.id || null;
       const verifiedEmail = claims.email_verified === true || claims.email_verified === 'true';
       const user = await upsertUserBy(env, 'google', String(claims.sub), name, String(claims.email || '').toLowerCase(), { verifiedEmail, linkUserId: linkUserId || undefined });
-      if (!user) return redirect(new URL('/?linked=conflict', appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
-      if (linkUserId) return redirect(new URL(`/?linked=google`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
+      if (!user) return withCookies(redirect(new URL('/?linked=conflict', appOrigin).toString()), [clearStateCookie()]);
+      if (linkUserId) return withCookies(redirect(new URL(`/?linked=google`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
       const token = await openLoginSession(env, user.id);
-      return redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
+      return withCookies(redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
     } catch {
       return back('exchange');
     }
@@ -722,6 +779,10 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     if (linkNonce) {
       const lr = await env.DB.prepare('SELECT * FROM identity_link_codes WHERE nonce = ?1 AND provider = ?2').bind(linkNonce, 'kakao').first().catch(() => null);
       if (lr && Number(lr.created_at) > nowMs() - 15 * 60_000) linkSuffix = `.${b64url(linkNonce)}`;
+    }
+    if (!linkSuffix) {
+      const active = (await authUserFromCookie(env, request).catch(() => null)) || (await authUser(env, request).catch(() => null));
+      if (active?.id) linkSuffix = `.${b64url(await mintLinkNonce(env, active.id, 'kakao'))}`;
     }
     const state = `${nonce}.${b64url(from)}${linkSuffix}`;
     const u = new URL('https://kauth.kakao.com/oauth/authorize');
@@ -765,12 +826,13 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       const name = String(prof.nickname ?? p.properties?.nickname ?? '').trim();
       const kEmail = String(p.kakao_account?.email || '').trim().toLowerCase();
       const kVerified = p.kakao_account?.is_email_verified === true || p.kakao_account?.is_email_valid === true;
-      const linkUserId = await resolveLinkUserId(env, state, 'kakao');
+      const activeCookie = await authUserFromCookie(env, request).catch(() => null);
+      const linkUserId = (await resolveLinkUserId(env, state, 'kakao')) || activeCookie?.id || null;
       const user = await upsertUserBy(env, 'kakao', id, name, kEmail || undefined, { verifiedEmail: kVerified && !!kEmail, linkUserId: linkUserId || undefined });
-      if (!user) return redirect(new URL('/?linked=conflict', appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
-      if (linkUserId) return redirect(new URL(`/?linked=kakao`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
+      if (!user) return withCookies(redirect(new URL('/?linked=conflict', appOrigin).toString()), [clearStateCookie()]);
+      if (linkUserId) return withCookies(redirect(new URL(`/?linked=kakao`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
       const token = await openLoginSession(env, user.id);
-      return redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
+      return withCookies(redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
     } catch {
       return back('exchange');
     }
@@ -781,7 +843,7 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: false, code: 'telegram_not_configured', message: 'Telegram sign-in is not configured on this server.' });
     await env.DB.prepare('DELETE FROM telegram_login_codes WHERE created_at < ?1').bind(nowMs() - TELEGRAM_LOGIN_TTL_MS).run().catch(() => undefined);
     const code = `login_${randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}`;
-    const linkUser = await authUser(env, request).catch(() => null);
+    const linkUser = (await authUser(env, request).catch(() => null)) || (await authUserFromCookie(env, request).catch(() => null));
     await env.DB.prepare('INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at, link_user_id) VALUES (?1,?2,NULL,NULL,?3,?4)')
       .bind(code, 'pending', nowMs(), linkUser?.id ?? null).run();
     return json({ ok: true, code, link: Boolean(linkUser), deepLink: `https://t.me/${telegramBotUsername(env)}?start=${code}`, botUsername: telegramBotUsername(env), expiresInMs: TELEGRAM_LOGIN_TTL_MS });
@@ -794,10 +856,13 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(taken.userId).first();
     if (!user) return json({ ok: true, status: 'expired' });
     const ops = await latestOpsSessionForUser(env, user.id);
-    return json({
+    const payload = {
       ok: true, status: 'done', token: taken.token || undefined, linked: !taken.token, user: await publicUserWithIdentities(env, user),
       state: ops ? await buildState(env, ops) : null,
-    });
+    };
+    const res = json(payload);
+    if (taken.token) res.headers.append('Set-Cookie', await uidCookieHeader(env, request, user.id));
+    return res;
   }
 
   /* ── session check / logout ── */
@@ -805,14 +870,18 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const user = await authUser(env, request);
     if (!user) return err('unauthorized', 401, 'no_user');
     const ops = await latestOpsSessionForUser(env, user.id);
-    return json({ ok: true, user: await publicUserWithIdentities(env, user), state: ops ? await buildState(env, ops) : null });
+    const res = json({ ok: true, user: await publicUserWithIdentities(env, user), state: ops ? await buildState(env, ops) : null });
+    if (env.SESSION_SECRET) res.headers.append('Set-Cookie', await uidCookieHeader(env, request, user.id));
+    return res;
   }
 
   if (path === '/api/auth/logout' && request.method === 'POST') {
     const h = request.headers.get('Authorization') || '';
     const raw = h.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : (request.headers.get('x-np-auth') || '').trim();
     if (raw) await env.DB.prepare('DELETE FROM user_sessions WHERE token_hash = ?1').bind(await sha256Hex(raw)).run();
-    return json({ ok: true });
+    const res = json({ ok: true });
+    res.headers.append('Set-Cookie', clearUidCookieHeader());
+    return res;
   }
 
   return null;
@@ -2598,12 +2667,40 @@ async function applyReroute(env: Env, sess: any, floor: string, pillar: string):
   return { applied: true, moved: res.ordered.length };
 }
 
+function aiUserKey(sess: any): string {
+  return sess?.user_id ? String(sess.user_id) : `s:${sess?.id || 'demo'}`;
+}
+
+export function aiConversationTitle(message: string, hasImage: boolean, lang: Lang): string {
+  const clean = String(message || '').replace(/\s+/g, ' ').trim();
+  if (clean) return clean.slice(0, 60);
+  if (hasImage) return lang === 'ko' ? '사진으로 차량 찾기' : 'Rasm bilan mashina topish';
+  return lang === 'ko' ? '새 대화' : 'Yangi suhbat';
+}
+
+/** Parse an optional photo attached to /api/ai/chat (data URL or raw base64). Returns null when invalid/too big. */
+export function parseAiImage(body: any): { data: string; mime: string } | null {
+  let raw = typeof body?.image_data === 'string' ? body.image_data.trim() : '';
+  if (!raw) return null;
+  let mime = String(body?.image_mime || '').toLowerCase().trim();
+  const dm = raw.match(/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,(.*)$/i);
+  if (dm) { mime = dm[1].toLowerCase(); raw = dm[2]; }
+  raw = raw.replace(/\s+/g, '');
+  if (!raw || !/^[A-Za-z0-9+/=]+$/.test(raw)) return null;
+  if (raw.length > 6_500_000) return null; // ≈ 4.8 MB binary
+  if (!/^image\/(jpeg|jpg|png|webp|heic|heif)$/.test(mime)) mime = 'image/jpeg';
+  if (mime === 'image/jpg') mime = 'image/jpeg';
+  return { data: raw, mime };
+}
+
 async function handleAiChat(env: Env, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
   const message = String(body.message || '').trim().slice(0, 800);
-  if (!message) return err('message required', 400, 'empty_message');
+  const image = parseAiImage(body);
+  if (!message && !image) return err('message or image required', 400, 'empty_message');
   const lang: Lang = body.lang === 'ko' ? 'ko' : 'uz';
   const role: 'worker' | 'manager' = body.role === 'manager' ? 'manager' : 'worker';
+  const userKey = aiUserKey(sess);
 
   const companyRow = await env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(sess.company_id).first();
   const building = await getBuilding(env, sess.building_slug);
@@ -2673,6 +2770,27 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
     ? `Tonight (${offToday.night_off_date}) is OFF — ${offToday.name_ko} is ${offToday.date}.`
     : upcoming.length ? `Next Korean holiday: ${upcoming[0].date} ${upcoming[0].name_ko} → night off ${upcoming[0].night_off_date}.` : null;
 
+  // Conversation thread (per user + company + building + role) — load history before saving this turn.
+  let convId = String(body.conversation_id || '').trim().slice(0, 80);
+  let convRow: any = null;
+  if (convId) {
+    convRow = await env.DB.prepare('SELECT * FROM ai_conversations WHERE id = ?1 AND user_key = ?2 AND company_id = ?3 AND building_slug = ?4 AND role = ?5')
+      .bind(convId, userKey, sess.company_id, sess.building_slug, role).first().catch(() => null);
+  }
+  const nowConv = nowMs();
+  if (!convRow) {
+    convId = uid('aichat');
+    await env.DB.prepare('INSERT INTO ai_conversations (id, user_key, company_id, building_slug, role, title, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(convId, userKey, sess.company_id, sess.building_slug, role, aiConversationTitle(message, !!image, lang), nowConv, nowConv)
+      .run().catch(() => undefined);
+  }
+  let historyRows: Array<{ role: string; content: string }> = [];
+  if (convRow) {
+    const hr = await env.DB.prepare('SELECT role, content FROM ai_messages WHERE conversation_id = ?1 AND company_id = ?2 AND building_slug = ?3 ORDER BY created_at DESC LIMIT 12')
+      .bind(convId, sess.company_id, sess.building_slug).all().catch(() => ({ results: [] as any[] }));
+    historyRows = ((hr.results || []) as any[]).reverse().map((r: any) => ({ role: r.role === 'assistant' ? 'assistant' : 'user', content: String(r.content || '') }));
+  }
+
   const ctx: AiContext = {
     role, name: sess.name || 'Crew', company: companyRow?.name_ko || companyRow?.name || '',
     building: building?.name_ko || building?.name || sess.building_slug,
@@ -2685,29 +2803,57 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
     history_summary, holidays_note,
   };
 
-  const result = await runAiChat(env, ctx, message, lang);
+  const result = await runAiChat(env, ctx, message, lang, {
+    image,
+    history: historyRows.map((h) => ({ role: h.role === 'assistant' ? 'assistant' as const : 'user' as const, text: h.content })),
+  });
   let actionOut: any = null;
   if (result.action && result.action.type === 'reroute') {
     const applied = await applyReroute(env, sess, result.action.floor, result.action.pillar);
     actionOut = { ...result.action, applied: applied.applied, moved: applied.moved, reason: applied.reason || null };
-    if (!applied.applied && !result.fallback) {
-      // leave reply as-is; action.applied=false tells the client to show the reason
-    }
+  } else if (result.action && result.action.type === 'save_car') {
+    // Structured car → the client shows a 1-tap Save to Car Memory / Add to Shift card.
+    actionOut = { ...result.action, applied: false };
   }
 
-  // Persist chat turns for continuity (scoped to session)
+  // Persist chat turns for continuity (scoped to user + company + building + role + conversation)
+  const userContent = message || (lang === 'ko' ? '[사진]' : '[rasm]');
   try {
-    await env.DB.prepare('INSERT INTO ai_messages (id, company_id, building_slug, session_id, role, content, created_at) VALUES (?,?,?,?,?,?,?)')
-      .bind(uid('ai'), sess.company_id, sess.building_slug, sess.id, 'user', message, now).run();
-    await env.DB.prepare('INSERT INTO ai_messages (id, company_id, building_slug, session_id, role, content, created_at) VALUES (?,?,?,?,?,?,?)')
-      .bind(uid('ai'), sess.company_id, sess.building_slug, sess.id, 'assistant', result.reply.slice(0, 4000), nowMs()).run();
+    await env.DB.prepare('INSERT INTO ai_messages (id, company_id, building_slug, session_id, role, content, created_at, conversation_id) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(uid('ai'), sess.company_id, sess.building_slug, sess.id, 'user', image ? `${userContent}${message ? '' : ''}` : userContent, now, convId).run();
+    await env.DB.prepare('INSERT INTO ai_messages (id, company_id, building_slug, session_id, role, content, created_at, conversation_id) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(uid('ai'), sess.company_id, sess.building_slug, sess.id, 'assistant', result.reply.slice(0, 4000), nowMs(), convId).run();
+    await env.DB.prepare('UPDATE ai_conversations SET updated_at = ?1 WHERE id = ?2').bind(nowMs(), convId).run();
   } catch { /* non-fatal */ }
 
   return json({
     ok: true, reply: result.reply, action: actionOut, model: result.model, fallback: !!result.fallback,
+    conversation_id: convId,
+    has_image: !!image,
     context: { jobs: aiJobs.length, done: aiJobs.filter((j) => j.status === 'done').length, history_days: days.length, rotation_plates: history30.rotation.length },
     server_time: nowMs(),
   });
+}
+
+// ── v3.0.4: NightOps AI conversation history (per user + company + building + role) ──
+async function handleAiConversations(env: Env, url: URL, sess: any): Promise<Response> {
+  const role: 'worker' | 'manager' = url.searchParams.get('role') === 'manager' ? 'manager' : 'worker';
+  const userKey = aiUserKey(sess);
+  const r = await env.DB.prepare('SELECT id, title, role, created_at, updated_at FROM ai_conversations WHERE user_key = ?1 AND company_id = ?2 AND building_slug = ?3 AND role = ?4 ORDER BY updated_at DESC LIMIT 40')
+    .bind(userKey, sess.company_id, sess.building_slug, role).all().catch(() => ({ results: [] as any[] }));
+  const conversations = ((r.results || []) as any[]).map((c: any) => ({ id: c.id, title: c.title || '—', role: c.role, created_at: c.created_at, updated_at: c.updated_at }));
+  return json({ ok: true, conversations });
+}
+
+async function handleAiConversationGet(env: Env, id: string, sess: any): Promise<Response> {
+  const userKey = aiUserKey(sess);
+  const conv = await env.DB.prepare('SELECT id, title, role, created_at, updated_at FROM ai_conversations WHERE id = ?1 AND user_key = ?2 AND company_id = ?3 AND building_slug = ?4')
+    .bind(id, userKey, sess.company_id, sess.building_slug).first().catch(() => null);
+  if (!conv) return err('conversation not found', 404, 'not_found');
+  const r = await env.DB.prepare('SELECT id, role, content, created_at FROM ai_messages WHERE conversation_id = ?1 AND company_id = ?2 AND building_slug = ?3 ORDER BY created_at ASC LIMIT 200')
+    .bind(id, sess.company_id, sess.building_slug).all().catch(() => ({ results: [] as any[] }));
+  const messages = ((r.results || []) as any[]).map((m: any) => ({ id: m.id, role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || ''), created_at: m.created_at }));
+  return json({ ok: true, conversation: { id: conv.id, title: conv.title || '—', role: conv.role, created_at: conv.created_at, updated_at: conv.updated_at }, messages });
 }
 
 // ── v3: AI file / photo car-list extraction (workers + managers) ───────────
@@ -2759,6 +2905,7 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
     const text = td.decode(bytes);
     preview = text.slice(0, 300);
     cars = parseCarsFromText(text);
+    if (!cars.length && env.UPSTAGE_API_KEY) cars = (await upstageExtractCars(env, text, ko ? 'ko' : 'uz')) || [];
     if (!cars.length) message = ko ? '텍스트에서 차량 목록을 찾지 못했습니다.' : "Matndan mashinalar topilmadi.";
   } else if (ext === 'pdf' || type.includes('pdf')) {
     source = 'pdf';
@@ -2766,22 +2913,37 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
     if (text) {
       preview = text.slice(0, 300);
       cars = parseCarsFromText(text);
+      if (!cars.length && env.UPSTAGE_API_KEY) cars = (await upstageExtractCars(env, text, ko ? 'ko' : 'uz')) || [];
     }
     if (!cars.length) message = ko ? 'PDF에서 차량 목록을 읽지 못했습니다. 사진이나 CSV/Excel로 올려주세요.' : "PDF'dan mashinalar ro'yxatini o'qib bo'lmadi. Rasm yoki CSV/Excel yuklang.";
   } else if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'heic'].includes(ext)) {
     source = 'image';
-    const vres = await visionTranscribe(env, bytes, type || 'image/jpeg', ko ? 'ko' : 'uz');
-    const transcript = vres.text;
-    visionError = vres.error || '';
-    if (transcript) {
-      preview = transcript.slice(0, 400);
-      cars = parseCarsFromText(transcript);
-      if (!cars.length) cars = parseCarsFromText(transcript.replace(/[,;|]/g, ' '));
+    const mime = type || (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'heic' || ext === 'heif' ? 'image/heic' : 'image/jpeg');
+    if (env.GEMINI_API_KEY) {
+      try {
+        const g = await geminiExtractCars(env, bytes, mime, ko ? 'ko' : 'uz');
+        if (g) {
+          cars = g.cars;
+          preview = (g.text || g.cars.map((c) => `${c.floor} ${c.pillar} ${c.plate || ''} ${c.model_text || ''}`.trim()).join('\n')).slice(0, 400);
+        }
+      } catch (e: any) {
+        visionError = 'gemini:' + String(e?.message || e).slice(0, 120);
+      }
     }
     if (!cars.length) {
-      message = transcript
-        ? (ko ? `사진에서 차량 형식을 찾지 못했습니다: ${transcript.slice(0, 140)}` : `Rasmda mashina formati topilmadi: ${transcript.slice(0, 140)}`)
-        : (ko ? '사진에서 차량 목록을 읽지 못했습니다. 더 선명한 사진을 올려주세요.' : "Rasmdan ro'yxatni o'qib bo'lmadi. Aniqroq rasm yuklang.");
+      const vres = await visionTranscribe(env, bytes, mime, ko ? 'ko' : 'uz');
+      const transcript = vres.text;
+      visionError = vres.error || visionError;
+      if (transcript) {
+        if (!preview) preview = transcript.slice(0, 400);
+        cars = parseCarsFromText(transcript);
+        if (!cars.length) cars = parseCarsFromText(transcript.replace(/[,;|]/g, ' '));
+      }
+      if (!cars.length) {
+        message = transcript
+          ? (ko ? `사진에서 차량 형식을 찾지 못했습니다: ${transcript.slice(0, 140)}` : `Rasmda mashina formati topilmadi: ${transcript.slice(0, 140)}`)
+          : (ko ? '사진에서 차량 목록을 읽지 못했습니다. 더 선명한 사진을 올려주세요.' : "Rasmdan ro'yxatni o'qib bo'lmadi. Aniqroq rasm yuklang.");
+      }
     }
   } else {
     const text = td.decode(bytes);
@@ -2861,6 +3023,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       if (!(await rateLimitD1(env, `ai:${sess.id}`, 20, 60_000))) return rateLimitedResp();
       return await handleAiChat(env, request, sess);
     }
+    if (path === '/api/ai/conversations' && request.method === 'GET') return await handleAiConversations(env, url, sess);
+    const aiConvMatch = path.match(/^\/api\/ai\/conversations\/([^/]+)$/);
+    if (aiConvMatch && request.method === 'GET') return await handleAiConversationGet(env, aiConvMatch[1], sess);
     if (path === '/api/ai/extract' && request.method === 'POST') {
       if (!(await rateLimitD1(env, `extract:${sess.id}`, 15, 60_000))) return rateLimitedResp();
       return await handleAiExtract(env, request, sess);

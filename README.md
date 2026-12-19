@@ -183,3 +183,28 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 - Remote D1 migrations applied: `0005_perf_indexes.sql`, `0006_rate_limits.sql`.
 
 **API additions:** `GET|POST /api/tts`, `GET /api/buildings`, `POST /api/telegram/sync-commands`.
+
+### v3.0.4 — Unslop + 67-check QA audit, multimodal NightOps AI (Gemini 2.5 Flash + Upstage Solar), AI chat history, 1-person=1-account linking
+
+**Design audit (unslop · icon-design · logo-design · llm-ui-smells · unprompted 67 checks)**
+- **`DESIGN.md`** added as the direction source (Nocturnal Precision, tokens, 4-weight type scale, concentric radii, 3-surface blur budget, one easing curve, 1.75 Lucide stroke, budget). Automated unprompted audit: **25/25 automated checks pass, 0 errors / 0 warnings, Craft Score 100/100**.
+- **Removed slop:** gradient-clipped hero text, colored blur orbs (Landing, Today HUD, Auth), decorative marquee loop, pulsing dots on static labels, 4-point Sparkle icons, uppercase tracked eyebrows (`t-micro` is now sentence case), emoji-as-UI-icons everywhere (Lucide icons instead), `transition-all`, bouncy tab spring, `XXX-XXX` placeholder, "3D" claims (the map is a 2D floor plan), greeting/exclamation copy, backend-leaking footer/AI copy.
+- **Accessibility:** global `:focus-visible` 2 px accent ring; `.field` 16 px on mobile (no iOS zoom); ≥44×44 px targets on all controls (icon buttons, chips, map zoom, table actions, setup steps); persistent labels / `aria-label` on every input; localized accessible names; `<main>` landmark on Landing; single `<h1>` per view; table `caption` + `scope="col"`; `prefers-reduced-motion` respected everywhere; form `sort`/`aria-pressed` states.
+- **Icons & brand assets:** simplified 16 px / 32 px / 64 px favicon cut (`favicon-16-source.svg`, `favicon-source.svg`) — crisp plate + beacon at tab size; `icon-maskable-192/512.png` with 20 % safe zone for Android adaptive icons; manifest split into `any` + `maskable`; apple-touch-icon re-cut at 180 px; unused 1024 px asset removed; Logo fallback redrawn flat (no gradient SVG).
+- **Copy (KO/UZ):** welcome/login/AI greetings rewritten plain, no exclamation marks, `3D` → 지도, AI footer user-facing, `settings.signout_sub` explains what it does.
+
+**NightOps AI — photo + custom prompt → Car Memory / shift, conversation history (Worker & Manager)**
+- `/api/ai/chat` now accepts `image_data` (data URL or base64, ≤ ~4.8 MB) + `image_mime` with any custom prompt; **Gemini 2.5 Flash** is primary for image turns and general chat; **Upstage Solar (`solar-pro`)** is primary/preferred for Korean-heavy text (Hangul / KO UI / dispatch wording) with automatic cross-fallback (Gemini ↔ Solar ↔ Workers AI vision/text → deterministic rules) so it never falls back to a refusal.
+- System prompt is explicitly multimodal: reads car photos (plate last-4, model, colour, size `small|sedan|suv`), pillar/floor signs, wall maps and dispatch screenshots; returns a structured `save_car` action. The client shows a **1-tap action card** — *차량 기억에 저장* (writes `vehicles` via the existing offline-safe `saveVehicle`) and *근무조에 추가* (repairs/appends the car into tonight's shift via `mergeDispatch`).
+- Photo pick in `AiAssistant` now **attaches to the composer** with a preview + optional prompt (plus a "차량 목록으로 추출" shortcut for lists); XLSX/CSV/PDF/TXT still use `/api/ai/extract`; image extraction uses Gemini structured JSON when the key is set.
+- **+ New Chat** and **Recent Chats** (per `user_key + company_id + building_slug + role`) persisted in D1 (`ai_conversations` + `ai_messages.conversation_id`, migration `0007_ai_conversations.sql`), with the 30-day rolling memory context kept; `GET /api/ai/conversations` and `GET /api/ai/conversations/:id`.
+- `UPSTAGE_API_KEY` also powers a Korean-text dispatch fallback in `/api/ai/extract` when the deterministic parser finds nothing. `GEMINI_API_KEY` + `UPSTAGE_API_KEY` pushed as Worker secrets; models configurable via `GEMINI_MODEL` / `UPSTAGE_MODEL` vars.
+
+**1-person = 1-account (Google · KakaoTalk · Telegram · Email)**
+- Signed HttpOnly `np_uid` cookie (HMAC-SHA256 with `SESSION_SECRET`, fails closed) remembers the active account: signing in with another provider while it is valid **links that provider to the current `user_id`** instead of creating a second account (OAuth start mints a link nonce; callbacks and `/api/auth/telegram-init` also honour the cookie/bearer).
+- Not signed in: match `(provider, provider_user_id)` first (incl. legacy `users.google_id/kakao_id/telegram_id` backfill) → verified email across `user_identities.email` / `users.email` (auto-link) → only then create a new `users` row. Conflict (provider already owned by another account) is refused, never stolen.
+- Linked Accounts section lists **Google / KakaoTalk / Telegram / Email** (account email row); Telegram links in 1 tap.
+- Prod D1 (`nightops-db`) checked for the user's accounts: no duplicates exist (1 Kakao account "알리", 14 Telegram QA test users, 0 Google rows, no `609448848`) — nothing merged.
+
+**Verification:** `npm test` 65/65 (adds `tests/ai.test.ts`, `tests/account.test.ts`), `tsc -b`, worker typecheck, remote D1 migration `0007_ai_conversations.sql`, live Playwright QA (`scripts/qa_v304_live.py`) across Landing/Auth/Worker/Manager × Day/Night × 390/1440 (+320/768/1920 overflow), unprompted audit with evidence JSON.
+

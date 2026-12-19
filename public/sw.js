@@ -1,6 +1,6 @@
 /* NightOps v2 service worker — app-shell + runtime cache. API requests are never cached (IndexedDB queue handles that). */
-const CACHE = 'nightops-shell-v2';
-const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/nightops-logo-256.png'];
+const CACHE = 'nightops-shell-v3';
+const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/favicon-32.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/nightops-logo-256.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, Check, ChevronRight, Compass, Crosshair, List, LocateFixed, Map as MapIcon, Navigation, RotateCcw, Send } from 'lucide-react';
+import { Building2, Check, ChevronRight, Compass, CornerDownLeft, Crosshair, List, LocateFixed, Map as MapIcon, Navigation, Pencil, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { useCompass, useGeolocation } from '../../lib/hooks';
 import { Map3D } from '../../components/Map3D';
@@ -126,7 +126,7 @@ export function RouteTab() {
     <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-3">
       <div className="mb-3 flex items-end justify-between gap-2">
         <div>
-          <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('route.title')}</h1>
+          <h1 className="text-[22px] font-bold tracking-[-0.03em]">{t('route.title')}</h1>
           <p className="t-caption text-ink2">{t('route.est_walk', { n: walkMin })} · {t('route.stops', { n: upcoming.length })}</p>
         </div>
         <Segmented
@@ -134,8 +134,8 @@ export function RouteTab() {
           onChange={setView}
           testidPrefix="route-view"
           options={[
-            { value: 'map', label: <span className="inline-flex items-center gap-1"><MapIcon size={13} /> {t('route.map3d')}</span> },
-            { value: 'list', label: <span className="inline-flex items-center gap-1"><List size={13} /> {t('route.list')}</span> },
+            { value: 'map', label: <span className="inline-flex items-center gap-1"><MapIcon size={12} /> {t('route.map3d')}</span> },
+            { value: 'list', label: <span className="inline-flex items-center gap-1"><List size={12} /> {t('route.list')}</span> },
           ]}
         />
       </div>
@@ -146,7 +146,7 @@ export function RouteTab() {
           {buildings.map((b) => {
             const on = b.slug === building.slug;
             return (
-              <button key={b.slug} type="button" data-testid={`route-building-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-extrabold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+              <button key={b.slug} type="button" data-testid={`route-building-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap min-h-[44px] shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-bold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
                 {b.name_ko || b.name}
               </button>
             );
@@ -176,12 +176,12 @@ export function RouteTab() {
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accentSoft text-accent"><Navigation size={16} /></span>
                 <div className="min-w-0 flex-1">
                   <div className="t-micro text-ink3">{t('today.next')}</div>
-                  <div className="num truncate text-[15px] font-extrabold leading-tight text-route" data-testid="map-hud-next">
+                  <div className="num truncate text-[15px] font-bold leading-tight text-route" data-testid="map-hud-next">
                     {current.floor_code} · {current.pillar_code} <span className="ml-1 text-ink" data-testid="map-hud-plate">{current.plate || ''}</span>
                   </div>
                 </div>
                 {hudWalk && (
-                  <span className="num chip shrink-0 bg-inset text-[11.5px] font-extrabold text-ink2" data-testid="map-hud-walk">
+                  <span className="num chip shrink-0 bg-inset text-[11.5px] font-bold text-ink2" data-testid="map-hud-walk">
                     {hudWalk.floorChange
                       ? `${t('route.floor_change_short', { floor: hudWalk.floor })} · ${hudWalk.mins} ${t('common.min')}`
                       : t('route.walk_est', { m: hudWalk.dist ?? 0, t: hudWalk.mins })}
@@ -191,15 +191,15 @@ export function RouteTab() {
               <div className="flex shrink-0 gap-1.5">
                 <button
                   type="button"
-                  className="btn-primary !min-h-[42px] !w-auto flex-1 !px-4 !text-[13px] sm:flex-none"
+                  className="btn-primary !min-h-[44px] !w-auto flex-1 !px-4 !text-[13px] sm:flex-none"
                   data-testid="map-hud-done"
                   onClick={() => requestDone(current)}
                 >
-                  <Check size={15} /> {t('common.done')}
+                  <Check size={14} /> {t('common.done')}
                 </button>
                 <button
                   type="button"
-                  className="btn-quiet !min-h-[42px] !w-auto flex-1 !px-3.5 !text-[12.5px] sm:flex-none"
+                  className="btn-quiet !min-h-[44px] !w-auto flex-1 !px-3.5 !text-[12.5px] sm:flex-none"
                   data-testid="map-hud-snap"
                   onClick={openSnap}
                 >
@@ -225,7 +225,7 @@ export function RouteTab() {
             return (
               <div key={f.code}>
                 <div className="mb-1.5 flex items-center justify-between px-1">
-                  <span className="text-[13px] font-extrabold text-route">{f.code}</span>
+                  <span className="text-[13px] font-bold text-route">{f.code}</span>
                   <span className="t-caption text-ink3">{t('route.stops', { n: fj.length })}</span>
                 </div>
                 <div className="space-y-1.5">
@@ -238,9 +238,9 @@ export function RouteTab() {
                     >
                       <span className="num w-5 text-[11px] font-bold text-ink3">{j.route_order}</span>
                       <span className={cls('h-2.5 w-2.5 shrink-0 rounded-full', j.status === 'done' ? 'bg-good' : j.status === 'issue' ? 'bg-bad' : j.status === 'cant_find' ? 'bg-warn' : j.id === current?.id ? 'bg-accent' : 'bg-ink3')} />
-                      <span className="num w-12 text-[13px] font-extrabold text-route">{j.pillar_code || '—'}</span>
-                      <span className="num flex-1 truncate text-[17px] font-black">{j.plate || (j.needs_review ? '⚠' : '—')}</span>
-                      {isReturnTailJob(j) && <span className="chip chip-warn shrink-0 px-1.5 py-0 text-[9px] leading-[13px]" data-testid="tail-chip">↩ {t('route.tail_label')}</span>}
+                      <span className="num w-12 text-[13px] font-bold text-route">{j.pillar_code || '—'}</span>
+                      <span className="num flex-1 truncate text-[17px] font-bold">{j.plate || (j.needs_review ? <TriangleAlert size={14} className="inline text-warn" aria-label={t('today.review_needed')} /> : '—')}</span>
+                      {isReturnTailJob(j) && <span className="chip chip-warn shrink-0 px-1.5 py-0 text-[9px] leading-[13px]" data-testid="tail-chip"><CornerDownLeft size={12} /> {t('route.tail_label')}</span>}
                       <span className="flex gap-1">
                         {j.tags.slice(0, 3).map((tg) => (
                           <span key={tg} className={cls('h-2 w-2 rounded-full', tg === 'scratch_caution' ? 'bg-bad' : tg === 'wax' ? 'bg-warn' : 'bg-route')} />
@@ -258,27 +258,26 @@ export function RouteTab() {
       {/* hybrid underground positioning bar */}
       <div className="card mb-5 p-4 sm:p-5" data-testid="hybrid-location-bar">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em] text-ink3"><LocateFixed size={13} /> {t('route.pillar_snap')}</div>
-          <button className="btn-primary !min-h-[40px] !w-auto !px-4 !text-[13px]" data-testid="pillar-snap-open" onClick={openSnap}>
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink3"><LocateFixed size={12} /> {t('route.pillar_snap')}</div>
+          <button className="btn-primary !min-h-[44px] !w-auto !px-4 !text-[13px]" data-testid="pillar-snap-open" onClick={openSnap}>
             <Crosshair size={14} /> {workerPos ? t('route.at_pillar', { code: workerPos.pillar_code }) : t('route.set_location')}
           </button>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-[14px] bg-inset p-2.5">
             <div className="t-micro text-ink3">GPS</div>
-            <div className={cls('mt-0.5 text-[12px] font-extrabold', gps.gps ? 'text-good' : 'text-warn')}>{gps.gps ? t('route.gps_live') : t('route.gps_unavailable')}</div>
+            <div className={cls('mt-0.5 text-[12px] font-bold', gps.gps ? 'text-good' : 'text-warn')}>{gps.gps ? t('route.gps_live') : t('route.gps_unavailable')}</div>
             {gps.gps ? <div className="text-[10px] text-ink3">{t('route.gps_accuracy', { n: Math.round(gps.gps.accuracy ?? 0) })}</div> : <div className="text-[10px] text-ink3">B2–B5</div>}
           </div>
           <button className="tap rounded-[14px] bg-inset p-2.5" onClick={() => compass.enable()} data-allow-wrap="true">
             <div className="t-micro text-ink3">{t('route.heading')}</div>
-            <div className="mt-0.5 text-[12px] font-extrabold text-route">
-              {compass.heading != null ? `${Math.round(compass.heading)}° ${dirName(compass.heading, t)}` : compass.enabled ? '—' : '🧭'}
+            <div className="mt-0.5 flex items-center justify-center gap-1 text-[12px] font-bold text-route">
+              {compass.heading != null ? `${Math.round(compass.heading)}° ${dirName(compass.heading, t)}` : compass.enabled ? '—' : <><Compass size={14} /> {t('route.heading')}</>}
             </div>
-            {!compass.enabled ? <div className="text-[10px] text-ink3">compass</div> : null}
           </button>
           <div className="rounded-[14px] bg-inset p-2.5">
             <div className="t-micro text-ink3">{t('route.here_floor')}</div>
-            <div className="mt-0.5 text-[12px] font-extrabold">{workerPos ? `${workerPos.floor_code} · ${workerPos.pillar_code}` : t('route.no_location')}</div>
+            <div className="mt-0.5 text-[12px] font-bold">{workerPos ? `${workerPos.floor_code} · ${workerPos.pillar_code}` : t('route.no_location')}</div>
           </div>
         </div>
       </div>
@@ -288,31 +287,31 @@ export function RouteTab() {
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="t-micro text-ink3">{t('route.next_car')}</span>
             <span className="flex items-center gap-1.5">
-              {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip">↩ {t('route.tail_label')}</span>}
+              {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip"><CornerDownLeft size={12} /> {t('route.tail_label')}</span>}
               <span className="num t-caption text-ink3">#{current.route_order}</span>
             </span>
           </div>
           <div className="flex items-center gap-3.5">
             <div className="relative grid h-[74px] w-[74px] shrink-0 place-items-center rounded-full border border-route/35 bg-routeSoft" data-testid="nav-arrow">
               {!nav?.noPos && !nav?.floorChange ? (
-                <Navigation size={30} className="text-route transition-transform" style={{ transform: `rotate(${Math.round(((nav?.rel as number) || 0) - 0)}deg)` }} />
+                <Navigation size={24} className="text-route transition-transform" style={{ transform: `rotate(${Math.round(((nav?.rel as number) || 0) - 0)}deg)` }} />
               ) : (
-                <Compass size={28} className="text-route" />
+                <Compass size={24} className="text-route" />
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="num text-[22px] font-extrabold text-route">{current.floor_code} · {current.pillar_code}</div>
-              <div className="num text-[30px] font-black leading-tight">{current.plate || '—'}</div>
+              <div className="num text-[22px] font-bold text-route">{current.floor_code} · {current.pillar_code}</div>
+              <div className="num text-[30px] font-bold leading-tight">{current.plate || '—'}</div>
               <div className="t-caption leading-snug text-ink2">{nextMem ? [nextMem.model, nextMem.color, nextMem.notes].filter(Boolean).join(' · ') : (current.model_text || '')}</div>
             </div>
             <div className="shrink-0 text-right">
               {!nav ? null : nav.noPos ? (
                 <div className="max-w-[104px] text-[11px] font-semibold text-warn">{t('route.no_location')}</div>
               ) : nav.floorChange ? (
-                <div className="text-[13px] font-extrabold text-warn">{t('route.floor_change_hint', { floor: nav.floor || '' })}</div>
+                <div className="text-[13px] font-bold text-warn">{t('route.floor_change_hint', { floor: nav.floor || '' })}</div>
               ) : (
                 <>
-                  <div className="num text-[24px] font-black text-accent" data-testid="nav-distance">{t('route.meters', { n: nav.dist ?? 0 })}</div>
+                  <div className="num text-[24px] font-bold text-accent" data-testid="nav-distance">{t('route.meters', { n: nav.dist ?? 0 })}</div>
                   <div className="t-caption text-ink3">{t('route.distance_to_next')}</div>
                 </>
               )}
@@ -341,7 +340,7 @@ export function RouteTab() {
           <div className="t-micro mb-1.5 text-ink3">{t('route.select_floor')}</div>
           <div className="flex flex-wrap gap-1.5">
             {floorsSorted.map((f) => (
-              <button key={f.code} onClick={() => setSnapFloor(f.code)} className={cls('tap num min-h-[42px] rounded-[13px] border px-4 text-[14px] font-extrabold', snapFloor === f.code ? 'border-accent bg-accent text-white' : 'border-hairline bg-card')}>{f.code}</button>
+              <button key={f.code} onClick={() => setSnapFloor(f.code)} className={cls('tap num min-h-[44px] rounded-[13px] border px-4 text-[14px] font-bold', snapFloor === f.code ? 'border-accent bg-accent text-white' : 'border-hairline bg-card')}>{f.code}</button>
             ))}
           </div>
         </div>
@@ -349,19 +348,19 @@ export function RouteTab() {
           <div className="t-micro mb-1.5 text-ink3">{t('route.select_zone')}</div>
           <div className="flex flex-wrap gap-1.5">
             {(floorZones[snapFloor] || []).map((z) => (
-              <button key={z.code} onClick={() => { setSnapZone(z.code); const lo = parsePillar(z.pillar_start).num; setSnapNum(String(lo).padStart(2, '0')); }} className={cls('tap h-11 w-11 rounded-[13px] text-[15px] font-extrabold', snapZone === z.code ? 'bg-route text-white' : 'bg-inset text-ink')}>{z.code}</button>
+              <button key={z.code} onClick={() => { setSnapZone(z.code); const lo = parsePillar(z.pillar_start).num; setSnapNum(String(lo).padStart(2, '0')); }} className={cls('tap h-11 w-11 rounded-[13px] text-[15px] font-bold', snapZone === z.code ? 'bg-route text-white' : 'bg-inset text-ink')}>{z.code}</button>
             ))}
           </div>
         </div>
         <div className="mb-4">
           <div className="t-micro mb-1.5 text-ink3">{t('route.select_pillar')}</div>
           <div className="mb-2 flex items-center gap-3">
-            <span className="num text-[30px] font-black text-accent" data-testid="snap-pillar-preview">{snapZone}{snapNum}</span>
+            <span className="num text-[30px] font-bold text-accent" data-testid="snap-pillar-preview">{snapZone}{snapNum}</span>
             <input type="range" className="flex-1" min={Math.min(...snapRange)} max={Math.max(...snapRange)} value={Number(snapNum) || snapRange[0]} onChange={(e) => setSnapNum(String(Number(e.target.value)).padStart(2, '0'))} data-testid="snap-pillar-range" />
           </div>
-          <div className="grid max-h-40 grid-cols-8 gap-1.5 overflow-y-auto scrollbar-none">
+          <div className="grid max-h-44 grid-cols-6 gap-1.5 overflow-y-auto scrollbar-none sm:grid-cols-8">
             {pillarOptions.map((n) => (
-              <button key={n} onClick={() => setSnapNum(n)} className={cls('num h-9 rounded-[11px] text-[12px] font-extrabold', snapNum === n ? 'bg-accent text-white' : 'bg-inset text-ink')}>{n}</button>
+              <button key={n} onClick={() => setSnapNum(n)} aria-pressed={snapNum === n} className={cls('num h-11 rounded-[11px] text-[12px] font-bold', snapNum === n ? 'bg-accent text-white' : 'bg-inset text-ink')}>{n}</button>
             ))}
           </div>
         </div>
@@ -371,23 +370,23 @@ export function RouteTab() {
       <Sheet open={!!scratchConfirmFor} onClose={() => setScratchConfirmFor(null)} title={t('today.scratch_confirm_title')}>
         {scratchConfirmFor && (
           <div data-testid="scratch-confirm-sheet">
-            <div className="num text-[46px] font-black leading-none text-bad" data-testid="scratch-confirm-plate">
+            <div className="num text-[46px] font-bold leading-none text-bad" data-testid="scratch-confirm-plate">
               {scratchConfirmFor.plate || scratchConfirmFor.pillar_code}
             </div>
             <p className="t-secondary pretty mt-2 text-ink2">
               {t('today.scratch_confirm_body', { plate: scratchConfirmFor.plate || scratchConfirmFor.pillar_code })}
             </p>
-            <div className="num mt-2 text-[14px] font-extrabold text-route">{scratchConfirmFor.floor_code} · {scratchConfirmFor.pillar_code}</div>
+            <div className="num mt-2 text-[14px] font-bold text-route">{scratchConfirmFor.floor_code} · {scratchConfirmFor.pillar_code}</div>
             {scratchConfirmFor.tags.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">{scratchConfirmFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}</div>
             )}
             <button
               type="button"
-              className="btn-primary mt-4 min-h-[64px] text-[17px] font-extrabold"
+              className="btn-primary mt-4 min-h-[64px] text-[17px] font-bold"
               data-testid="scratch-confirm-ok"
               onClick={async () => { const j = scratchConfirmFor; setScratchConfirmFor(null); await completeJob(j.id); }}
             >
-              <Check size={19} /> {t('today.scratch_confirm_ok')}
+              <Check size={18} /> {t('today.scratch_confirm_ok')}
             </button>
             <button type="button" className="btn-quiet mt-2 w-full" data-testid="scratch-confirm-cancel" onClick={() => setScratchConfirmFor(null)}>
               {t('common.cancel')}
@@ -399,10 +398,10 @@ export function RouteTab() {
       <Sheet open={!!selectedJob} onClose={() => setSelectedJob(null)} title={selectedJob ? `${selectedJob.floor_code} · ${selectedJob.pillar_code}` : ''}>
         {selectedJob && (
           <div>
-            <div className="num mb-1 text-[44px] font-black leading-none">{selectedJob.plate || '—'}</div>
+            <div className="num mb-1 text-[44px] font-bold leading-none">{selectedJob.plate || '—'}</div>
             <div className="t-secondary mb-3 text-ink2">{selectedJob.model_text || vehicles.find((v) => v.plate_key === selectedJob.plate_key)?.model || ''}</div>
             <div className="mb-3 flex flex-wrap gap-1.5">{selectedJob.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}</div>
-            {selectedJob.note_original && <div className="card-inset mb-3 p-3 text-[14px]" lang="ko">✎ {selectedJob.note_original}</div>}
+            {selectedJob.note_original && <div className="card-inset mb-3 flex items-start gap-1.5 p-3 text-[14px]" lang="ko"><Pencil size={12} className="mt-1 shrink-0 text-ink3" /> <span>{selectedJob.note_original}</span></div>}
             <div className="t-caption mb-3 text-ink3">#{selectedJob.route_order} · {selectedJob.status}{selectedJob.duration_sec ? ` · ${Math.round(selectedJob.duration_sec / 60)} ${t('common.min')}` : ''}</div>
             {selectedJob.status !== 'done' && (
               <button className="btn-primary" onClick={() => { const j = selectedJob; setSelectedJob(null); requestDone(j); }}>

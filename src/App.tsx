@@ -14,7 +14,8 @@ import { LiveTab } from './screens/manager/LiveTab';
 import { BuildingsTab } from './screens/manager/BuildingsTab';
 import { QualityTab } from './screens/manager/QualityTab';
 import { TeamTab } from './screens/manager/TeamTab';
-import { BrandMark, LangPill, Logo, OnlinePill, Sheet, ThemeToggle, Toast } from './components/ui';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
+import { BrandMark, LangPill, Logo, OnlinePill, Sheet, Spinner, ThemeToggle, Toast } from './components/ui';
 import { AccountSettings } from './components/AccountSettings';
 import { AiAssistant } from './components/AiAssistant';
 import { cls, displayCompanyName } from './lib/utils';
@@ -47,8 +48,8 @@ function Shell() {
   if (!ready || !authChecked) {
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-canvas">
-        <div className="animate-pulse"><Logo size={56} /></div>
-        <div className="t-secondary text-ink2">{t('common.loading')}</div>
+        <Logo size={56} />
+        <div className="flex items-center gap-2 t-secondary text-ink2"><Spinner size={14} /> {t('common.loading')}</div>
       </div>
     );
   }
@@ -71,7 +72,7 @@ function Shell() {
             <div className="card flex items-center gap-3 px-5 py-4 shadow-lift">
               <Logo size={34} />
               <div>
-                <div className="text-[14px] font-extrabold">{role4(bootingRole) === 'worker' ? t('onb.role_worker') : t('onb.role_manager')} demo</div>
+                <div className="text-[14px] font-bold">{role4(bootingRole) === 'worker' ? t('onb.role_worker') : t('onb.role_manager')} demo</div>
                 <div className="t-caption text-ink2">{t('common.loading')}</div>
               </div>
             </div>
@@ -108,14 +109,14 @@ function Shell() {
             <Logo size={32} />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="shrink-0 whitespace-nowrap text-[15px] font-extrabold leading-none tracking-[-0.02em]">NightOps</span>
+                <span className="shrink-0 whitespace-nowrap text-[15px] font-bold leading-none tracking-[-0.02em]">NightOps</span>
                 {session.demo ? <span className="chip shrink-0 bg-routeSoft text-route px-1.5 py-0 text-[9.5px]">{t('header.demo')}</span> : null}
               </div>
               <div className="t-caption mt-0.5 hidden min-w-0 items-center gap-1.5 text-ink2 sm:flex">
                 <span className="truncate">{displayCompanyName(company, lang)} · {building?.name_ko || building?.name}</span>
                 {companyUnverified ? (
                   <span data-testid="trust-badge" className="chip chip-grey shrink-0 px-1.5 py-0 text-[9px] leading-[13px]">
-                    <ShieldAlert size={9} /> {t('trust.unverified')}
+                    <ShieldAlert size={12} /> {t('trust.unverified')}
                   </span>
                 ) : null}
               </div>
@@ -130,7 +131,7 @@ function Shell() {
               data-testid="manager-settings-btn"
               aria-label={t('settings.title')}
               onClick={() => setSettingsOpen(true)}
-              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2"
+              className="tap icon-btn"
             >
               <Settings size={16} />
             </button>
@@ -140,7 +141,7 @@ function Shell() {
             data-testid="header-role-switch"
             aria-label={t('header.switch_role')}
             onClick={() => { const nr = isWorker ? 'manager' : 'worker'; setViewRole(nr); showToast(nr === 'manager' ? t('header.role_manager') : t('header.role_worker')); }}
-            className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2"
+            className="tap icon-btn"
           >
             {isWorker ? <ClipboardList size={16} /> : <Layers size={16} />}
           </button>
@@ -150,7 +151,7 @@ function Shell() {
           <span className="t-caption truncate text-ink3">{displayCompanyName(company, lang)}</span>
           {companyUnverified ? (
             <span data-testid="trust-badge" className="chip chip-grey shrink-0 px-1.5 py-0 text-[9px] leading-[13px]">
-              <ShieldAlert size={9} /> {t('trust.unverified')}
+              <ShieldAlert size={12} /> {t('trust.unverified')}
             </span>
           ) : null}
         </div>

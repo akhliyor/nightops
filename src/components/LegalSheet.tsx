@@ -22,7 +22,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
       maxW="max-w-2xl"
       title={
         <span className="inline-flex items-center gap-2" data-testid="legal-sheet-title">
-          {privacy ? <ShieldCheck size={17} className="text-accent" /> : <FileText size={17} className="text-accent" />}
+          {privacy ? <ShieldCheck size={16} className="text-accent" /> : <FileText size={16} className="text-accent" />}
           {title}
         </span>
       }
@@ -35,7 +35,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
         {privacy ? (
           <>
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '1. 수집하는 정보', '1. Qanday maʼlumotlar saqlanadi')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '1. 수집하는 정보', '1. Qanday maʼlumotlar saqlanadi')}</h3>
               <p>
                 {T(
                   lang,
@@ -46,7 +46,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '2. 차량번호 처리 (개인정보 보호법)', '2. Davlat raqamlarini qayta ishlash (PIPA)')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '2. 차량번호 처리 (개인정보 보호법)', '2. Davlat raqamlarini qayta ishlash (PIPA)')}</h3>
               <p>
                 {T(
                   lang,
@@ -57,7 +57,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '3. 사진·접근 격리', '3. Rasmlar va kirish izolyatsiyasi')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '3. 사진·접근 격리', '3. Rasmlar va kirish izolyatsiyasi')}</h3>
               <p>
                 {T(
                   lang,
@@ -68,7 +68,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '4. 제3자 제공·보관', '4. Uchinchi tomonlar va saqlash')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '4. 제3자 제공·보관', '4. Uchinchi tomonlar va saqlash')}</h3>
               <p>
                 {T(
                   lang,
@@ -79,7 +79,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '5. 열람·삭제 요청', '5. Koʻrish va oʻchirish')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '5. 열람·삭제 요청', '5. Koʻrish va oʻchirish')}</h3>
               <p>
                 {T(
                   lang,
@@ -92,7 +92,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
         ) : (
           <>
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '1. 서비스', '1. Xizmat')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '1. 서비스', '1. Xizmat')}</h3>
               <p>
                 {T(
                   lang,
@@ -103,7 +103,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '2. 고용관계 없음', '2. Mehnat munosabati yoʻq')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '2. 고용관계 없음', '2. Mehnat munosabati yoʻq')}</h3>
               <p>
                 {T(
                   lang,
@@ -114,7 +114,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '3. AI 고지', '3. AI haqida ogohlantirish')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '3. AI 고지', '3. AI haqida ogohlantirish')}</h3>
               <p>
                 {T(
                   lang,
@@ -125,7 +125,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '4. 사용자 책임', '4. Foydalanuvchi masʼuliyati')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '4. 사용자 책임', '4. Foydalanuvchi masʼuliyati')}</h3>
               <p>
                 {T(
                   lang,
@@ -136,7 +136,7 @@ export function LegalSheet({ kind, onClose }: { kind: LegalKind | null; onClose:
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-[14.5px] font-extrabold text-ink">{T(lang, '5. 변경·중단', '5. Oʻzgartirish va toʻxtatish')}</h3>
+              <h3 className="text-[14.5px] font-bold text-ink">{T(lang, '5. 변경·중단', '5. Oʻzgartirish va toʻxtatish')}</h3>
               <p>
                 {T(
                   lang,

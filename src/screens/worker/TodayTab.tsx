@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Flag, Image as ImageIcon, MapPin, MessageSquare, Pencil, RotateCcw, SkipForward, Sparkles, Timer, TriangleAlert } from 'lucide-react';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
+import { Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, ClipboardList, CornerDownLeft, Flag, Hourglass, Image as ImageIcon, Pencil, RotateCcw, SkipForward, Timer, TriangleAlert } from 'lucide-react';
 import { POPULAR_MODELS, SIZE_CLASSES, fmtEstimate, fmtTimer, inferSizeClass, jobTargetSec, sizeClassDef, workloadEstimateSec, type SizeClass } from '../../shared/workload';
 import { useApp } from '../../lib/store';
 import { useNow, useTranslated } from '../../lib/hooks';
@@ -165,7 +166,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-4">
         <Empty
-          icon={<Sparkles size={26} />}
+          icon={<ClipboardList size={24} />}
           title={t('today.no_shift_title')}
           sub={t('today.no_shift_sub')}
           action={<button className="btn-primary" data-testid="today-paste" onClick={() => setPasteOpen(true)}>{t('today.paste_dispatch')}</button>}
@@ -179,6 +180,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-3">
+      <h1 className="sr-only">{t('nav.today')}</h1>
       {/* live manager message banner */}
       {banner && <MessageBanner msg={banner} onDismiss={dismissBanner} />}
 
@@ -190,7 +192,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
             <div className="t-headline mt-0.5 truncate">{shift ? fmtDateLocale(shift.starts_at, lang) : ''} · {building?.wash_window || '21:00–03:00'}</div>
           </div>
           <div className="shrink-0 text-right">
-            <div className="num text-[28px] font-extrabold leading-none tracking-[-0.03em]" data-testid="today-progress">{doneCount}<span className="text-[16px] font-bold text-ink3"> / {total}</span></div>
+            <div className="num text-[28px] font-bold leading-none tracking-[-0.03em]" data-testid="today-progress">{doneCount}<span className="text-[16px] font-bold text-ink3"> / {total}</span></div>
             <div className="t-caption mt-1 text-ink2">{t('today.remaining', { n: remaining })}</div>
           </div>
         </div>
@@ -201,9 +203,9 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {eta ? <span className="chip bg-routeSoft text-route"><CheckCircle2 size={12} /> {t('today.eta', { t: fmtClock(eta) })}</span> : null}
         </div>
         <div className="mt-2.5 flex items-center gap-2 rounded-[14px] border border-hairline bg-inset px-3 py-2" data-testid="workload-estimate" data-seconds={workload.seconds}>
-          <Timer size={15} className="shrink-0 text-accent" />
+          <Timer size={14} className="shrink-0 text-accent" />
           <div className="min-w-0 flex-1">
-            <div className="text-[12.5px] font-extrabold leading-tight">{t('today.workload', { est: fmtEstimate(workload.seconds, lang) })}</div>
+            <div className="text-[12.5px] font-bold leading-tight">{t('today.workload', { est: fmtEstimate(workload.seconds, lang) })}</div>
             <div className="t-caption text-ink2">{t('today.workload_sub', { n: workload.remaining })}</div>
           </div>
         </div>
@@ -216,7 +218,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {buildings.map((b) => {
             const on = b.slug === building?.slug;
             return (
-              <button key={b.slug} type="button" data-testid={`building-chip-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-extrabold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+              <button key={b.slug} type="button" data-testid={`building-chip-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap min-h-[44px] shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-bold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
                 {b.name_ko || b.name}
               </button>
             );
@@ -226,21 +228,18 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
 
       {current ? (
         <div className="hero relative overflow-hidden p-5" data-testid="today-hud">
-          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-card" aria-hidden>
-            <div className="absolute -right-20 -top-24 h-60 w-60 rounded-full bg-accent/10 blur-3xl" />
-          </div>
           <div className="relative flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">
-              <span className="pulse-ring inline-block h-1.5 w-1.5 rounded-full bg-accent" /> {t('today.next')}
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent" /> {t('today.next')}
             </span>
             <span className="num t-caption font-bold text-ink3">{t('today.job_of', { n: current.route_order })} · {total}</span>
           </div>
 
           <div className="relative mt-2 flex flex-wrap items-end gap-2.5">
-            <span className="num text-[38px] font-extrabold leading-none tracking-[-0.04em] text-route sm:text-[44px]" data-testid="today-pillar">{current.floor_code} · {current.pillar_code}</span>
+            <span className="num text-[38px] font-bold leading-none tracking-[-0.04em] text-route sm:text-[44px]" data-testid="today-pillar">{current.floor_code} · {current.pillar_code}</span>
             {current.needs_review ? <span className="chip chip-warn mb-0.5">{t('today.review_needed')}</span> : null}
           </div>
-          <div className="num relative mt-1 text-[58px] font-black leading-[0.95] tracking-[-0.05em] sm:text-[66px]" data-testid="today-plate">{current.plate || '—'}</div>
+          <div className="num relative mt-1 text-[58px] font-bold leading-[0.95] tracking-[-0.05em] sm:text-[66px]" data-testid="today-plate">{current.plate || '—'}</div>
 
           <button className="relative mt-3 flex w-full items-center gap-2.5 rounded-[16px] border border-hairline bg-card/80 px-3 py-2.5 text-left tap" onClick={openMemoryEditor} data-testid="today-memory" data-allow-wrap="true">
             <span className={cls('h-2 w-2 shrink-0 rounded-full', memory ? 'bg-accent' : 'bg-ink3')} />
@@ -265,11 +264,11 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {current.tags.length > 0 && (
             <div className="relative mt-3 flex flex-wrap gap-1.5">
               {current.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}
-              {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip">↩ {t('route.tail_label')}</span>}
+              {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip"><CornerDownLeft size={12} /> {t('route.tail_label')}</span>}
             </div>
           )}
           {current.tags.length === 0 && isReturnTailJob(current) && (
-            <div className="relative mt-3"><span className="chip chip-warn" data-testid="tail-chip">↩ {t('route.tail_label')}</span></div>
+            <div className="relative mt-3"><span className="chip chip-warn" data-testid="tail-chip"><CornerDownLeft size={12} /> {t('route.tail_label')}</span></div>
           )}
           {isReturnTailJob(current) && (
             <div className="relative mt-1.5 text-[11.5px] font-semibold text-warn">{t('route.tail_hint')}</div>
@@ -287,13 +286,13 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {current.manager_reply && (
             <div className="relative mt-3 animate-riseIn rounded-[16px] border border-route/35 bg-routeSoft p-3">
               <div className="t-micro text-route">{t('today.manager_reply')}</div>
-              <div className="mt-0.5 text-[15px] font-extrabold">{t('today.manager_said')} <span lang="ko">{current.manager_reply}</span></div>
+              <div className="mt-0.5 text-[15px] font-bold">{t('today.manager_said')} <span lang="ko">{current.manager_reply}</span></div>
               {lang === 'uz' && replyTr && <div className="mt-0.5 text-[13.5px] font-semibold text-route">{replyTr}</div>}
             </div>
           )}
 
           {current.status === 'cant_find' && !current.manager_reply ? (
-            <div className="relative mt-3 text-[12.5px] font-semibold text-warn">⏳ {t('today.waiting_reply')}</div>
+            <div className="relative mt-3 flex items-center gap-1.5 text-[12.5px] font-semibold text-warn"><Hourglass size={12} /> {t('today.waiting_reply')}</div>
           ) : null}
 
           {/* live per-car timer (compared against target time for its size) */}
@@ -301,7 +300,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
                 <span className="t-micro text-ink3">{t('today.timer')}</span>
-                <span className={cls('num text-[26px] font-black leading-none tabular tracking-[-0.02em]', timerPct >= 1 ? 'text-bad' : timerPct >= 0.8 ? 'text-warn' : 'text-accent')}>{current.started_at ? fmtTimer(elapsedSec) : '00:00'}</span>
+                <span className={cls('num text-[26px] font-bold leading-none tabular tracking-[-0.02em]', timerPct >= 1 ? 'text-bad' : timerPct >= 0.8 ? 'text-warn' : 'text-accent')}>{current.started_at ? fmtTimer(elapsedSec) : '00:00'}</span>
               </div>
               <div className="text-right">
                 <div className="t-caption font-bold text-ink2">{t('today.target', { t: fmtTimer(currentTargetSec) })}</div>
@@ -309,11 +308,11 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
               </div>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-inset">
-              <div className={cls('h-full rounded-full transition-all', timerPct >= 1 ? 'bg-bad' : timerPct >= 0.8 ? 'bg-warn' : 'bg-accent')} style={{ width: `${Math.min(100, timerPct * 100)}%` }} />
+              <div className={cls('h-full rounded-full transition-[width] duration-300', timerPct >= 1 ? 'bg-bad' : timerPct >= 0.8 ? 'bg-warn' : 'bg-accent')} style={{ width: `${Math.min(100, timerPct * 100)}%` }} />
             </div>
-            {timerPct >= 1 && <div className="mt-1.5 text-[11.5px] font-bold text-bad">⏱ {t('today.overtime')} · +{fmtTimer(elapsedSec - currentTargetSec)}</div>}
+            {timerPct >= 1 && <div className="mt-1.5 flex items-center gap-1 text-[11.5px] font-bold text-bad"><Timer size={12} /> {t('today.overtime')} · +{fmtTimer(elapsedSec - currentTargetSec)}</div>}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink2">
-              <span>📷 {photos.filter((p) => p.job_id === current.id).length + pendingPhotos.filter((p) => p.job_id === current.id).length}</span>
+              <span className="inline-flex items-center gap-1"><Camera size={12} /> {photos.filter((p) => p.job_id === current.id).length + pendingPhotos.filter((p) => p.job_id === current.id).length}</span>
               <span className="ml-auto" />
             </div>
           </div>
@@ -346,7 +345,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                       });
                       showToast(t('today.size_saved'));
                     }}
-                    className={cls('tap rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-extrabold leading-tight', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2', pulse === `size-${s.key}` && 'np-confirm')}
+                    className={cls('tap min-h-[44px] rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-bold leading-tight', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2', pulse === `size-${s.key}` && 'np-confirm')}
                   >
                     <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
                     <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>
@@ -378,7 +377,8 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                       });
                       showToast(t('today.size_saved'));
                     }}
-                    className={cls('rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold', on ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-inset text-ink2', pulse === `model-${i}` && 'np-confirm')}
+                    aria-pressed={on}
+                    className={cls('tap min-h-[44px] rounded-full border px-3 py-1.5 text-[11.5px] font-bold', on ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-inset text-ink2', pulse === `model-${i}` && 'np-confirm')}
                   >
                     {m}
                   </button>
@@ -388,7 +388,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           </div>
 
           <div className="relative mt-4 flex gap-2">
-            <button className={cls('btn-primary min-h-[64px] flex-1 whitespace-nowrap text-[18px] font-extrabold', pulse === 'done' && 'np-confirm')} data-testid="today-done" onClick={markDone}>
+            <button className={cls('btn-primary min-h-[64px] flex-1 whitespace-nowrap text-[18px] font-bold', pulse === 'done' && 'np-confirm')} data-testid="today-done" onClick={markDone}>
               <Check size={20} /> {t('today.done_next')}
             </button>
             <button className="tap grid min-h-[64px] w-[58px] shrink-0 place-items-center rounded-btn border border-hairline bg-card text-ink2" aria-label={t('today.camera_before')} onClick={() => beforeInput.current?.click()} data-testid="today-photo-before">
@@ -405,7 +405,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {next && (
             <div className="relative mt-2.5 flex items-center justify-center gap-1.5 text-center text-[12px] font-semibold text-ink2 animate-riseIn" data-testid="today-next-preview">
               <span>{t('today.next_preview_label')}:</span>
-              <span className="num font-extrabold text-route" data-testid="today-next-preview-value">{next.floor_code} · {next.pillar_code} ({next.plate || '—'})</span>
+              <span className="num font-bold text-route" data-testid="today-next-preview-value">{next.floor_code} · {next.pillar_code} ({next.plate || '—'})</span>
             </div>
           )}
 
@@ -413,7 +413,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {current && floorTotal > 0 && (
             <div className="relative mt-2.5 flex justify-center">
               <div
-                className="inline-flex items-center gap-2 rounded-full border border-route/25 bg-routeSoft px-3 py-1.5 text-[11.5px] font-extrabold text-route"
+                className="inline-flex items-center gap-2 rounded-full border border-route/25 bg-routeSoft px-3 py-1.5 text-[11.5px] font-bold text-route"
                 data-testid="today-floor-progress"
                 data-floor={current.floor_code}
                 data-done={floorDone}
@@ -433,9 +433,9 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           )}
 
           <div className="relative mt-2.5 grid grid-cols-3 gap-2">
-            <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-warn" data-testid="today-notfound" onClick={markNotFound}><CircleAlert size={15} /> {t('today.not_found')}</button>
-            <button className="btn-quiet min-h-[44px] px-2 text-[13px]" data-testid="today-skip" onClick={() => setSkipFor(current)}><SkipForward size={15} /> {t('today.skip')}</button>
-            <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-bad" data-testid="today-issue" onClick={() => setIssueFor(current)}><Flag size={15} /> {t('today.issue')}</button>
+            <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-warn" data-testid="today-notfound" onClick={markNotFound}><CircleAlert size={14} /> {t('today.not_found')}</button>
+            <button className="btn-quiet min-h-[44px] px-2 text-[13px]" data-testid="today-skip" onClick={() => setSkipFor(current)}><SkipForward size={14} /> {t('today.skip')}</button>
+            <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-bad" data-testid="today-issue" onClick={() => setIssueFor(current)}><Flag size={14} /> {t('today.issue')}</button>
           </div>
 
           {next ? (
@@ -448,14 +448,14 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                     : t('today.next_hint_same_floor', { zone: next.pillar_code?.[0] || '' })}
                 <span className="ml-2 font-bold text-route">{next.floor_code} · {next.pillar_code} {next.plate || ''}</span>
               </span>
-              <span className="shrink-0 font-bold text-accent">{t('today.see_route')} <ChevronRight size={13} className="inline" /></span>
+              <span className="shrink-0 font-bold text-accent">{t('today.see_route')} <ChevronRight size={12} className="inline" /></span>
             </button>
           ) : null}
         </div>
       ) : (
         <div className="card animate-riseIn p-6 text-center">
-          <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full bg-accentSoft text-accent"><CheckCircle2 size={28} /></div>
-          <div className="text-[22px] font-extrabold">{t('today.shift_complete')}</div>
+          <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full bg-accentSoft text-accent"><CheckCircle2 size={24} /></div>
+          <div className="text-[22px] font-bold">{t('today.shift_complete')}</div>
           <div className="t-secondary mt-1 text-ink2">{t('today.shift_complete_sub', { done: total, pace: avgSec ? minutes(avgSec) : '—' })}</div>
         </div>
       )}
@@ -475,8 +475,8 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
             {ordered.filter((j) => j.status === 'queued' && j.id !== current?.id).slice(0, 8).map((j) => (
               <div key={j.id} className="card min-w-[124px] px-3 py-2.5">
                 <div className="num t-caption font-bold text-ink3">#{j.route_order}</div>
-                <div className="num text-[13px] font-extrabold text-route">{j.floor_code} · {j.pillar_code}</div>
-                <div className="num text-[19px] font-black">{j.plate || '—'}</div>
+                <div className="num text-[13px] font-bold text-route">{j.floor_code} · {j.pillar_code}</div>
+                <div className="num text-[19px] font-bold">{j.plate || '—'}</div>
               </div>
             ))}
           </div>
@@ -486,9 +486,9 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
       {undo && (
         <div className="pointer-events-none fixed inset-x-0 top-[64px] z-[70] flex justify-center px-4" data-testid="undo-bar">
           <div className="glassbar pointer-events-auto flex items-center gap-3 rounded-2xl border border-accent/40 px-4 py-2.5 shadow-pill">
-            <span className="text-[13px] font-semibold">✓ {t('today.done_toast')}</span>
-            <button className="btn-ghost !min-h-[34px] !px-3 text-[12px]" data-testid="today-undo" onClick={async () => { await undoDone(undo.jobId); showToast(t('today.undo_done')); setUndo(null); }}>
-              <RotateCcw size={13} /> {t('today.undo')}
+            <span className="inline-flex items-center gap-1 text-[13px] font-semibold"><Check size={14} className="text-accent" /> {t('today.done_toast')}</span>
+            <button className="btn-ghost !min-h-[44px] !px-3 text-[12px]" data-testid="today-undo" onClick={async () => { await undoDone(undo.jobId); showToast(t('today.undo_done')); setUndo(null); }}>
+              <RotateCcw size={12} /> {t('today.undo')}
             </button>
           </div>
         </div>
@@ -519,23 +519,23 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
       <Sheet open={!!scratchConfirmFor} onClose={() => setScratchConfirmFor(null)} title={t('today.scratch_confirm_title')}>
         {scratchConfirmFor && (
           <div data-testid="scratch-confirm-sheet">
-            <div className="num text-[46px] font-black leading-none text-bad" data-testid="scratch-confirm-plate">
+            <div className="num text-[46px] font-bold leading-none text-bad" data-testid="scratch-confirm-plate">
               {scratchConfirmFor.plate || scratchConfirmFor.pillar_code}
             </div>
             <p className="t-secondary pretty mt-2 text-ink2">
               {t('today.scratch_confirm_body', { plate: scratchConfirmFor.plate || scratchConfirmFor.pillar_code })}
             </p>
-            <div className="num mt-2 text-[14px] font-extrabold text-route">{scratchConfirmFor.floor_code} · {scratchConfirmFor.pillar_code}</div>
+            <div className="num mt-2 text-[14px] font-bold text-route">{scratchConfirmFor.floor_code} · {scratchConfirmFor.pillar_code}</div>
             {scratchConfirmFor.tags.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">{scratchConfirmFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}</div>
             )}
             <button
               type="button"
-              className="btn-primary mt-4 min-h-[64px] text-[17px] font-extrabold"
+              className="btn-primary mt-4 min-h-[64px] text-[17px] font-bold"
               data-testid="scratch-confirm-ok"
               onClick={async () => { const j = scratchConfirmFor; setScratchConfirmFor(null); await completeJob(j.id); }}
             >
-              <Check size={19} /> {t('today.scratch_confirm_ok')}
+              <Check size={18} /> {t('today.scratch_confirm_ok')}
             </button>
             <button type="button" className="btn-quiet mt-2 w-full" data-testid="scratch-confirm-cancel" onClick={() => setScratchConfirmFor(null)}>
               {t('common.cancel')}
@@ -561,14 +561,14 @@ export function MessageBanner({ msg, onDismiss }: { msg: ChatMessage; onDismiss:
   return (
     <div className="mb-3 animate-riseIn rounded-card border border-accent/40 bg-accentSoft p-3.5 shadow-pill" data-testid="msg-banner">
       <div className="flex items-center gap-2">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-white"><Bell size={15} /></span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-white"><Bell size={14} /></span>
         <div className="min-w-0 flex-1">
           <div className="t-micro text-accent">{msg.kind === 'new_car' ? t('msg.new_car') : t('msg.banner')} · {msg.from_name}</div>
           <div className="num t-caption text-ink3">{fmtClock(msg.created_at)}</div>
         </div>
         <button className="btn-ghost shrink-0 text-[12px]" data-testid="msg-banner-dismiss" onClick={() => { onDismiss(); showToast(t('msg.dismiss')); }}>{t('msg.dismiss')}</button>
       </div>
-      {ko ? <div className="mt-2 text-[16px] font-extrabold leading-snug" lang="ko" data-testid="msg-banner-ko">{ko}</div> : null}
+      {ko ? <div className="mt-2 text-[16px] font-bold leading-snug" lang="ko" data-testid="msg-banner-ko">{ko}</div> : null}
       {lang === 'uz' && uz && uz !== ko ? <div className="mt-1 text-[14px] font-semibold text-ink" data-testid="msg-banner-uz">{uz}</div> : null}
       {lang === 'ko' && uz ? <div className="mt-1 text-[13px] font-medium text-ink2" data-testid="msg-banner-uz">{uz}</div> : null}
     </div>
@@ -582,18 +582,18 @@ function CantFindCard({ job, onRetry }: { job: Job; onRetry: () => void }) {
     <div className="card border-warn/30 bg-warn/5 p-3.5" data-testid="cantfind-card">
       <div className="flex flex-wrap items-center gap-2">
         <span className="chip chip-warn">{t('today.not_found')}</span>
-        <span className="num font-extrabold text-route">{job.floor_code} · {job.pillar_code}</span>
-        <span className="num text-[17px] font-black">{job.plate || '—'}</span>
-        <button className="btn-quiet ml-auto !min-h-[34px] !px-3 text-[12px]" onClick={onRetry}><RotateCcw size={13} /> {t('route.next_car')}</button>
+        <span className="num font-bold text-route">{job.floor_code} · {job.pillar_code}</span>
+        <span className="num text-[17px] font-bold">{job.plate || '—'}</span>
+        <button className="btn-quiet ml-auto !min-h-[44px] !px-3 text-[12px]" onClick={onRetry}><RotateCcw size={12} /> {t('route.next_car')}</button>
       </div>
       {job.manager_reply ? (
         <div className="mt-2 text-[13px]">
           <div className="t-micro text-route">{t('today.manager_reply')}</div>
-          <div className="font-extrabold">{t('today.manager_said')} <span lang="ko">{job.manager_reply}</span></div>
+          <div className="font-bold">{t('today.manager_said')} <span lang="ko">{job.manager_reply}</span></div>
           {lang === 'uz' && tr ? <div className="font-semibold text-route">{tr}</div> : null}
         </div>
       ) : (
-        <div className="mt-2 text-[12px] font-semibold text-warn">⏳ {t('today.waiting_reply')}</div>
+        <div className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-warn"><Hourglass size={12} /> {t('today.waiting_reply')}</div>
       )}
     </div>
   );

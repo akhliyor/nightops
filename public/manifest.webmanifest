@@ -1,7 +1,8 @@
 {
   "name": "NightOps — 지하 세차 운영",
   "short_name": "NightOps",
-  "description": "지하 주차장 출장 세차팀을 위한 층별 3D 동선, 차량 기억, 오프라인 우선 운영 앱 (한국어 · O‘zbekcha).",
+  "description": "지하 주차장 출장 세차팀을 위한 층별 동선 지도, 차량 기억, 오프라인 우선 운영 앱 (한국어 · O‘zbekcha).",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,9 +11,35 @@
   "theme_color": "#090D14",
   "lang": "ko",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icons/nightops-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

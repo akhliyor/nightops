@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Building2, CheckCircle2, ChevronRight, Layers, Merge, Sparkles } from 'lucide-react';
+// Motion respects prefers-reduced-motion (global rule in styles.css).
+import { Building2, CheckCircle2, ChevronRight, FileText, Layers, Merge } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { ParsePanel } from '../../components/ParsePanel';
 import { TagPill } from '../../components/ui';
@@ -74,7 +75,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-3">
       <div className="mb-3">
-        <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('disp.title')}</h1>
+        <h1 className="text-[22px] font-bold tracking-[-0.03em]">{t('disp.title')}</h1>
         <p className="t-caption leading-relaxed text-ink2">{t('disp.sub')}</p>
       </div>
 
@@ -84,7 +85,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
           {buildings.map((b) => {
             const on = b.slug === building?.slug;
             return (
-              <button key={b.slug} type="button" data-testid={`dispatch-building-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-extrabold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+              <button key={b.slug} type="button" data-testid={`dispatch-building-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-bold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
                 {b.name_ko || b.name}
               </button>
             );
@@ -113,9 +114,9 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
           {/* incremental merge — append new cars mid-shift without touching completed ones */}
           <div className="mt-4 rounded-[18px] border border-route/30 bg-routeSoft/60 p-3.5" data-testid="merge-panel">
             <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-route text-white"><Merge size={15} /></span>
+              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-route text-white"><Merge size={14} /></span>
               <div className="min-w-0 flex-1">
-                <div className="text-[14.5px] font-extrabold">{t('merge.title')}</div>
+                <div className="text-[14.5px] font-bold">{t('merge.title')}</div>
                 <div className="t-caption text-ink2">{t('merge.keep_note')}</div>
               </div>
             </div>
@@ -127,7 +128,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
                   type="button"
                   data-testid={`merge-ko-chip-${label}`}
                   onClick={() => appendChip(label)}
-                  className="rounded-full border border-hairline bg-card px-3 py-1.5 text-[12px] font-bold text-ink2 tap"
+                  className="min-h-[44px] rounded-full border border-hairline bg-card px-3 py-1.5 text-[12px] font-bold text-ink2 tap"
                 >{label}</button>
               ))}
             </div>
@@ -135,7 +136,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
               <div className="mt-2.5" data-testid="merge-assign">
                 <div className="t-micro mb-1.5 text-ink3">{t('team.assign')}</div>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" data-testid="merge-assign-none" onClick={() => setMergeWorkerId('')} className={cls('tap inline-flex min-h-[36px] items-center rounded-full border px-3 text-[12px] font-extrabold', !mergeWorkerId ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                  <button type="button" data-testid="merge-assign-none" onClick={() => setMergeWorkerId('')} className={cls('tap inline-flex min-h-[44px] items-center rounded-full border px-3 text-[12px] font-bold', !mergeWorkerId ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
                     {t('team.assign_unassigned')}
                   </button>
                   {workers.map((w) => (
@@ -145,7 +146,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
               </div>
             )}
             <textarea
-              className="field mt-2 min-h-[104px] font-mono text-[13px] leading-relaxed"
+              className="field mt-2 min-h-[104px] text-[16px] leading-relaxed"
               data-testid="merge-textarea"
               placeholder={t('merge.placeholder_default')}
               value={mergeText}
@@ -153,8 +154,8 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
               spellCheck={false}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button type="button" className="btn-ghost text-[12px]" data-testid="merge-sample" onClick={() => setMergeText(MERGE_SAMPLE)}>
-                <Sparkles size={13} /> {t('merge.sample')}
+              <button type="button" className="btn-ghost min-h-[44px] text-[12px]" data-testid="merge-sample" onClick={() => setMergeText(MERGE_SAMPLE)}>
+                <FileText size={12} /> {t('merge.sample')}
               </button>
               <button
                 type="button"
@@ -163,14 +164,14 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
                 disabled={merging || !mergeText.trim()}
                 onClick={submitMerge}
               >
-                <Merge size={15} /> {merging ? t('merge.pending') : t('merge.submit')}
+                <Merge size={14} /> {merging ? t('merge.pending') : t('merge.submit')}
               </button>
             </div>
             {mergeResult && (
               <div className="mt-2.5 animate-riseIn" data-testid="merge-result">
                 {mergeResult.added_count > 0 ? (
                   <div className="flex items-center gap-2 rounded-[13px] border border-accent/30 bg-card px-3 py-2 text-[13px] font-bold text-accent">
-                    <CheckCircle2 size={15} /> {t('merge.added', { n: mergeResult.added_count })}
+                    <CheckCircle2 size={14} /> {t('merge.added', { n: mergeResult.added_count })}
                   </div>
                 ) : (
                   <div className="rounded-[13px] border border-hairline bg-card px-3 py-2 text-[13px] font-semibold text-warn">{t('merge.none')}</div>

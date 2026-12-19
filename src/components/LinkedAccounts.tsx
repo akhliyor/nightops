@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Link2, Send } from 'lucide-react';
+import { Check, Copy, Link2, Mail, Send } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { identitiesApi, linkStartApi, telegramPollApi } from '../lib/api';
 import { copyText } from '../lib/utils';
@@ -72,7 +72,7 @@ export function LinkedAccounts() {
   if (!authToken) {
     return (
       <div className="card mb-3 p-4" data-testid="linked-accounts">
-        <div className="inline-flex items-center gap-1.5 text-[14px] font-extrabold"><Link2 size={15} className="text-route" /> {t('me.linked_accounts')}</div>
+        <div className="inline-flex items-center gap-1.5 text-[14px] font-bold"><Link2 size={14} className="text-route" /> {t('me.linked_accounts')}</div>
         <p className="t-caption mt-1.5 text-ink2">{t('me.link_demo_note')}</p>
       </div>
     );
@@ -80,23 +80,38 @@ export function LinkedAccounts() {
 
   return (
     <div className="card mb-3 p-4" data-testid="linked-accounts">
-      <div className="inline-flex items-center gap-1.5 text-[14px] font-extrabold"><Link2 size={15} className="text-route" /> {t('me.linked_accounts')}</div>
+      <div className="inline-flex items-center gap-1.5 text-[14px] font-bold"><Link2 size={14} className="text-route" /> {t('me.linked_accounts')}</div>
       <p className="t-caption mb-3 mt-1 text-ink2">{t('me.linked_sub')}</p>
       <div className="space-y-2">
+        {/* Email — the account's own address (one person = one account, matched across providers) */}
+        <div className="flex items-center gap-3 rounded-[14px] border border-hairline bg-inset px-3 py-2.5" data-testid="identity-row-email">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-accentSoft text-accent"><Mail size={16} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[14px] font-bold">{t('me.email')}</span>
+              {authUser?.email ? (
+                <span className="chip chip-good px-1.5 py-0 text-[10px]" data-testid="identity-status-email"><Check size={12} /> {t('me.connected')}</span>
+              ) : (
+                <span className="chip chip-grey px-1.5 py-0 text-[10px]" data-testid="identity-status-email">{t('me.not_connected')}</span>
+              )}
+            </div>
+            <div className="t-caption truncate text-ink3">{authUser?.email || t('me.email_missing')} · {t('me.email_sub')}</div>
+          </div>
+        </div>
         {PROVIDERS.map((pr) => {
           const id = identities.find((x) => x.provider === pr.key);
           const connected = !!id;
           return (
             <div key={pr.key} className="flex items-center gap-3 rounded-[14px] border border-hairline bg-inset px-3 py-2.5" data-testid={`identity-row-${pr.key}`}>
               <span
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-[15px] font-black"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-[15px] font-bold"
                 style={pr.key === 'kakao' ? { background: pr.color, color: '#191600' } : { background: pr.color, color: '#fff' }}
               >{pr.glyph}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[14px] font-extrabold">{pr.label}</span>
+                  <span className="text-[14px] font-bold">{pr.label}</span>
                   {connected ? (
-                    <span className="chip chip-good px-1.5 py-0 text-[10px]" data-testid={`identity-status-${pr.key}`}><Check size={10} /> {t('me.connected')}</span>
+                    <span className="chip chip-good px-1.5 py-0 text-[10px]" data-testid={`identity-status-${pr.key}`}><Check size={12} /> {t('me.connected')}</span>
                   ) : (
                     <span className="chip chip-grey px-1.5 py-0 text-[10px]" data-testid={`identity-status-${pr.key}`}>{t('me.not_connected')}</span>
                   )}
@@ -127,7 +142,7 @@ export function LinkedAccounts() {
               <Send size={14} /> {t('me.link_telegram_open')}
             </a>
             <button type="button" className="btn-quiet !min-h-[42px] text-[13px]" onClick={async () => { await copyText(tgLink.deepLink); showToast(t('common.copied')); }}>
-              <Copy size={13} /> {t('me.link_copy')}
+              <Copy size={12} /> {t('me.link_copy')}
             </button>
           </div>
         </div>
