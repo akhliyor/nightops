@@ -32,7 +32,14 @@ function normalizeTranscript(text: string): string {
 
 /** Parse free text (or a transcript) into cars using the shared dispatch parser. */
 export function parseCarsFromText(text: string): ExtractedCar[] {
-  const normalized = normalizeTranscript(text);
+  // Drop model meta-commentary lines (LLMs sometimes append "Note: ..." after the list)
+  const cleaned = String(text || '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .filter((l) => l.trim() && !/^\s*(note:|here (is|are)|the above|output|below|sure,?|transcription|explanation)/i.test(l))
+    .map((l) => { const cut = l.search(/\bNote:/i); return cut > 0 ? l.slice(0, cut).trim() : l; })
+    .join('\n');
+  const normalized = normalizeTranscript(cleaned);
   if (!normalized.trim()) return [];
   const res = parseDispatch(normalized);
   return res.jobs.map((j) => ({
@@ -224,8 +231,8 @@ export function extractPdfText(bytes: Uint8Array): string {
 }
 
 /* ── Vision (Workers AI) for photo car lists ─────────────────────────────────── */
-export async function visionTranscribe(env: { AI?: { run: (m: string, i: unknown) => Promise<any> } }, bytes: Uint8Array, contentType: string, lang: string): Promise<string> {
-  if (!env.AI) return '';
+export async function visionTranscribe(env: { AI?: { run: (m: string, i: unknown) => Promise<any> } }, bytes: Uint8Array, contentType: string, lang: string): Promise<{ text: string; error?: string }> {
+  if (!env.AI) return { text: '', error: 'no_ai_binding' };
   const prompt = [
     'You read a car-wash dispatch list (paper note, KakaoTalk/iMessage screenshot, or CSV table screenshot) for an underground parking garage in Korea.',
     'Transcribe EVERY car into one line with this exact shape: <floor> <pillar> <plate last 4 digits> <note>',
@@ -236,33 +243,64 @@ export async function visionTranscribe(env: { AI?: { run: (m: string, i: unknown
     lang === 'ko' ? '원문 그대로 한국어로 출력하세요.' : "Asl nusxani o'zgartirmasdan yozing (koreyscha so'zlar saqlansin).",
   ].join('\n');
   const b64 = bytesToBase64(bytes);
+  const dataUrl = `data:${contentType || 'image/jpeg'};base64,${b64}`;
+  const errors: string[] = [];
+  const extractText = (out: any): string => {
+    if (!out) return '';
+    if (typeof out.response === 'string') return out.response;
+    if (typeof out.result?.response === 'string') return out.result.response;
+    if (typeof out.response?.content === 'string') return out.response.content;
+    if (typeof out.choices?.[0]?.message?.content === 'string') return out.choices[0].message.content;
+    if (typeof out.description === 'string') return out.description;
+    return '';
+  };
+  const MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 
-  // 1) llama-3.2-11b-vision-instruct (chat-style with image_url data URL)
+  // 1) Official tutorial shape: messages (string content) + image data URL
+  const runVision = async (input: unknown) => env.AI!.run(MODEL, input as any);
   try {
-    const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'text', text: prompt },
-          { type: 'image_url', image_url: { url: `data:${contentType || 'image/jpeg'};base64,${b64}` } },
-        ],
-      }],
-      max_tokens: 700,
-      temperature: 0.1,
-    } as any);
-    const text = typeof out?.response === 'string' ? out.response : (out?.response?.content || out?.choices?.[0]?.message?.content || '');
-    if (text && String(text).trim().length > 3) return String(text).trim();
-  } catch { /* try next model */ }
+    const out = await runVision({ messages: [{ role: 'user', content: prompt }], image: dataUrl, max_tokens: 700, temperature: 0.1 });
+    const text = extractText(out);
+    if (text.trim().length > 3) return { text: text.trim() };
+  } catch (e: any) {
+    const msg = String(e?.message || e).slice(0, 160);
+    errors.push('v1:' + msg);
+    if (/license|agree|terms/i.test(msg)) {
+      // First-time Meta Llama 3.2 Vision license acceptance, then retry once.
+      try {
+        await runVision({ prompt: 'agree' });
+        const out2 = await runVision({ messages: [{ role: 'user', content: prompt }], image: dataUrl, max_tokens: 700, temperature: 0.1 });
+        const t2 = extractText(out2);
+        if (t2.trim().length > 3) return { text: t2.trim() };
+      } catch (e2: any) { errors.push('agree:' + String(e2?.message || e2).slice(0, 120)); }
+    }
+  }
 
-  // 2) llava-1.5-7b-hf (image bytes array + prompt)
+  // 2) Chat content array with image_url object
   try {
-    const out = await env.AI.run('@cf/llava-hf/llava-1.5-7b-hf', {
-      image: Array.from(bytes),
-      prompt,
-      max_tokens: 512,
-    } as any);
-    const text = typeof out?.response === 'string' ? out.response : (out?.response?.description || out?.description || '');
-    if (text && String(text).trim().length > 3) return String(text).trim();
-  } catch { /* give up */ }
-  return '';
+    const out = await runVision({
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }],
+      max_tokens: 700, temperature: 0.1,
+    });
+    const text = extractText(out);
+    if (text.trim().length > 3) return { text: text.trim() };
+  } catch (e: any) { errors.push('v2:' + String(e?.message || e).slice(0, 120)); }
+
+  // 3) image_url as plain string in content array
+  try {
+    const out = await runVision({
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: dataUrl }] }],
+      max_tokens: 700, temperature: 0.1,
+    });
+    const text = extractText(out);
+    if (text.trim().length > 3) return { text: text.trim() };
+  } catch (e: any) { errors.push('v3:' + String(e?.message || e).slice(0, 120)); }
+
+  // 4) llava-1.5-7b-hf fallback (image bytes array + prompt)
+  try {
+    const out = await env.AI.run('@cf/llava-hf/llava-1.5-7b-hf', { image: Array.from(bytes), prompt, max_tokens: 512 } as any);
+    const text = extractText(out);
+    if (text.trim().length > 3) return { text: text.trim() };
+  } catch (e: any) { errors.push('llava:' + String(e?.message || e).slice(0, 120)); }
+  return { text: '', error: errors.slice(0, 4).join(' | ') || 'empty_vision_response' };
 }

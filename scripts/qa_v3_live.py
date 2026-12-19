@@ -398,7 +398,7 @@ def main():
         check('mobile: 2D map shows numbered car pins + route polyline + pulsing worker dot', pins_n > 0 and paths_n > 0 and dot_n > 0, f'pins={pins_n} paths={paths_n} dot={dot_n}')
         o = no_overflow(mp); check('mobile: 2D map zero overflow (390)', o['ok'], o)
         mp.evaluate("""() => { const sc = document.querySelector('.appscroll'); const el = document.querySelector('[data-testid=route-map]');
-            if (sc && el) sc.scrollTop = Math.max(0, el.offsetTop - 150); """)
+            if (sc && el) sc.scrollTop = Math.max(0, el.offsetTop - 150); }""")
         mp.wait_for_timeout(500)
         mp.screenshot(path=os.path.join(OUT, 'nightops-v3-2d-map-390.png'), full_page=False)
         results['screenshots'].append('downloads/nightops-v3-2d-map-390.png')

@@ -2422,6 +2422,7 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
   let source = 'text';
   let preview = '';
   let message = '';
+  let visionError = '';
 
   if (ext === 'xlsx' || type.includes('spreadsheetml')) {
     source = 'xlsx';
@@ -2456,7 +2457,9 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
     if (!cars.length) message = ko ? 'PDF에서 차량 목록을 읽지 못했습니다. 사진이나 CSV/Excel로 올려주세요.' : "PDF'dan mashinalar ro'yxatini o'qib bo'lmadi. Rasm yoki CSV/Excel yuklang.";
   } else if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'heic'].includes(ext)) {
     source = 'image';
-    const transcript = await visionTranscribe(env, bytes, type || 'image/jpeg', ko ? 'ko' : 'uz');
+    const vres = await visionTranscribe(env, bytes, type || 'image/jpeg', ko ? 'ko' : 'uz');
+    const transcript = vres.text;
+    visionError = vres.error || '';
     if (transcript) {
       preview = transcript.slice(0, 400);
       cars = parseCarsFromText(transcript);
@@ -2475,7 +2478,7 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
 
   // PIPA: never echo full plates back
   cars = cars.map((c) => ({ ...c, plate: c.plate ? c.plate.replace(/[^0-9]/g, '').slice(-4) : null }));
-  return json({ ok: true, source, cars, preview, message, server_time: nowMs() });
+  return json({ ok: true, source, cars, preview, message, vision_error: visionError || undefined, server_time: nowMs() });
 }
 
 // ── main fetch ────────────────────────────────────────────────────────────────

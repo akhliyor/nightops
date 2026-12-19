@@ -3,7 +3,7 @@
     {
       "name": "api: health reports v3.0.0",
       "ok": true,
-      "detail": "{'ok': True, 'version': '3.0.0', 'name': 'NightOps', 'ts': 1797684427046}"
+      "detail": "{'ok': True, 'version': '3.0.0', 'name': 'NightOps', 'ts': 1797684777654}"
     },
     {
       "name": "api: 5 free worker slots enforced (6th blocked slot_limit)",
@@ -13,12 +13,12 @@
     {
       "name": "api: share-bonus unlocks +3 bonus slots (5 → 8)",
       "ok": true,
-      "detail": "{'ok': True, 'newly_granted': True, 'bonus_slots': 3, 'max_workers': 8, 'worker_count': 5, 'referral_code': '44AC1A74'}"
+      "detail": "{'ok': True, 'newly_granted': True, 'bonus_slots': 3, 'max_workers': 8, 'worker_count': 5, 'referral_code': '19832319'}"
     },
     {
       "name": "api: share-bonus is idempotent (no double grant)",
       "ok": true,
-      "detail": "{'ok': True, 'newly_granted': False, 'bonus_slots': 3, 'max_workers': 8, 'worker_count': 5, 'referral_code': '44AC1A74'}"
+      "detail": "{'ok': True, 'newly_granted': False, 'bonus_slots': 3, 'max_workers': 8, 'worker_count': 5, 'referral_code': '19832319'}"
     },
     {
       "name": "api: 6th worker joins after +3 bonus slots",
@@ -53,7 +53,7 @@
     {
       "name": "api: single account identity table + link start for Google/Kakao",
       "ok": true,
-      "detail": "[{'provider': 'telegram', 'provider_user_id': '5789588495', 'email': None, 'display_name': 'QA', 'created_at': 1797684434010}] / https://nightops.useclasspilot.com/api/auth/google?from=http"
+      "detail": "[{'provider': 'telegram', 'provider_user_id': '3828319058', 'email': None, 'display_name': 'QA', 'created_at': 1797684784631}] / https://nightops.useclasspilot.com/api/auth/google?from=http"
     },
     {
       "name": "desktop: landing zero overflow",
@@ -143,22 +143,22 @@
     {
       "name": "desktop: PDF printable report opens with report content + saves to PDF",
       "ok": true,
-      "detail": "222425 bytes"
+      "detail": "222423 bytes"
     },
     {
       "name": "desktop: weekly report URLs wired (xlsx + hwpx)",
       "ok": true,
-      "detail": "/api/reports/weekly.xlsx?token=tk_3f9940189481612922c07eec73"
+      "detail": "/api/reports/weekly.xlsx?token=tk_74b8777b2a196f128e3941e696"
     },
     {
       "name": "desktop: monthly report URLs wired (xlsx + hwpx)",
       "ok": true,
-      "detail": "/api/reports/monthly.xlsx?token=tk_3f9940189481612922c07eec7"
+      "detail": "/api/reports/monthly.xlsx?token=tk_74b8777b2a196f128e3941e69"
     },
     {
       "name": "desktop: manager NightOps AI responds grounded in live data",
       "ok": true,
-      "detail": "팀장님, 오늘은 5대의 차가 작업 대기 중입니다. 작업이 시작된 차는 아직 없으며, 작업자 팀장님은 5개의 작업을 처리해야 합니다. 평균 작업 "
+      "detail": "Bugun ishchilar 0 ta mashina qildi, umumiy 5 ta mashina bor. Hech qanday muammo "
     },
     {
       "name": "desktop: AI upload extracts cars from CSV",
@@ -228,7 +228,7 @@
     {
       "name": "mobile: NightOps AI answers worker next-car question",
       "ok": true,
-      "detail": "Keyingi mashina B5 qavat, B19 ustuni, 7000 plitkali avtomobildir. work"
+      "detail": "Keyingi mashina B5 qavat, B19 ustuni, 7000 raqami bilan. workers-ai"
     },
     {
       "name": "mobile: NightOps AI reroute action from named pillar applied",
