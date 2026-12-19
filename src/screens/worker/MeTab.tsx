@@ -145,7 +145,7 @@ export function MeTab() {
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.4</span>
+        <span>NightOps v3.0.6</span>
         <button className="tap-text font-semibold underline underline-offset-2" data-testid="me-leave" onClick={() => setLeaveOpen(true)}>{t('me.leave')}</button>
       </div>
 

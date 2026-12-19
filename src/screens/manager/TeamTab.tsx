@@ -349,11 +349,11 @@ export function TeamTab() {
           )}
           <button type="button" className="btn-quiet !min-h-[44px] !px-3" onClick={() => shiftReportDay(1)} aria-label={lang === 'ko' ? '다음 기간' : 'Keyingi davr'}><ChevronRight size={14} /></button>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <a
             className="btn-primary whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
             data-testid="report-xlsx"
-            href={reportUrl(session.token, reportKind, 'xlsx', reportPeriod)}
+            href={reportUrl(session.token, reportKind, 'xlsx', reportPeriod, false, lang)}
             download
             onClick={() => showToast(t('team.report_ready'))}
           >
@@ -362,21 +362,30 @@ export function TeamTab() {
           <a
             className="btn-primary whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
             data-testid="report-hwpx"
-            href={reportUrl(session.token, reportKind, 'hwpx', reportPeriod)}
+            href={reportUrl(session.token, reportKind, 'hwpx', reportPeriod, false, lang)}
             download
             onClick={() => showToast(t('team.report_ready'))}
           >
             <FileText size={16} /> {t('team.dl_hwpx')}
           </a>
           <a
-            className="btn-quiet whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
+            className="btn-primary whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
             data-testid="report-pdf"
-            href={reportUrl(session.token, reportKind, 'html', reportPeriod, true)}
+            href={reportUrl(session.token, reportKind, 'pdf', reportPeriod, false, lang)}
+            download
+            onClick={() => showToast(t('team.report_ready'))}
+          >
+            <FileText size={16} /> {t('team.dl_pdf')}
+          </a>
+          <a
+            className="btn-quiet whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
+            data-testid="report-print"
+            href={reportUrl(session.token, reportKind, 'html', reportPeriod, true, lang)}
             target="_blank"
             rel="noreferrer"
             onClick={() => showToast(t('team.report_ready'))}
           >
-            <Printer size={16} /> {t('team.dl_pdf')}
+            <Printer size={16} /> {t('team.dl_print')}
           </a>
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-[10.5px] text-ink3"><CalendarDays size={12} /> {reportKind === 'daily' ? reportPeriod : reportKind === 'weekly' ? `${reportPeriod} – ${addDaysISO(reportPeriod, 6)}` : reportPeriod}</p>
@@ -577,7 +586,7 @@ export function TeamTab() {
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.4</span>
+        <span>NightOps v3.0.6</span>
         <button className="font-semibold underline underline-offset-2" onClick={copyCsv}>{t('team.export_csv')}</button>
       </div>
 

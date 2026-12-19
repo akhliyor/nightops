@@ -1,6 +1,6 @@
 {
  "url": "https://nightops.useclasspilot.com",
- "timestamp": "2026-12-19 23:43:43",
+ "timestamp": "2026-12-20 00:29:27",
  "shots": [
   "/workspace/downloads/nightops-v304-audit/v304-landing-320-dark.png",
   "/workspace/downloads/nightops-v304-audit/v304-landing-768-dark.png",
@@ -179,7 +179,7 @@
    "model": "upstage:solar-pro-4",
    "fallback": false,
    "conversation_id": true,
-   "reply": "Hozirgi ish joriy: B5 qavat, A04 pillora — 4483 (BMW 5, qora). U scratch_caution (tirnalish) bilan belgilangan, sekin ishlash kerak. Keyingi"
+   "reply": "현재 진행 중인 차량은 B5층 A04 기둥의 4483번입니다. scratch_caution 태그가 있어 기스 주의하며 천천히 작업하세요. 다음 차량은 B5층 B19 기둥의 7000번(Grandeur, 흰색, wax 작업)입니다. 사진이나 추가 정보가 "
   },
   "aiPhoto": {
    "model": "gemini:gemini-3.5-flash-lite",
@@ -187,7 +187,7 @@
    "action_type": "save_car",
    "plate": "7000",
    "model_car": "BMW 5",
-   "color": "BLACK",
+   "color": "Black",
    "size_class": "sedan",
    "floor": "B5",
    "pillar": "A04",
@@ -209,7 +209,7 @@
   "aiManagerText": {
    "model": "upstage:solar-pro-4",
    "fallback": false,
-   "reply": "2026-12-19 (금) 해운대 두산위브더제니스 B5/B4 층 작업 현황입니다.\n\n■ 현재 상태: dispatched (작업 시작 전, 전체 5대 대기 중)\n■ 담당: 팀장님 (온라인, 오늘 0대 완료)\n\n■ 오늘 배정 목록 (순서대로)\n1) B5-"
+   "reply": "팀장님, 2026-12-20 오늘 현황 요약입니다.\n\n- 현재 상태: 교대 dispatched, 총 5대 배정 (팀장님 담당).\n- 진행 현황: 아직 시작 전(queued), 현재 첫 번째 작업 대기 중.\n- 대기열 순서:\n  1) B5 A04 448"
   },
   "clsManager": 0.0954662398057056,
   "assets": {

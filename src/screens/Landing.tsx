@@ -12,6 +12,10 @@ import { cls } from '../lib/utils';
 
 const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : uz);
 
+// footer rows keep the 44px tap target while the label sits flush on the column edge
+const footerItem = 'tap inline-flex min-h-[44px] w-full items-center justify-start text-left';
+const footerLink = 'tap inline-flex min-h-[44px] items-center justify-start text-left';
+
 /* ── landing copy (KO / UZ inline, zero personal data) ───────────────────── */
 export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signup') => void; onDemo: (role: 'worker' | 'manager') => void }) {
   const { lang } = useApp();
@@ -334,7 +338,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
 
       {/* ── footer ── */}
       <footer className="mt-12 border-t border-hairline bg-card">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-9 sm:px-6 md:grid-cols-[1.1fr_1.4fr]">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-9 sm:px-6 lg:grid-cols-[1.1fr_1.4fr]">
           <div>
             <BrandMark size={34} sub={T(lang, '지하 세차 현장 OS', 'Yer osti avtoyuvish OS')} />
             <p className="t-secondary pretty mt-3 max-w-[360px] text-ink2">
@@ -345,31 +349,33 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
               <span className="chip chip-grey"><MapPin size={12} /> Busan · Korea</span>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-6 text-[13px] sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 text-[13px] md:grid-cols-3">
             <div>
               <p className="t-micro text-ink3">NightOps</p>
-              <div className="mt-2 flex flex-col items-start gap-2 text-ink2">
-                <a href="#features" className="tap">{T(lang, '기능', 'Imkoniyatlar')}</a>
-                <a href="#bots" className="tap">Telegram Bot</a>
-                <a href="#teams" className="tap">{T(lang, '건물·팀', 'Binolar va jamoalar')}</a>
+              <div className="mt-1 flex flex-col text-ink2">
+                <a href="#features" className={footerItem}>{T(lang, '기능', 'Imkoniyatlar')}</a>
+                <a href="#bots" className={footerItem}>Telegram Bot</a>
+                <a href="#teams" className={footerItem}>{T(lang, '건물·팀', 'Binolar va jamoalar')}</a>
               </div>
             </div>
             <div>
               <p className="t-micro text-ink3">{T(lang, '시작하기', 'Boshlash')}</p>
-              <div className="mt-2 flex flex-col items-start gap-2 text-ink2">
-                <button type="button" onClick={() => onStart('signup')} className="tap-text">{T(lang, '무료 시작', 'Bepul boshlash')}</button>
-                <button type="button" onClick={() => onStart('signin')} className="tap-text">{T(lang, '로그인', 'Kirish')}</button>
-                <button type="button" onClick={() => onDemo('manager')} className="tap-text">{T(lang, '팀장님 데모', 'Menejer demo')}</button>
+              <div className="mt-1 flex flex-col text-ink2">
+                <button type="button" onClick={() => onStart('signup')} className={footerItem}>{T(lang, '무료 시작', 'Bepul boshlash')}</button>
+                <button type="button" onClick={() => onStart('signin')} className={footerItem}>{T(lang, '로그인', 'Kirish')}</button>
+                <button type="button" onClick={() => onDemo('manager')} className={footerItem}>{T(lang, '팀장님 데모', 'Menejer demo')}</button>
               </div>
             </div>
-            <div>
+            <div className="col-span-2 md:col-span-1">
               <p className="t-micro text-ink3">{T(lang, '안내', 'Ma’lumot')}</p>
-              <div className="mt-2 flex flex-col gap-2 text-ink2">
+              <div className="mt-1 flex flex-col gap-2 text-ink2">
                 <span>{T(lang, '번호판은 뒤 4자리만 저장', 'Raqamning oxirgi 4 xonasi saqlanadi')}</span>
                 <span>{T(lang, '사진은 비공개 저장', 'Rasmlar yopiq saqlanadi')}</span>
                 <span>{T(lang, '데모는 체험마다 새로 시작', 'Demo har safar boshidan boshlanadi')}</span>
-                <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap-text text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
-                <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap-text text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 text-ink2">
+                <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className={`${footerLink} font-semibold text-accent underline decoration-accent/30 underline-offset-2`}>{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+                <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className={`${footerLink} font-semibold text-accent underline decoration-accent/30 underline-offset-2`}>{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
               </div>
             </div>
           </div>

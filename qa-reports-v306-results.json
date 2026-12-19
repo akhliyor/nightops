@@ -1,0 +1,361 @@
+{
+ "url": "https://nightops.useclasspilot.com",
+ "timestamp": "2026-12-20 00:28:23",
+ "checks": [
+  {
+   "name": "demo: manager onboard succeeds with seeded data",
+   "ok": true,
+   "detail": "200"
+  },
+  {
+   "name": "demo: onboard stays fast (< 15s)",
+   "ok": true,
+   "detail": "3.19s"
+  },
+  {
+   "name": "demo: today shift stays the active 5-car shift",
+   "ok": true,
+   "detail": "2026-12-20 5 jobs"
+  },
+  {
+   "name": "demo: 30-day history seeded (>= 25 days) and month totals >= 600 cars",
+   "ok": true,
+   "detail": "days=28 month={'days': 18, 'cars': 613, 'done': 572, 'avg_sec': 763, 'hours': 121.4}"
+  },
+  {
+   "name": "demo: attendance & payroll settings seeded",
+   "ok": true,
+   "detail": "att=18 settings={'monthly_rate': 3000000, 'daily_rate': 120000}"
+  },
+  {
+   "name": "demo daily = 5 cars (today active shift)",
+   "ok": true,
+   "detail": "{'cars': 5, 'done': 0, 'remaining': 5, 'avg': '— daq', 'status': 200, 'html': '<!doctype html><html lang=\"uz\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\\n<title>NightOps Kunlik operatsion hisobot 2026-12-20</title>\\n<style>\\n  :root { --ink:#0f1"
+  },
+  {
+   "name": "demo weekly >= 150 cars and distinct from daily",
+   "ok": true,
+   "detail": "221"
+  },
+  {
+   "name": "demo monthly >= 600 cars and distinct from weekly/daily",
+   "ok": true,
+   "detail": "613"
+  },
+  {
+   "name": "weekly report has Daily breakdown table whose rows sum to the weekly total",
+   "ok": true,
+   "detail": "rows=7 sum=221"
+  },
+  {
+   "name": "monthly report has Daily breakdown table summing to monthly total",
+   "ok": true,
+   "detail": "rows=18 sum=613"
+  },
+  {
+   "name": "monthly report has Weekly breakdown table summing to monthly total",
+   "ok": true,
+   "detail": "rows=3 sum=613"
+  },
+  {
+   "name": "daily report has no period breakdown tables",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "uz report: Uzbek title & labels (no Korean UI text)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "uz report toolbar: Back + Download PDF + Print present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "report HTML Download PDF link points at real .pdf endpoint with lang=uz",
+   "ok": true,
+   "detail": "/api/reports/weekly.pdf?token=tk_0852bb889733a553218de42399d3a243b293abd2&week=2026-12-14&lang=uz"
+  },
+  {
+   "name": "ko report: Korean title & labels when lang=ko",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pdf daily/uz: 200 application/pdf attachment + valid %PDF- bytes",
+   "ok": true,
+   "detail": "application/pdf | attachment; filename=\"nightops-report-daily-2026-12-20.pdf\" | 231348B"
+  },
+  {
+   "name": "pdf daily/uz: embedded Korean/Uzbek text renders & breakdown table present",
+   "ok": true,
+   "detail": "pages=1 text_len=1068"
+  },
+  {
+   "name": "pdf daily/ko: embedded Korean/Uzbek text renders & breakdown table present",
+   "ok": true,
+   "detail": "pages=1 text_len=632"
+  },
+  {
+   "name": "daily: xlsx + hwpx still valid (PK zip)",
+   "ok": true,
+   "detail": "25291/120696"
+  },
+  {
+   "name": "pdf weekly/uz: embedded Korean/Uzbek text renders & breakdown table present",
+   "ok": true,
+   "detail": "pages=3 text_len=1434"
+  },
+  {
+   "name": "pdf weekly/ko: embedded Korean/Uzbek text renders & breakdown table present",
+   "ok": true,
+   "detail": "pages=3 text_len=978"
+  },
+  {
+   "name": "weekly: xlsx + hwpx still valid (PK zip)",
+   "ok": true,
+   "detail": "192693/524290"
+  },
+  {
+   "name": "pdf monthly/uz: embedded Korean/Uzbek text renders & breakdown table present",
+   "ok": true,
+   "detail": "pages=4 text_len=1537"
+  },
+  {
+   "name": "pdf monthly/ko: embedded Korean/Uzbek text renders & breakdown table present",
+   "ok": true,
+   "detail": "pages=4 text_len=1206"
+  },
+  {
+   "name": "monthly: xlsx + hwpx still valid (PK zip)",
+   "ok": true,
+   "detail": "495400/636215"
+  },
+  {
+   "name": "demo worker session: weekly >= 150 & monthly >= 600",
+   "ok": true,
+   "detail": "w=221 m=613"
+  },
+  {
+   "name": "real daily: only today shift",
+   "ok": true,
+   "detail": "2/2 vs {'cars': 2, 'done': 2}"
+  },
+  {
+   "name": "real weekly: aggregates ALL shifts/jobs/issues in Mon–Sun week",
+   "ok": true,
+   "detail": "got 6/5/1 expected {'cars': 6, 'done': 5, 'issues': 0, 'days': 2} rem=1"
+  },
+  {
+   "name": "real weekly: Daily breakdown rows cover each shift day in the week & sum matches",
+   "ok": true,
+   "detail": "rows=2 sum=6"
+  },
+  {
+   "name": "real weekly: issues aggregated across all week shifts",
+   "ok": true,
+   "detail": "got 0 expected 0"
+  },
+  {
+   "name": "real weekly: attendance logs aggregated across the whole week (Davr davomati)",
+   "ok": true,
+   "detail": "got (1, 1, 0) expected (1, 1, 0)"
+  },
+  {
+   "name": "real monthly: aggregates ALL shifts/jobs/issues in the month",
+   "ok": true,
+   "detail": "got 10/7/3 expected {'cars': 10, 'done': 7, 'issues': 1, 'days': 3}"
+  },
+  {
+   "name": "real monthly: Daily + Weekly breakdown tables sum to monthly total",
+   "ok": true,
+   "detail": "daily=10/3 weekly=10/2"
+  },
+  {
+   "name": "real monthly: issues aggregated across all month shifts",
+   "ok": true,
+   "detail": "got 1 expected 1"
+  },
+  {
+   "name": "real monthly: attendance logs aggregated across the month",
+   "ok": true,
+   "detail": "got (2, 1, 0) expected (2, 1, 0)"
+  },
+  {
+   "name": "ui 390: TeamTab reports card has Daily/Weekly/Monthly + Excel/HWPX/PDF/Print",
+   "ok": true,
+   "detail": "3 | /api/reports/daily.pdf?token=tk_dfcfe366505a04408f231103981720bbc14f3a54&date=20 | /api/reports/daily.html?token=tk_dfcfe366505a04408f231103981720bbc14f3a54&date=2"
+  },
+  {
+   "name": "ui 390: monthly PDF link carries month=2026-12 & lang=uz",
+   "ok": true,
+   "detail": "/api/reports/monthly.pdf?token=tk_dfcfe366505a04408f231103981720bbc14f3a54&month=2026-12&lang=uz"
+  },
+  {
+   "name": "ui 390: report page toolbar shows Back + Download PDF + Print, Uzbek title & breakdown tables",
+   "ok": true,
+   "detail": "NightOps Oylik operatsion hisobot | True"
+  },
+  {
+   "name": "ui 390: Download PDF button downloads real .pdf file",
+   "ok": true,
+   "detail": "nightops-report-monthly-2026-12.pdf 244758B"
+  },
+  {
+   "name": "ui 390: ← Back returns to the app (root URL)",
+   "ok": true,
+   "detail": "https://nightops.useclasspilot.com/"
+  },
+  {
+   "name": "ui 390: zero console/page errors on Team tab & report page",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "ui 1440: TeamTab reports card has Daily/Weekly/Monthly + Excel/HWPX/PDF/Print",
+   "ok": true,
+   "detail": "3 | /api/reports/daily.pdf?token=tk_dc5ad01500e81e342ba49d5a5e64738ed70fd316&date=20 | /api/reports/daily.html?token=tk_dc5ad01500e81e342ba49d5a5e64738ed70fd316&date=2"
+  },
+  {
+   "name": "ui 1440: monthly PDF link carries month=2026-12 & lang=uz",
+   "ok": true,
+   "detail": "/api/reports/monthly.pdf?token=tk_dc5ad01500e81e342ba49d5a5e64738ed70fd316&month=2026-12&lang=uz"
+  },
+  {
+   "name": "ui 1440: report page toolbar shows Back + Download PDF + Print, Uzbek title & breakdown tables",
+   "ok": true,
+   "detail": "NightOps Oylik operatsion hisobot | True"
+  },
+  {
+   "name": "ui 1440: Download PDF button downloads real .pdf file",
+   "ok": true,
+   "detail": "nightops-report-monthly-2026-12.pdf 244750B"
+  },
+  {
+   "name": "ui 1440: ← Back returns to the app (root URL)",
+   "ok": true,
+   "detail": "https://nightops.useclasspilot.com/"
+  },
+  {
+   "name": "ui 1440: zero console/page errors on Team tab & report page",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "results": {
+  "demoOnboardSeconds": 3.19,
+  "demoShift": "2026-12-20",
+  "demoReports": {
+   "daily": {
+    "cars": 5,
+    "done": 0,
+    "remaining": 5,
+    "avg": "— daq",
+    "status": 200
+   },
+   "weekly": {
+    "cars": 221,
+    "done": 201,
+    "remaining": 20,
+    "avg": "12.7 daq",
+    "status": 200
+   },
+   "monthly": {
+    "cars": 613,
+    "done": 572,
+    "remaining": 41,
+    "avg": "12.7 daq",
+    "status": 200
+   }
+  },
+  "pdf": {
+   "daily-uz": {
+    "status": 200,
+    "ct": "application/pdf",
+    "cd": "attachment; filename=\"nightops-report-daily-2026-12-20.pdf\"",
+    "bytes": 231348,
+    "pages": 1
+   },
+   "daily-ko": {
+    "status": 200,
+    "ct": "application/pdf",
+    "cd": "attachment; filename=\"nightops-report-daily-2026-12-20.pdf\"",
+    "bytes": 231953,
+    "pages": 1
+   },
+   "weekly-uz": {
+    "status": 200,
+    "ct": "application/pdf",
+    "cd": "attachment; filename=\"nightops-report-weekly-2026-12-14.pdf\"",
+    "bytes": 241561,
+    "pages": 3
+   },
+   "weekly-ko": {
+    "status": 200,
+    "ct": "application/pdf",
+    "cd": "attachment; filename=\"nightops-report-weekly-2026-12-14.pdf\"",
+    "bytes": 242414,
+    "pages": 3
+   },
+   "monthly-uz": {
+    "status": 200,
+    "ct": "application/pdf",
+    "cd": "attachment; filename=\"nightops-report-monthly-2026-12.pdf\"",
+    "bytes": 244753,
+    "pages": 4
+   },
+   "monthly-ko": {
+    "status": 200,
+    "ct": "application/pdf",
+    "cd": "attachment; filename=\"nightops-report-monthly-2026-12.pdf\"",
+    "bytes": 245215,
+    "pages": 4
+   }
+  },
+  "realAccount": {
+   "dates": [
+    "2026-12-01",
+    "2026-12-14",
+    "2026-12-20"
+   ],
+   "specs": {
+    "2026-12-01": 4,
+    "2026-12-14": 4,
+    "2026-12-20": 2
+   },
+   "expected": {
+    "daily": {
+     "cars": 2,
+     "done": 2
+    },
+    "weekly": {
+     "cars": 6,
+     "done": 5,
+     "issues": 0,
+     "days": 2
+    },
+    "monthly": {
+     "cars": 10,
+     "done": 7,
+     "issues": 1,
+     "days": 3
+    }
+   }
+  }
+ },
+ "screenshots": [
+  "/workspace/downloads/nightops-report-monthly-uz.png",
+  "/workspace/downloads/nightops-report-monthly-uz.pdf",
+  "/workspace/downloads/nightops-reports-team-390.png",
+  "/workspace/downloads/nightops-report-monthly-uz-390.png",
+  "/workspace/downloads/nightops-reports-team-1440.png",
+  "/workspace/downloads/nightops-report-monthly-uz-1440.png"
+ ],
+ "errors": [],
+ "summary": {
+  "passed": 48,
+  "failed": 0,
+  "total": 48
+ }
+}

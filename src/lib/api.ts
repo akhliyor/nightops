@@ -207,9 +207,9 @@ export async function aiConversationApi(token: string, id: string): Promise<{ ok
   return api(`/ai/conversations/${encodeURIComponent(id)}`, { token });
 }
 
-export function reportUrl(token: string, kind: 'daily' | 'weekly' | 'monthly', ext: 'xlsx' | 'hwpx' | 'html', period: string, autoprint = false): string {
+export function reportUrl(token: string, kind: 'daily' | 'weekly' | 'monthly', ext: 'xlsx' | 'hwpx' | 'html' | 'pdf', period: string, autoprint = false, lang: string = 'uz'): string {
   const q = kind === 'daily' ? `date=${encodeURIComponent(period)}` : kind === 'weekly' ? `week=${encodeURIComponent(period)}` : `month=${encodeURIComponent(period)}`;
-  return `/api/reports/${kind}.${ext}?token=${encodeURIComponent(token)}&${q}${autoprint ? '&autoprint=1' : ''}`;
+  return `/api/reports/${kind}.${ext}?token=${encodeURIComponent(token)}&${q}&lang=${lang === 'ko' ? 'ko' : 'uz'}${autoprint ? '&autoprint=1' : ''}`;
 }
 
 export async function aiExtractApi(token: string, form: FormData): Promise<{

@@ -11,7 +11,7 @@ import { glossaryTranslate, TAG_DEFS } from '../../src/shared/glossary';
 import type { BuildingMap, Job, Lang, ParsedJob, Shift, TagKey, Zone } from '../../src/shared/types';
 import { runAiChat, type AiContext, type AiAction } from './ai';
 import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, geminiExtractCars, upstageExtractCars, type ExtractedCar } from './extract';
-import { reportXlsx, reportHwpx, reportHtml, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportPayrollRow, type ReportDayRow, type ReportJobRow } from './reports';
+import { reportXlsx, reportHwpx, reportHtml, reportPdf, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportAttendanceSummary, type ReportPayrollRow, type ReportDayRow, type ReportWeekRow, type ReportSummary, type ReportJobRow, type ReportLang } from './reports';
 import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/holidays';
 import { ttsAudio, TTS_MAX_CHARS } from './tts';
 import { tgCommands, tgHelpText, tgIntent, tgLang, tgReplyKeyboard, tgRouteText, tgStatsText, tgVehicleListText, NIGHTSOPS_APP_URL, type TgLang } from './telegram-bot';
@@ -41,7 +41,7 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.4';
+const VERSION = '3.0.6';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -1333,7 +1333,7 @@ async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lan
   const building = await ensureBuilding(env, { slug: 'haeundae-zenith' }, coId);
   if (!building) return err('catalog missing', 500);
   await env.DB.prepare('INSERT INTO companies (id, name, name_ko, preset_key, is_preset, plan, settings_json, created_at) VALUES (?,?,?,?,?,?,?,?)')
-    .bind(coId, 'NightOps Demo Crew', 'NightOps 데모팀', 'demo', 0, 'pilot', '{}', nowMs()).run();
+    .bind(coId, 'NightOps Demo Crew', 'NightOps 데모팀', 'demo', 0, 'pilot', JSON.stringify({ payroll: { monthly_rate: 3000000, daily_rate: 120000 } }), nowMs()).run();
   await linkCompanyBuilding(env, coId, building.slug);
   await generateInviteCode(env, coId, building.slug, 'worker', 'ZEN');
 
@@ -1372,8 +1372,100 @@ async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lan
   };
   await seedMsg('drop', '5층 D12 9090 기스주의 — 천천히 작업해 주세요', "5-qavat D12 9090 — tirnalish xavfi, sekin ishlang", null);
 
+  // Month-to-date + last month of completed shifts, attendance & payroll so Daily / Weekly / Monthly reports differ.
+  await seedDemoHistory(env, coId, building, sess);
+
   const demoState = await buildState(env, sess);
   return json(demoState);
+}
+
+/* ── demo history: deterministic multi-week shifts + attendance ───────────── */
+function fnv1a(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+
+const DEMO_HISTORY_MODELS = ['BMW 5', 'Grandeur', 'Kia K5', 'Sonata', 'GV80', 'Model Y', 'Kia Ray', 'Carnival', 'Santa Fe', 'Tucson'];
+const DEMO_HISTORY_TAGS = ['wax', 'interior', 'glass', 'bottom', 'wheels'];
+const DEMO_HISTORY_PILLARS = ['A01', 'A04', 'A07', 'B12', 'B19', 'C03', 'C08', 'D12', 'D16', 'E05'];
+
+async function seedDemoHistory(env: Env, companyId: string, building: BuildingMap, worker: any): Promise<void> {
+  const today = todayKST();
+  const [ty, tm] = today.split('-').map(Number);
+  const from = new Date(Date.UTC(ty, tm - 2, 1)).toISOString().slice(0, 10); // 1st of previous month
+  const yesterday = kstDateMinus(1, today);
+  const floorOrder: string[] = building.floor_order?.length ? building.floor_order : building.floors.map((f) => f.code);
+  const workerId = worker?.id || null;
+  const workerName = worker?.name || 'Crew';
+  const coTag = String(companyId).replace(/[^a-zA-Z0-9]/g, '').slice(-10);
+  const stmts: any[] = [];
+
+  const now = nowMs();
+  // Today: attendance already marked present so the daily report's attendance is not blank.
+  if (workerId) {
+    stmts.push(env.DB.prepare(
+      `INSERT OR IGNORE INTO worker_attendance (id, company_id, building_slug, session_id, worker_name, date, status, note, recorded_by, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    ).bind(`wa_demo_${coTag}_${today.replace(/-/g, '')}_${String(workerId).slice(-8)}`, companyId, building.slug, workerId, workerName, today, 'present', null, workerId, now, now));
+  }
+
+  let d = from;
+  while (d <= yesterday) {
+    const dow = new Date(`${d}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+    const off = dow === 0 || !!nightOffFor(d);
+    if (!off) {
+      const h = fnv1a('np-demo-' + d);
+      let cars = 35 + (h % 7); // 35..41 cars per night
+      if (dow === 6) cars -= 9; // Saturday lighter
+      if (dow === 5) cars -= 2; // Friday lighter
+      const ymd = d.replace(/-/g, '');
+      const shiftId = `sh_demo_${coTag}_${ymd}`;
+      const startMs = Date.parse(`${d}T12:00:00Z`); // 12:00 UTC = 21:00 KST
+      const endMs = startMs + 6 * 3600_000;
+      stmts.push(env.DB.prepare(
+        `INSERT INTO shifts (id, company_id, building_slug, date, starts_at, ends_at, status, raw_dispatch_text, floor_order_json, shift_message, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(shiftId, companyId, building.slug, d, startMs, endMs, 'closed', '', JSON.stringify(floorOrder), '', startMs, endMs));
+
+      for (let i = 0; i < cars; i++) {
+        const jh = fnv1a(`np-demo-job-${d}-${i}`);
+        const r = jh % 100;
+        const status = r < 94 ? 'done' : r < 97 ? 'issue' : r < 99 ? 'skipped' : 'cant_find';
+        const dur = 480 + (jh % 540); // 8..17 minutes per car
+        const floor = floorOrder[(jh >>> 4) % floorOrder.length] || floorOrder[0] || 'B5';
+        const pillar = DEMO_HISTORY_PILLARS[(jh >>> 3) % DEMO_HISTORY_PILLARS.length];
+        const plate = String(1000 + ((jh >>> 8) % 9000));
+        const model = DEMO_HISTORY_MODELS[(jh >>> 5) % DEMO_HISTORY_MODELS.length];
+        const tag = DEMO_HISTORY_TAGS[(jh >>> 12) % DEMO_HISTORY_TAGS.length];
+        const started = startMs + i * 11 * 60_000 + (jh % 120) * 1000;
+        const timed = status === 'done' || status === 'issue';
+        const doneAt = timed ? started + dur * 1000 : null;
+        stmts.push(env.DB.prepare(
+          `INSERT INTO jobs (id, shift_id, company_id, building_slug, floor_code, pillar_code, plate, plate_key, model_text, tags_json, note_original, note_translated_json,
+             assigned_worker_id, assigned_name, route_order, status, source, needs_review, confidence, started_at, done_at, duration_sec, client_uuid, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        ).bind(
+          `jb_demo_${coTag}_${ymd}_${String(i).padStart(2, '0')}`, shiftId, companyId, building.slug, floor, pillar, plate, plate, model,
+          JSON.stringify([tag]), null, '{}', workerId, workerName, i + 1, status, 'dispatch_parse', 0, 0.9,
+          status === 'skipped' || status === 'cant_find' ? null : started, doneAt, timed ? dur : null, null, started, doneAt || started,
+        ));
+      }
+
+      if (workerId) {
+        const ah = fnv1a('np-demo-att-' + d + String(workerId));
+        const ar = ah % 100;
+        const ast = ar < 92 ? 'present' : ar < 96 ? 'sick' : 'absent';
+        stmts.push(env.DB.prepare(
+          `INSERT OR IGNORE INTO worker_attendance (id, company_id, building_slug, session_id, worker_name, date, status, note, recorded_by, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        ).bind(`wa_demo_${coTag}_${ymd}_${String(workerId).slice(-8)}`, companyId, building.slug, workerId, workerName, d, ast, null, workerId, startMs, startMs));
+      }
+    }
+    d = kstDateMinus(-1, d);
+  }
+
+  for (const part of chunkArr(stmts, 80)) await env.DB.batch(part);
 }
 
 async function insertParsedJobs(
@@ -2480,12 +2572,18 @@ function jobToReportRow(j: Job, nameById: Map<string, string>): ReportJobRow {
   };
 }
 
-function monthDaysFromJobs(rows: Array<{ date: string; job: Job }>): ReportDayRow[] {
-  const map = new Map<string, { total: number; done: number; durSum: number; durN: number }>();
+function kstMonthLastDay(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+function buildDailyBreakdown(rows: Array<{ date: string; job: Job }>, att: AttendanceDbRow[]): ReportDayRow[] {
+  const map = new Map<string, { total: number; done: number; durSum: number; durN: number; issues: number }>();
   for (const { date, job } of rows) {
-    if (!map.has(date)) map.set(date, { total: 0, done: 0, durSum: 0, durN: 0 });
+    if (!map.has(date)) map.set(date, { total: 0, done: 0, durSum: 0, durN: 0, issues: 0 });
     const d = map.get(date)!;
     d.total++;
+    if (job.status === 'issue') d.issues++;
     if (job.status === 'done') {
       d.done++;
       if ((job.duration_sec || 0) > 0) { d.durSum += job.duration_sec!; d.durN++; }
@@ -2495,24 +2593,60 @@ function monthDaysFromJobs(rows: Array<{ date: string; job: Job }>): ReportDayRo
     date, total: d.total, done: d.done,
     avg_sec: d.durN ? Math.round(d.durSum / d.durN) : null,
     hours: Number((((d.durN ? d.durSum / d.durN : 0) * d.done) / 3600).toFixed(1)),
+    issues: d.issues,
+    present: att.filter((a) => a.date === date && a.status === 'present').length,
+    sick: att.filter((a) => a.date === date && a.status === 'sick').length,
+    absent: att.filter((a) => a.date === date && a.status === 'absent').length,
   })).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-async function buildReportBundle(env: Env, sess: any, kind: 'daily' | 'weekly' | 'monthly', period: string | null): Promise<ReportBundle | null> {
+function buildWeeklyBreakdown(rows: Array<{ date: string; job: Job }>): ReportWeekRow[] {
+  const map = new Map<string, { week_start: string; week_end: string; days: Set<string>; total: number; done: number; durSum: number; durN: number; issues: number }>();
+  for (const { date, job } of rows) {
+    const ws = kstWeekStart(date);
+    const we = kstDateMinus(-6, ws);
+    if (!map.has(ws)) map.set(ws, { week_start: ws, week_end: we, days: new Set(), total: 0, done: 0, durSum: 0, durN: 0, issues: 0 });
+    const w = map.get(ws)!;
+    w.days.add(date); w.total++;
+    if (job.status === 'issue') w.issues++;
+    if (job.status === 'done') {
+      w.done++;
+      if ((job.duration_sec || 0) > 0) { w.durSum += job.duration_sec!; w.durN++; }
+    }
+  }
+  return [...map.values()].map((w) => ({
+    week_start: w.week_start, week_end: w.week_end, days: w.days.size, total: w.total, done: w.done,
+    avg_sec: w.durN ? Math.round(w.durSum / w.durN) : null,
+    hours: Number((((w.durN ? w.durSum / w.durN : 0) * w.done) / 3600).toFixed(1)),
+    issues: w.issues,
+  })).sort((a, b) => a.week_start.localeCompare(b.week_start));
+}
+
+async function attendanceForRange(env: Env, sess: any, start: string, end: string): Promise<AttendanceDbRow[]> {
+  const r = await env.DB.prepare('SELECT session_id, worker_name, date, status, note, updated_at FROM worker_attendance WHERE company_id = ? AND building_slug = ? AND date >= ? AND date <= ? ORDER BY date ASC')
+    .bind(sess.company_id, sess.building_slug, start, end).all();
+  return (r.results || []).map((x: any): AttendanceDbRow => ({ session_id: x.session_id, name: x.worker_name || 'Crew', date: x.date, status: x.status, note: x.note || null, updated_at: x.updated_at }));
+}
+
+async function buildReportBundle(env: Env, sess: any, kind: 'daily' | 'weekly' | 'monthly', period: string | null, lang: ReportLang = 'ko'): Promise<ReportBundle | null> {
   const today = todayKST();
   let date: string;
   let month: string;
-  let weekEnd = today;
+  let start: string;
+  let end: string;
   if (kind === 'daily') {
     date = /^\d{4}-\d{2}-\d{2}$/.test(period || '') ? period! : today;
     month = date.slice(0, 7);
+    start = date; end = date;
   } else if (kind === 'weekly') {
-    date = kstWeekStart(/^\d{4}-\d{2}-\d{2}$/.test(period || '') ? period! : today);
-    weekEnd = kstDateMinus(-6, date);
-    month = date.slice(0, 7);
+    start = kstWeekStart(/^\d{4}-\d{2}-\d{2}$/.test(period || '') ? period! : today);
+    end = kstDateMinus(-6, start);
+    date = start; month = start.slice(0, 7);
   } else {
     month = /^\d{4}-\d{2}$/.test(period || '') ? period! : today.slice(0, 7);
-    date = today.startsWith(month) ? today : `${month}-01`;
+    start = `${month}-01`;
+    end = kstMonthLastDay(month);
+    date = today.startsWith(month) ? today : start;
   }
   const companyRow = await env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(sess.company_id).first();
   const building = await getBuilding(env, sess.building_slug);
@@ -2523,95 +2657,107 @@ async function buildReportBundle(env: Env, sess: any, kind: 'daily' | 'weekly' |
   const sessionRows: any[] = sr.results || [];
   const nameById = new Map<string, string>(sessionRows.map((s: any) => [s.id, s.name || 'Crew']));
 
-  // Daily jobs: the shift for the requested date (fallback: latest shift)
-  let shiftRow = await env.DB.prepare('SELECT * FROM shifts WHERE company_id = ? AND building_slug = ? AND date = ? ORDER BY created_at DESC LIMIT 1')
-    .bind(sess.company_id, sess.building_slug, date).first();
-  if (!shiftRow) shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
-  let dailyJobs: Job[] = [];
-  if (shiftRow) {
-    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
-      .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
-    dailyJobs = visibleJobsFor((jr.results || []).map(rowToJob), sess);
-  }
-
-  // Monthly jobs across all shifts whose date is in the month
-  const mr = await env.DB.prepare(
-    `SELECT s.date AS sdate, j.* FROM shifts s JOIN jobs j ON j.shift_id = s.id AND j.company_id = s.company_id AND j.building_slug = s.building_slug
-      WHERE s.company_id = ? AND s.building_slug = ? AND s.date LIKE ? ORDER BY s.date ASC, j.route_order ASC LIMIT 800`,
-  ).bind(sess.company_id, sess.building_slug, `${month}-%`).all();
-  const monthPairs: Array<{ date: string; job: Job }> = (mr.results || [])[0] ? (mr.results as any[]).map((r: any) => ({ date: r.sdate || date, job: rowToJob(r) })) : [];
-  let monthJobs = monthPairs.map((p) => p.job);
-  if (!seesAllJobs(sess)) monthJobs = visibleJobsFor(monthJobs, sess);
-  // Make sure today's daily jobs are part of the month numbers
-  if (dailyJobs.length && shiftRow && (shiftRow.date || date).startsWith(month) && !monthJobs.length) {
-    const sd = shiftRow.date || date;
-    monthPairs.push(...dailyJobs.map((j) => ({ date: sd, job: j })));
-    monthJobs = dailyJobs;
-  }
-
-  // Weekly jobs: all shifts whose date is in the Mon–Sun week
-  let weekPairs: Array<{ date: string; job: Job }> = [];
-  if (kind === 'weekly') {
-    const wr = await env.DB.prepare(
-      `SELECT s.date AS sdate, j.* FROM shifts s JOIN jobs j ON j.shift_id = s.id AND j.company_id = s.company_id AND j.building_slug = s.building_slug
-        WHERE s.company_id = ? AND s.building_slug = ? AND s.date >= ? AND s.date <= ? ORDER BY s.date ASC, j.route_order ASC LIMIT 500`,
-    ).bind(sess.company_id, sess.building_slug, date, weekEnd).all();
-    let wkJobs = (wr.results || []).map((r: any) => rowToJob(r));
-    const wkRows: Array<{ date: string; job: Job }> = (wr.results || []).map((r: any) => ({ date: r.sdate || date, job: rowToJob(r) }));
-    if (!seesAllJobs(sess)) {
-      const allowed = new Set(visibleJobsFor<Job>(wkJobs, sess).map((j) => j.id));
-      weekPairs = wkRows.filter((p) => allowed.has(p.job.id));
-    } else {
-      weekPairs = wkRows;
+  // Period jobs — daily: that day's shift; weekly/monthly: EVERY shift in the whole range.
+  let shiftRow: any = null;
+  let periodPairs: Array<{ date: string; job: Job }> = [];
+  if (kind === 'daily') {
+    shiftRow = await env.DB.prepare('SELECT * FROM shifts WHERE company_id = ? AND building_slug = ? AND date = ? ORDER BY created_at DESC LIMIT 1')
+      .bind(sess.company_id, sess.building_slug, date).first();
+    if (!shiftRow && date === today) shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
+    if (shiftRow) {
+      const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+        .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+      const jobs = visibleJobsFor<Job>((jr.results || []).map(rowToJob), sess);
+      periodPairs = jobs.map((j) => ({ date: String(shiftRow.date || date), job: j }));
     }
-    void wkJobs;
+  } else {
+    const r = await env.DB.prepare(
+      `SELECT s.date AS sdate, j.* FROM shifts s JOIN jobs j ON j.shift_id = s.id AND j.company_id = s.company_id AND j.building_slug = s.building_slug
+        WHERE s.company_id = ? AND s.building_slug = ? AND s.date >= ? AND s.date <= ? ORDER BY s.date ASC, j.route_order ASC LIMIT 2500`,
+    ).bind(sess.company_id, sess.building_slug, start, end).all();
+    let pairs: Array<{ date: string; job: Job }> = ((r.results as any[]) || []).map((x: any) => ({ date: String(x.sdate || start), job: rowToJob(x) }));
+    if (!seesAllJobs(sess)) {
+      const allowed = new Set(visibleJobsFor<Job>(pairs.map((p) => p.job), sess).map((j) => j.id));
+      pairs = pairs.filter((p) => allowed.has(p.job.id));
+    }
+    periodPairs = pairs;
+    if (kind === 'weekly') {
+      shiftRow = await env.DB.prepare('SELECT * FROM shifts WHERE company_id = ? AND building_slug = ? AND date = ? ORDER BY created_at DESC LIMIT 1')
+        .bind(sess.company_id, sess.building_slug, date).first();
+    }
   }
-  const targetPairs: Array<{ date: string; job: Job }> = kind === 'weekly'
-    ? weekPairs
-    : kind === 'monthly'
-      ? monthPairs
-      : dailyJobs.map((j) => ({ date: shiftRow?.date || date, job: j }));
-  const targetJobs: Job[] = targetPairs.map((p) => p.job);
+  const targetPairs = periodPairs;
+  const targetJobs = targetPairs.map((p) => p.job);
 
-  const attendanceAll = await attendanceFor(env, sess, month);
-  const attDate = kind === 'monthly' ? date : kind === 'weekly' ? weekEnd : date;
-  const attendance_today: ReportAttendanceRow[] = sessionRows.filter((s) => s.role === 'worker').map((s) => {
-    const rec = attendanceAll.find((a) => a.session_id === s.id && a.date === attDate);
-    return { session_id: s.id, name: s.name || 'Crew', date: attDate, status: (rec?.status || 'none') as any, note: rec?.note || null };
-  });
-  const attendance_month: ReportAttendanceRow[] = attendanceAll.map((a) => ({ session_id: a.session_id, name: a.name, date: a.date, status: a.status as any, note: a.note }));
+  // Attendance: full range for the report + calendar month for payroll deductions.
+  const attMonth = await attendanceFor(env, sess, month);
+  const attRange = kind === 'monthly' ? attMonth : kind === 'daily' ? await attendanceForRange(env, sess, date, date) : await attendanceForRange(env, sess, start, end);
+  const attendance_month: ReportAttendanceRow[] = attMonth.map((a) => ({ session_id: a.session_id, name: a.name, date: a.date, status: a.status as any, note: a.note }));
+  const attendance_range: ReportAttendanceRow[] = attRange.map((a) => ({ session_id: a.session_id, name: a.name, date: a.date, status: a.status as any, note: a.note }));
   const workerSessions = sessionRows.filter((s) => s.role === 'worker');
-  const payroll = payrollRows(workerSessions.map((w) => ({ id: w.id, name: w.name || 'Crew' })), attendanceAll, month, settings.payroll);
+  // Demo sessions that started as a manager have no worker sessions — the demo crew row is the session itself.
+  const crewRows = workerSessions.length ? workerSessions : (sess.demo ? sessionRows : []);
+  const attendance_today: ReportAttendanceRow[] = crewRows.map((s) => {
+    const rec = attRange.find((a) => a.session_id === s.id && a.date === date);
+    return { session_id: s.id, name: s.name || 'Crew', date, status: (rec?.status || 'none') as any, note: rec?.note || null };
+  });
+  const attendance_summary: ReportAttendanceSummary[] = crewRows.map((w) => {
+    const rows = attRange.filter((a) => a.session_id === w.id);
+    return {
+      session_id: w.id, name: w.name || 'Crew',
+      present_days: rows.filter((a) => a.status === 'present').length,
+      sick_days: rows.filter((a) => a.status === 'sick').length,
+      absent_days: rows.filter((a) => a.status === 'absent').length,
+      recorded_days: rows.length,
+    };
+  });
+  const payroll = payrollRows(crewRows.map((w) => ({ id: w.id, name: w.name || 'Crew' })), attMonth, month, settings.payroll);
 
-  const workers_today = sessionRows.map((s) => workerRowFromJobs(s, targetJobs));
-  const workers_month = sessionRows.map((s) => workerRowFromJobs(s, kind === 'daily' ? monthJobs : targetJobs));
-  const monthDays = monthDaysFromJobs(kind === 'daily' ? monthPairs : targetPairs);
-  const monthTotals = {
-    days: monthDays.length,
-    cars: monthDays.reduce((a, d) => a + d.total, 0),
-    done: monthDays.reduce((a, d) => a + d.done, 0),
-    avg_sec: (() => { const ds = monthDays.map((d) => d.avg_sec).filter(Boolean) as number[]; return ds.length ? Math.round(ds.reduce((a, b) => a + b, 0) / ds.length) : null; })(),
-    hours: Number(monthDays.reduce((a, d) => a + d.hours, 0).toFixed(1)),
+  // Breakdowns (daily rows for weekly + monthly reports; weekly rows for monthly reports)
+  const daily_breakdown = buildDailyBreakdown(targetPairs, attRange);
+  const weekly_breakdown = buildWeeklyBreakdown(targetPairs);
+  const doneJobs = targetJobs.filter((j) => j.status === 'done');
+  const doneDurs = doneJobs.map((j) => j.duration_sec || 0).filter((d) => d > 0);
+  const summary: ReportSummary = {
+    cars: targetJobs.length,
+    done: doneJobs.length,
+    remaining: Math.max(0, targetJobs.length - doneJobs.length),
+    avg_sec: doneDurs.length ? Math.round(doneDurs.reduce((a, b) => a + b, 0) / doneDurs.length) : null,
+    hours: Number((doneDurs.reduce((a, b) => a + b, 0) / 3600).toFixed(1)),
+    issues: targetJobs.filter((j) => j.status === 'issue').length,
+    days: daily_breakdown.length,
   };
 
+  const workers_period = sessionRows.map((s) => workerRowFromJobs(s, targetJobs));
+  const floors_period = floorRowsFromJobs(targetJobs);
+  const monthDays = daily_breakdown;
+  const monthTotals = { days: summary.days, cars: summary.cars, done: summary.done, avg_sec: summary.avg_sec, hours: summary.hours };
+
   const upcoming = upcomingHolidays(date, 2);
-  let holiday_note: string | null = null;
   const offToday = nightOffFor(date);
-  if (offToday) holiday_note = `${offToday.name_ko}(${offToday.date}) 전날 — 오늘 밤(${offToday.night_off_date}) 야간 휴무`;
-  else if (upcoming.length) holiday_note = `${upcoming[0].date} ${upcoming[0].name_ko} → ${upcoming[0].night_off_date} 야간 휴무`;
+  let holiday_note: string | null = null;
+  if (lang === 'uz') {
+    if (offToday) holiday_note = `${offToday.name_uz} (${offToday.date}) oldingi tun — bugun kechqurun (${offToday.night_off_date}) dam olish`;
+    else if (upcoming.length) holiday_note = `${upcoming[0].date} ${upcoming[0].name_uz} → ${upcoming[0].night_off_date} tuni dam olish`;
+  } else {
+    if (offToday) holiday_note = `${offToday.name_ko}(${offToday.date}) 전날 — 오늘 밤(${offToday.night_off_date}) 야간 휴무`;
+    else if (upcoming.length) holiday_note = `${upcoming[0].date} ${upcoming[0].name_ko} → ${upcoming[0].night_off_date} 야간 휴무`;
+  }
 
   const reportJobs = targetJobs.slice(0, 800);
   return {
-    kind, date, month,
+    kind, date, month, lang,
+    period_start: start, period_end: end,
     company_name: companyRow?.name || '', company_name_ko: companyRow?.name_ko || companyRow?.name || '',
     building_name: building.name_ko ? `${building.name_ko}` : building.name,
     generated_at: nowMs(),
     shift: shiftRow ? { date: shiftRow.date || date, status: shiftRow.status, starts_at: shiftRow.starts_at || 0, ends_at: shiftRow.ends_at || 0 } : null,
     jobs: reportJobs.map((j) => jobToReportRow(j, nameById)),
-    workers_today, workers_month,
-    floors_today: floorRowsFromJobs(targetJobs), floors_month: floorRowsFromJobs(kind === 'daily' ? monthJobs : targetJobs),
-    attendance_today, attendance_month, payroll,
+    workers_today: workers_period, workers_month: workers_period, workers_period,
+    floors_today: floors_period, floors_month: floors_period, floors_period,
+    attendance_today, attendance_month, attendance_range, attendance_summary, payroll,
     month_days: monthDays, month_jobs_count: targetJobs.length, month_totals: monthTotals,
+    daily_breakdown, weekly_breakdown, summary,
     payroll_settings: settings.payroll, holiday_note,
   };
 }
@@ -2619,7 +2765,8 @@ async function buildReportBundle(env: Env, sess: any, kind: 'daily' | 'weekly' |
 async function handleReport(env: Env, kind: 'daily' | 'weekly' | 'monthly', ext: string, url: URL, sess: any): Promise<Response> {
   if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
   const period = kind === 'daily' ? url.searchParams.get('date') : kind === 'weekly' ? url.searchParams.get('week') : url.searchParams.get('month');
-  const bundle = await buildReportBundle(env, sess, kind, period);
+  const lang: ReportLang = url.searchParams.get('lang') === 'uz' ? 'uz' : 'ko';
+  const bundle = await buildReportBundle(env, sess, kind, period, lang);
   if (!bundle) return err('report data not available', 404);
   const base = kind === 'daily' ? `NightOps_Report_${bundle.date}` : kind === 'weekly' ? `NightOps_Weekly_${bundle.date}` : `NightOps_Monthly_${bundle.month}`;
   const headers: Record<string, string> = { ...cors(), 'cache-control': 'no-store' };
@@ -2631,7 +2778,16 @@ async function handleReport(env: Env, kind: 'daily' | 'weekly' | 'monthly', ext:
     const bytes = reportHwpx(bundle);
     return new Response(bytes as any, { headers: { ...headers, 'content-type': 'application/hwp+zip', 'content-disposition': `attachment; filename="${base}.hwpx"` } });
   }
+  if (ext === 'pdf') {
+    const bytes = await reportPdf(bundle);
+    const periodKey = kind === 'monthly' ? bundle.month : bundle.date;
+    const filename = `nightops-report-${kind}-${periodKey}.pdf`;
+    return new Response(bytes as any, { headers: { ...headers, 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${filename}"` } });
+  }
   if (ext === 'html') {
+    const qs = new URLSearchParams(url.searchParams);
+    qs.delete('autoprint');
+    bundle.pdf_href = `/api/reports/${kind}.pdf?${qs.toString()}`;
     return new Response(reportHtml(bundle), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
   }
   return err('unknown report format', 400);
@@ -3038,7 +3194,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       if (!(await rateLimitD1(env, `extract:${sess.id}`, 15, 60_000))) return rateLimitedResp();
       return await handleAiExtract(env, request, sess);
     }
-    const reportMatch = path.match(/^\/api\/reports\/(daily|weekly|monthly)\.(xlsx|hwpx|html)$/);
+    const reportMatch = path.match(/^\/api\/reports\/(daily|weekly|monthly)\.(xlsx|hwpx|html|pdf)$/);
     if (reportMatch && request.method === 'GET') return await handleReport(env, reportMatch[1] as any, reportMatch[2], url, sess);
     if (path === '/api/photos' && request.method === 'POST') {
       if (!(await rateLimitD1(env, `photos:${sess.id}`, 30, 60_000))) return rateLimitedResp();
