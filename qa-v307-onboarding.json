@@ -1,0 +1,21 @@
+{
+ "worker_with_code": {
+  "code_prefilled": "ZEN-4K7",
+  "name_prefilled": "Yangi Ishchi",
+  "join_cta": true,
+  "skip_btn": true,
+  "prefilled_note": true
+ },
+ "manager_direct": {
+  "company_immediate": true,
+  "role_step_hidden": true,
+  "name_step_after_building": true,
+  "role_shown_manager": true,
+  "start_cta_manager": true
+ },
+ "worker_no_code": {
+  "company_immediate": true,
+  "join_step_not_forced": true,
+  "start_cta_worker": true
+ }
+}
