@@ -148,6 +148,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Bumped on every logout. Any in-flight /api/state or /api/sync response captured
   // before the bump is ignored, so a slow response can never log the demo back in.
   const sessionGenRef = useRef(0);
+  // Bumped on every local optimistic mutation (Done / Start / size save / message …). A /api/state
+  // snapshot fetched BEFORE such a mutation must not clobber the newer optimistic UI when it lands.
+  const optimisticSeqRef = useRef(0);
   const authTokenRef = useRef<string | null>(null);
   authTokenRef.current = authToken;
   const stateRef = useRef({ shift, jobs, vehicles, photos, messages, building, workerPos, viewRole, lang, company, buildings });
@@ -196,10 +199,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (gen !== sessionGenRef.current) { try { await kvDel(snapKey(s.id)); } catch { /* ignore */ } }
   }, [lastSync]);
 
-  const applyServerState = useCallback((data: any, opts: { keepRole?: boolean; gen?: number } = {}) => {
+  const applyServerState = useCallback((data: any, opts: { keepRole?: boolean; gen?: number; minSeq?: number } = {}) => {
     if (!data?.session) return;
     // Stale response from before a logout → drop it instead of re-hydrating the dead session.
     if (opts.gen !== undefined && opts.gen !== sessionGenRef.current) return;
+    // Stale response from before a newer local optimistic mutation → keep the optimistic state.
+    if (opts.minSeq !== undefined && opts.minSeq !== optimisticSeqRef.current) return;
     const genAtApply = sessionGenRef.current;
     const s: Session = data.session;
     sessionRef.current = s;
@@ -243,9 +248,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const opsPending = await db.count('ops');
       if (silent && opsPending > 0) return;
       if (gen !== sessionGenRef.current || sessionRef.current?.id !== s.id) return;
+      const seqAtFetch = optimisticSeqRef.current;
       const data = await stateApi(s.token);
       if (gen !== sessionGenRef.current || sessionRef.current?.id !== s.id) return; // logged out mid-flight
-      applyServerState(data, { keepRole: silent, gen });
+      applyServerState(data, { keepRole: silent, gen, minSeq: seqAtFetch });
       await bumpQueue();
     } catch { /* offline: keep snapshot */ }
   }, [applyServerState, bumpQueue]);
@@ -303,8 +309,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (hadWork && remainingOps === 0 && !syncAgainRef.current) {
         setLastSync(Date.now());
         try {
+          const seqAtFetch = optimisticSeqRef.current;
           const data = await stateApi(s.token);
-          if (gen === sessionGenRef.current) applyServerState(data, { keepRole: true, gen });
+          const opsNow = await db.count('ops');
+          if (gen === sessionGenRef.current && opsNow === 0 && !syncAgainRef.current) {
+            applyServerState(data, { keepRole: true, gen, minSeq: seqAtFetch });
+          }
         } catch { /* ignore */ }
       }
       if (gen === sessionGenRef.current) setLastSync((prev) => prev ?? Date.now());
@@ -611,6 +621,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const res = await mergeApi(s.token, shiftId, { text, worker_session_id: workerSessionId ?? null });
     if (gen !== sessionGenRef.current) return { added_count: 0, unresolved: [], tail_count: 0 };
     if (Array.isArray(res?.jobs)) {
+      optimisticSeqRef.current++;
       const sorted = [...(res.jobs as Job[])].sort((a, b) => a.route_order - b.route_order);
       setJobs(sorted);
       persistSnap({ jobs: sorted });
@@ -656,6 +667,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const jobEvent = useCallback(async (jobId: string, patch: Partial<Job>, opts?: { message?: { kind: string; original_text: string; original_lang?: string } }) => {
     const now = Date.now();
+    optimisticSeqRef.current++;
     const finalPatch: Partial<Job> = { ...patch, updated_at: now };
     const curJobs = stateRef.current.jobs;
     const job = curJobs.find((j) => j.id === jobId);
@@ -707,6 +719,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const saveVehicle = useCallback(async (input: Partial<Vehicle> & { plate_display: string; plate_key?: string }): Promise<Vehicle> => {
     const now = Date.now();
+    optimisticSeqRef.current++;
     const key = plateLast4(input.plate_key || input.plate_display);
     const existing = stateRef.current.vehicles.find((v) => (input.id && v.id === input.id) || (!input.id && v.plate_key === key));
     const v: Vehicle = {
@@ -757,6 +770,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const managerReply = useCallback(async (jobId: string, text: string) => {
     const s = sessionRef.current;
     if (!s) return;
+    optimisticSeqRef.current++;
     const nextJobs = stateRef.current.jobs.map((j) => (j.id === jobId ? { ...j, manager_reply: text, updated_at: Date.now() } : j));
     setJobs(nextJobs);
     persistSnap({ jobs: nextJobs });

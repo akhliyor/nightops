@@ -44,7 +44,7 @@ export function MeTab() {
     <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-3">
       <h1 className="mb-3 text-[22px] font-extrabold tracking-[-0.03em]">{t('me.title')}</h1>
 
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-accentSoft text-[22px] font-black text-accent">
             {(myName || 'N').slice(0, 1).toUpperCase()}
@@ -69,7 +69,7 @@ export function MeTab() {
       </div>
 
       {/* appearance */}
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="t-micro text-ink3">{t('me.appearance')}</div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button type="button" data-testid="me-theme-dark" onClick={() => theme !== 'dark' && toggle()} className={`tap flex min-h-[54px] items-center justify-center gap-2 whitespace-nowrap rounded-btn border px-2 text-[13.5px] font-bold ${theme === 'dark' ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2'}`}>
@@ -81,7 +81,7 @@ export function MeTab() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="t-micro text-ink3">{t('me.language')}</div>
         <p className="t-caption mb-3 mt-0.5 text-ink2">{t('me.language_sub')}</p>
         <LangSwitch />
@@ -90,7 +90,7 @@ export function MeTab() {
       <LinkedAccounts />
 
       {/* telegram link */}
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[14px] font-extrabold"><Send size={15} className="text-route" /> {t('tg.title')}</div>
@@ -110,7 +110,7 @@ export function MeTab() {
         )}
       </div>
 
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="t-micro text-ink3">{t('me.sync')}</div>
@@ -126,7 +126,7 @@ export function MeTab() {
         </div>
       </div>
 
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="t-micro text-ink3">{t('me.role_switch')}</div>
         <p className="t-caption mb-3 mt-0.5 text-ink2">{t('me.current_role')}: {roleLabel}</p>
         <button

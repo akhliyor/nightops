@@ -160,12 +160,12 @@ export function LiveTab() {
         <div className="text-right">
           <div className="t-caption text-ink3">{activeShift.date} · {activeShift.status}</div>
           {activeShift.status !== 'closed' ? (
-            <button className="btn-quiet mt-1 !min-h-[36px] !px-3 text-[12px]" data-testid="live-close-shift" onClick={doClose} disabled={closing}>{t('live.close_shift')}</button>
+            <button className="btn-quiet mt-1 whitespace-nowrap !min-h-[36px] !px-3 text-[12px]" data-testid="live-close-shift" onClick={doClose} disabled={closing}>{t('live.close_shift')}</button>
           ) : <span className="chip chip-grey mt-1">{activeShift.status}</span>}
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.done')}</div><div className="num mt-1 text-2xl font-extrabold text-accent" data-testid="live-done">{done.length}<span className="text-[14px] font-bold text-ink3"> / {jobs.length}</span></div></div>
         <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.in_progress')}</div><div className="num mt-1 text-2xl font-extrabold text-route">{inProg.length}</div></div>
         <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.remaining')}</div><div className="num mt-1 text-2xl font-extrabold">{remaining.length}</div></div>
@@ -178,7 +178,7 @@ export function LiveTab() {
           {workers.length === 0 ? <Empty icon={<Users size={22} />} title={t('live.no_workers')} /> : (
             <div className="space-y-2">
               {workers.map((w) => (
-                <div key={w.session_id} className="card p-4" data-testid="live-worker-card">
+                <div key={w.session_id} className="card p-4 sm:p-5" data-testid="live-worker-card">
                   <div className="flex items-center gap-2">
                     <span className={cls('h-2.5 w-2.5 rounded-full', w.online ? 'bg-accent' : 'bg-ink3')} />
                     <WorkerBadge name={w.name} seed={w.session_id} size="xs" />
@@ -201,7 +201,7 @@ export function LiveTab() {
                     <button type="button" className="btn-quiet !min-h-[40px] flex-1 text-[12.5px]" data-testid={`live-msg-${w.session_id}`} onClick={() => openComposer(w, 'chat')}>
                       <MessageSquare size={14} /> {t('msg.quick_message')}
                     </button>
-                    <button type="button" className="btn-quiet !min-h-[40px] flex-1 text-[12.5px]" data-testid={`live-car-${w.session_id}`} onClick={() => openComposer(w, 'new_car')}>
+                    <button type="button" className="btn-quiet whitespace-nowrap !min-h-[40px] flex-1 !px-2 text-[12.5px]" data-testid={`live-car-${w.session_id}`} onClick={() => openComposer(w, 'new_car')}>
                       <Send size={14} /> {t('msg.quick_new_car')}
                     </button>
                   </div>
@@ -235,7 +235,7 @@ export function LiveTab() {
               <button type="button" className="btn-primary !min-h-[42px] !w-auto !px-4 !text-[13px]" data-testid="live-compose-open" onClick={() => openComposer(null, 'chat')}>
                 <MessageSquare size={14} /> {t('msg.quick_message')}
               </button>
-              <button type="button" className="btn-quiet !min-h-[42px] flex-1 text-[13px]" data-testid="live-drop-open" onClick={() => openComposer(workers[0] || null, 'new_car')}>
+              <button type="button" className="btn-quiet whitespace-nowrap !min-h-[42px] flex-1 text-[13px]" data-testid="live-drop-open" onClick={() => openComposer(workers[0] || null, 'new_car')}>
                 <Send size={14} /> {t('msg.quick_new_car')}
               </button>
             </div>
@@ -245,7 +245,7 @@ export function LiveTab() {
         <div>
           <h2 className="t-micro mb-2 text-ink3">{t('live.alerts')} {alerts.length ? `· ${alerts.length}` : ''}</h2>
           {alerts.length === 0 ? (
-            <div className="card p-4 text-[13px] text-ink2">{t('live.no_alerts')}</div>
+            <div className="card p-4 sm:p-5 text-[13px] text-ink2">{t('live.no_alerts')}</div>
           ) : (
             <div className="space-y-2">
               {alerts.map((j) => (

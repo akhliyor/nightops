@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, FileUp, Paperclip, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { Bot, Camera, FileUp, Paperclip, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { Sheet } from './ui';
 import { aiChatApi, aiExtractApi, teamApi, mergeApi } from '../lib/api';
@@ -15,6 +15,29 @@ interface ExtractResult { source: string; cars: ExtractCar[]; preview?: string; 
 let seq = 0;
 const nid = () => `m${Date.now()}_${seq++}`;
 
+/** Downscale big phone photos to a crisp <=1600px JPEG so iPhone camera uploads stay fast and under the 8 MB limit. */
+async function prepareUpload(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    if (scale >= 1 && file.size <= 6 * 1024 * 1024) return file;
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const blob: Blob | null = await new Promise((res) => canvas.toBlob((b) => res(b), 'image/jpeg', 0.86));
+    if (!blob) return file;
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 /** Floating NightOps AI — available on every tab for both Worker and Manager. */
 export function AiAssistant() {
   const { t, lang, session, viewRole, shift, mergeDispatch, refresh, showToast, online } = useApp();
@@ -29,6 +52,7 @@ export function AiAssistant() {
   const [adding, setAdding] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const isManager = viewRole === 'manager';
 
   // Persist the chat per operational session
@@ -70,7 +94,12 @@ export function AiAssistant() {
     setMessages((m) => [...m, { id: nid(), role: 'user', text: msg }]);
     setBusy(true);
     try {
-      const res = await aiChatApi(session.token, { message: msg, lang, role: viewRole });
+      // If a photo/file was just read, carry its summary along so the AI can answer questions about it.
+      const attached = extract?.cars?.length
+        ? `[Biriktirilgan roʻyxat: ${extract.cars.map((c) => `${c.floor} ${c.pillar} ${c.plate || ''}`.trim()).join(', ')}]`
+        : extract?.preview ? `[Biriktirilgan fayl: ${extract.preview.replace(/\s+/g, ' ').slice(0, 200)}]` : '';
+      const payloadMessage = attached ? `${msg}\n${attached}` : msg;
+      const res = await aiChatApi(session.token, { message: payloadMessage, lang, role: viewRole });
       let meta: string | undefined;
       if (res.action && res.action.type === 'reroute') {
         if (res.action.applied) {
@@ -97,8 +126,9 @@ export function AiAssistant() {
     setAttaching(true);
     setExtract(null);
     try {
+      const prepared = await prepareUpload(file);
       const form = new FormData();
-      form.append('file', file, file.name);
+      form.append('file', prepared, prepared.name);
       form.append('lang', lang);
       const res = await aiExtractApi(session.token, form);
       setExtract({ source: res.source, cars: res.cars || [], preview: res.preview, message: res.message });
@@ -110,6 +140,7 @@ export function AiAssistant() {
     } finally {
       setAttaching(false);
       if (fileRef.current) fileRef.current.value = '';
+      if (cameraRef.current) cameraRef.current.value = '';
     }
   };
 
@@ -203,9 +234,9 @@ export function AiAssistant() {
 
           {/* extracted cars card */}
           {extract && (
-            <div className="mb-2 rounded-[14px] border border-accent/40 bg-accentSoft/70 p-3 animate-riseIn" data-testid="ai-extract-card">
+            <div className="mb-3 rounded-[14px] border border-accent/40 bg-accentSoft/70 p-4 animate-riseIn" data-testid="ai-extract-card">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-[13px] font-extrabold text-accent">📄 {t('ai.extract_title')} · {extract.cars.length}</div>
+                <div className="text-[13px] font-extrabold text-accent">📄 {extract.cars.length ? `${t('ai.extract_title')} · ${extract.cars.length}` : t('ai.title')}</div>
                 <button type="button" className="tap grid h-7 w-7 place-items-center rounded-full bg-card text-ink2" onClick={() => setExtract(null)} aria-label="close"><X size={13} /></button>
               </div>
               {extract.cars.length === 0 ? (
@@ -224,8 +255,8 @@ export function AiAssistant() {
                   </div>
                   {isManager && (
                     <div className="mt-2">
-                      <div className="t-micro mb-1.5 text-ink3">{t('team.assign')}</div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="t-micro mb-2 text-ink3">{t('team.assign')}</div>
+                      <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={() => setAssignee('')} className={cls('tap inline-flex min-h-[34px] items-center rounded-full border px-2.5 text-[11.5px] font-bold', !assignee ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')} data-testid="ai-extract-unassigned">
                           {t('team.assign_unassigned')}
                         </button>
@@ -235,9 +266,9 @@ export function AiAssistant() {
                       </div>
                     </div>
                   )}
-                  {isManager && (
-                    <button type="button" className="btn-primary mt-2 w-full !min-h-[46px] text-[14px]" data-testid="ai-extract-add" onClick={addExtracted} disabled={adding || !shift}>
-                      <Sparkles size={15} /> {adding ? t('common.loading') : t('ai.extract_add')}
+                  {shift && (
+                    <button type="button" className="btn-primary mt-2 w-full !min-h-[46px] whitespace-nowrap text-[14px]" data-testid="ai-extract-add" onClick={addExtracted} disabled={adding}>
+                      <Sparkles size={15} className="shrink-0" /> {adding ? t('common.loading') : (isManager ? t('ai.extract_add') : t('ai.extract_add_worker'))}
                     </button>
                   )}
                   {!shift && <p className="t-caption mt-1.5 text-ink3">{t('ai.extract_no_shift')}</p>}
@@ -247,7 +278,7 @@ export function AiAssistant() {
           )}
 
           {/* quick prompts */}
-          <div className="mb-2 flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" data-testid="ai-quick">
+          <div className="mb-3 flex gap-2 overflow-x-auto pb-0.5 scrollbar-none" data-testid="ai-quick">
             {quick.map((q) => (
               <button key={q} type="button" onClick={() => void send(q)} disabled={busy} className="tap shrink-0 rounded-full border border-hairline bg-card px-3 py-1.5 text-[11.5px] font-bold text-ink2 disabled:opacity-50">
                 {q}
@@ -255,32 +286,47 @@ export function AiAssistant() {
             ))}
           </div>
 
-          {/* composer */}
+          {/* composer — camera + file upload available to BOTH workers and managers */}
           <div className="flex items-end gap-2">
-            {isManager && (
-              <>
-                <button
-                  type="button"
-                  className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-hairline bg-card text-ink2"
-                  aria-label={t('ai.attach')}
-                  data-testid="ai-attach"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={attaching}
-                >
-                  <FileUp size={17} />
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*,.png,.jpg,.jpeg,.xlsx,.csv,.pdf,.txt"
-                  className="hidden"
-                  data-testid="ai-attach-input"
-                  onChange={(e) => void pickFile(e.target.files?.[0] ?? null)}
-                />
-              </>
-            )}
+            <button
+              type="button"
+              className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-hairline bg-card text-ink2"
+              aria-label={t('ai.camera')}
+              data-testid="ai-camera"
+              onClick={() => cameraRef.current?.click()}
+              disabled={attaching}
+            >
+              <Camera size={17} />
+            </button>
+            <button
+              type="button"
+              className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-hairline bg-card text-ink2"
+              aria-label={t('ai.attach')}
+              data-testid="ai-attach"
+              onClick={() => fileRef.current?.click()}
+              disabled={attaching}
+            >
+              <FileUp size={17} />
+            </button>
             <input
-              className="field min-h-[44px] flex-1 text-[14px]"
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              data-testid="ai-camera-input"
+              onChange={(e) => void pickFile(e.target.files?.[0] ?? null)}
+            />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,.png,.jpg,.jpeg,.xlsx,.csv,.pdf,.txt"
+              className="hidden"
+              data-testid="ai-attach-input"
+              onChange={(e) => void pickFile(e.target.files?.[0] ?? null)}
+            />
+            <input
+              className="field min-h-[44px] min-w-0 flex-1 text-[14px]"
               data-testid="ai-input"
               placeholder={t('ai.placeholder')}
               value={input}
@@ -290,7 +336,7 @@ export function AiAssistant() {
             />
             <button
               type="button"
-              className="btn-primary !min-h-[44px] !w-auto !px-4 text-[13.5px]"
+              className="btn-primary !min-h-[44px] !w-auto shrink-0 !px-3.5 text-[13.5px]"
               data-testid="ai-send"
               onClick={() => void send()}
               disabled={busy || !input.trim()}

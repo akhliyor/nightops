@@ -13,9 +13,9 @@ export interface SizeClassDef {
 }
 
 export const SIZE_CLASSES: SizeClassDef[] = [
-  { key: 'small', ko: '경차·소형', uz: 'Kichik·kompakt', range: '5–10m', target_sec: 8 * 60 },
+  { key: 'small', ko: '경차·소형', uz: 'Kichik', range: '5–10m', target_sec: 8 * 60 },
   { key: 'sedan', ko: '세단', uz: 'Sedan', range: '10–15m', target_sec: 12 * 60 },
-  { key: 'suv', ko: 'SUV·대형', uz: 'SUV·katta', range: '15–20m', target_sec: 17 * 60 },
+  { key: 'suv', ko: 'SUV·대형', uz: 'SUV', range: '15–20m', target_sec: 17 * 60 },
 ];
 
 /** Popular Korean car models for 1-tap chips. */

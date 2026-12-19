@@ -13,6 +13,8 @@ import { runAiChat, type AiContext, type AiAction } from './ai';
 import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, type ExtractedCar } from './extract';
 import { reportXlsx, reportHwpx, reportHtml, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportPayrollRow, type ReportDayRow, type ReportJobRow } from './reports';
 import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/holidays';
+import { ttsAudio, TTS_MAX_CHARS } from './tts';
+import { tgCommands, tgHelpText, tgIntent, tgLang, tgReplyKeyboard, tgRouteText, tgStatsText, tgVehicleListText, NIGHTSOPS_APP_URL, type TgLang } from './telegram-bot';
 
 interface Env {
   DB: D1Database;
@@ -52,10 +54,72 @@ function cors(): Record<string, string> {
   };
 }
 
+/* ── security hardening (#10513) ─────────────────────────────────────────── */
+const SECURITY_HEADERS: Record<string, string> = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(self), microphone=(), geolocation=(self)',
+};
+
+/** Attach the security response headers to every Worker response (API, assets, redirects, errors). */
+function withSecurityHeaders(res: Response): Response {
+  try {
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  } catch {
+    return res;
+  }
+}
+
+/* Best-effort per-isolate sliding-window rate limiter (auth, AI chat, uploads, TTS). */
+const RATE_BUCKETS = new Map<string, { start: number; count: number }>();
+function rateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  if (RATE_BUCKETS.size > 5000) {
+    for (const [k, b] of RATE_BUCKETS) if (now - b.start > 10 * 60_000) RATE_BUCKETS.delete(k);
+    if (RATE_BUCKETS.size > 5000) RATE_BUCKETS.clear();
+  }
+  const b = RATE_BUCKETS.get(key);
+  if (!b || now - b.start >= windowMs) { RATE_BUCKETS.set(key, { start: now, count: 1 }); return true; }
+  if (b.count >= limit) return false;
+  b.count++;
+  return true;
+}
+function clientIp(request: Request): string {
+  return request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+}
+function rateLimitedResp(retryAfter = 60): Response {
+  return json({ error: 'Too many requests. Please try again shortly.', code: 'rate_limited' }, 429, { 'retry-after': String(retryAfter) });
+}
+
+/** Authoritative limiter: local isolate fast-path + D1 sliding-window counter shared across isolates. Fails open. */
+async function rateLimitD1(env: Env, key: string, limit: number, windowMs: number): Promise<boolean> {
+  if (!rateLimit(key, limit, windowMs)) return false;
+  try {
+    const now = Date.now();
+    const row = await env.DB.prepare('SELECT window_start, count FROM rate_limits WHERE bucket_key = ?').bind(key).first();
+    if (!row || now - Number(row.window_start) >= windowMs) {
+      await env.DB.prepare('INSERT INTO rate_limits (bucket_key, window_start, count) VALUES (?,?,1) ON CONFLICT(bucket_key) DO UPDATE SET window_start = excluded.window_start, count = 1')
+        .bind(key, now).run();
+      if (Math.random() < 0.03) {
+        await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 3600_000).run().catch(() => undefined);
+      }
+      return true;
+    }
+    if (Number(row.count) >= limit) return false;
+    await env.DB.prepare('UPDATE rate_limits SET count = count + 1 WHERE bucket_key = ?').bind(key).run();
+    return true;
+  } catch {
+    return true; // fail open — a DB hiccup must never block sign-in or AI
+  }
+}
+
 function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors(), ...extra },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors(), ...SECURITY_HEADERS, ...extra },
   });
 }
 
@@ -64,7 +128,7 @@ function err(message: string, status = 400, code?: string): Response {
 }
 
 function redirect(location: string, extra: Record<string, string> = {}): Response {
-  return new Response(null, { status: 302, headers: { Location: location, ...cors(), ...extra } });
+  return new Response(null, { status: 302, headers: { Location: location, ...cors(), ...SECURITY_HEADERS, ...extra } });
 }
 
 function uid(prefix = ''): string {
@@ -75,6 +139,14 @@ function uid(prefix = ''): string {
 }
 
 function nowMs() { return Date.now(); }
+
+/** Split an array into bounded chunks (D1 caps bound parameters per statement, so IN (...) lists stay ≤ 80). */
+function chunkArr<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+const inPlaceholders = (n: number) => Array.from({ length: n }, () => '?').join(',');
 
 function todayKST(): string {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -347,8 +419,19 @@ async function buildState(env: Env, sess: any, request?: Request, url?: URL) {
 }
 
 // ── auth: accounts (Google / Kakao / Telegram) ────────────────────────────────
+/** Allowlisted origins for OAuth `from`/state redirects — canonical domain + local dev only (no open redirect). */
+const ALLOWED_AUTH_ORIGINS = new Set(['https://nightops.useclasspilot.com']);
+function isAllowedAuthOrigin(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (ALLOWED_AUTH_ORIGINS.has(u.origin)) return true;
+    return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+  } catch { return false; }
+}
 function appBase(env: Env, request: Request): string {
-  return (env.APP_BASE_URL || new URL(request.url).origin || CANONICAL_ORIGIN).replace(/\/$/, '');
+  const raw = (env.APP_BASE_URL || new URL(request.url).origin || CANONICAL_ORIGIN).replace(/\/$/, '');
+  if (!isAllowedAuthOrigin(raw)) return CANONICAL_ORIGIN;
+  return new URL(raw).origin;
 }
 
 const googleConfigured = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -516,8 +599,10 @@ function originOfState(state: string): string {
   const encoded = String(state || '').split('.')[1];
   if (!encoded) return '';
   try {
-    const origin = unb64url(encoded);
-    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(origin) || /^https:\/\/([a-z0-9-]+\.)*useclasspilot\.com$/i.test(origin) || /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i.test(origin) || /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.pages\.dev$/i.test(origin) ? origin : '';
+    const raw = unb64url(encoded);
+    // Strict allowlist: never follow a state origin outside nightops.useclasspilot.com (local dev ok).
+    if (!isAllowedAuthOrigin(raw)) return '';
+    return new URL(raw).origin;
   } catch { return ''; }
 }
 
@@ -749,7 +834,7 @@ async function telegramApi(env: Env, method: string, payload: Record<string, unk
   }
 }
 
-async function telegramSend(env: Env, chatId: string, text: string, keyboard?: Keyboard): Promise<boolean> {
+async function telegramSend(env: Env, chatId: string, text: string, keyboard?: any): Promise<boolean> {
   if (!chatId || !env.TELEGRAM_BOT_TOKEN) return false;
   const res = await telegramApi(env, 'sendMessage', {
     chat_id: chatId, text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true,
@@ -759,6 +844,19 @@ async function telegramSend(env: Env, chatId: string, text: string, keyboard?: K
 }
 
 const escHtml = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Register the full slash-command catalog with Telegram once per isolate (UZ default + KO locale). */
+let tgMenuSynced = false;
+async function syncTelegramCommands(env: Env): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN || tgMenuSynced) return;
+  tgMenuSynced = true;
+  try {
+    const a = await telegramApi(env, 'setMyCommands', { commands: tgCommands('uz') });
+    const b = await telegramApi(env, 'setMyCommands', { commands: tgCommands('ko'), language_code: 'ko' });
+    console.log('tg_setMyCommands', Boolean(a?.ok), Boolean(b?.ok));
+  } catch { /* non-fatal */ }
+}
+const Ltxt = (lang: TgLang, uz: string, ko: string) => (lang === 'ko' ? ko : uz);
 
 async function telegramLoginTake(env: Env, rawCode: string): Promise<{ status: 'pending' | 'expired' } | { status: 'done'; userId: string; token: string }> {
   const code = String(rawCode || '').slice(0, 80);
@@ -812,9 +910,11 @@ async function completeTelegramLogin(env: Env, code: string, message: any): Prom
     const opsLink = await latestOpsSessionForUser(env, user.id);
     if (opsLink) await env.DB.prepare('UPDATE sessions SET telegram_chat_id = COALESCE(telegram_chat_id, ?1) WHERE id = ?2').bind(chatId, opsLink.id).run();
     const appUrlLink = env.APP_BASE_URL || CANONICAL_ORIGIN;
-    await telegramSend(env, chatId, '✅ <b>NightOps</b> — Telegram hisobingizga ulandi. Endi shu bitta akkaunt orqali:\n/today — keyingi mashina\n/done — bajarildi\n/cars 4483 — mashina xotirasi', {
+    const linkLang = tgLang(opsLink?.lang, message.from?.language_code);
+    await telegramSend(env, chatId, '✅ <b>NightOps</b> — Telegram hisobingizga ulandi. Endi shu bitta akkaunt orqali:\n/next — keyingi mashina\n/done — bajarildi\n/cars 4483 — mashina xotirasi', {
       inline_keyboard: [[{ text: '🚀 NightOps ni ochish', url: appUrlLink }]],
     });
+    await telegramSend(env, chatId, `☰ ${Ltxt(linkLang, 'Menyu pastda ochildi', '메뉴가 아래에 열렸습니다')}`, tgReplyKeyboard(linkLang));
     return true;
   }
   user = await upsertUserBy(env, 'telegram', tgId, name);
@@ -826,9 +926,11 @@ async function completeTelegramLogin(env: Env, code: string, message: any): Prom
   const ops = await latestOpsSessionForUser(env, user.id);
   if (ops) await env.DB.prepare('UPDATE sessions SET telegram_chat_id = COALESCE(telegram_chat_id, ?1) WHERE id = ?2').bind(chatId, ops.id).run();
   const appUrl = `${env.APP_BASE_URL || CANONICAL_ORIGIN}/?tg_login=${encodeURIComponent(code)}`;
-  await telegramSend(env, chatId, '✅ <b>NightOps</b> — kirish tasdiqlandi.\n\nEndi shu bot orqali:\n/today — keyingi mashina\n/done — mashinani bajarildi qilish\n/cars 4483 — mashina xotirasi', {
+  const loginLang = tgLang(ops?.lang, message.from?.language_code);
+  await telegramSend(env, chatId, '✅ <b>NightOps</b> — kirish tasdiqlandi.\n\nEndi shu bot orqali:\n/next — keyingi mashina\n/done — mashinani bajarildi qilish\n/cars 4483 — mashina xotirasi', {
     inline_keyboard: [[{ text: '🚀 NightOps ni ochish', url: appUrl }]],
   });
+  await telegramSend(env, chatId, `☰ ${Ltxt(loginLang, 'Menyu pastda ochildi', '메뉴가 아래에 열렸습니다')}`, tgReplyKeyboard(loginLang));
   return true;
 }
 
@@ -850,7 +952,7 @@ function nextJobOf(jobs: Job[]): Job | null {
   return jobs.find((j) => j.status === 'in_progress') || jobs.find((j) => j.status === 'queued') || null;
 }
 
-function jobTelegramText(env: Env, job: Job, jobs: Job[], vehicle?: any): string {
+function jobTelegramText(env: Env, job: Job, jobs: Job[], vehicle?: any, lang: TgLang = 'uz'): string {
   void env;
   const remaining = jobs.filter((j) => j.status === 'queued' || j.status === 'in_progress' || j.status === 'cant_find').length;
   const tags = job.tags.map((t) => `${TAG_DEFS[t]?.ko || t} · ${TAG_DEFS[t]?.uz || ''}`).join('\n');
@@ -859,32 +961,89 @@ function jobTelegramText(env: Env, job: Job, jobs: Job[], vehicle?: any): string
     vehicle ? `🚗 ${escHtml([vehicle.model, vehicle.color].filter(Boolean).join(' · '))}` : (job.model_text ? `🚗 ${escHtml(job.model_text)}` : ''),
     job.note_original ? `📝 ${escHtml(job.note_original)}` : '',
     tags ? `⚠️ ${escHtml(tags)}` : '',
-    `📊 ${jobs.filter((j) => j.status === 'done').length} / ${jobs.length} bajarildi · ${remaining} ta qoldi`,
+    `📊 ${jobs.filter((j) => j.status === 'done').length} / ${jobs.length} ${Ltxt(lang, 'bajarildi', '완료')} · ${remaining} ${Ltxt(lang, 'ta qoldi', '대 남음')}`,
   ].filter(Boolean);
   return lines.join('\n');
 }
 
-async function sendTodayToChat(env: Env, chatId: string): Promise<void> {
+/** Next car card with inline Done / Skip / Problem buttons + refresh/route/stats shortcuts. */
+async function sendTodayToChat(env: Env, chatId: string, langOpt?: TgLang): Promise<void> {
   const ctx = await workerContextForChat(env, chatId);
+  const lang: TgLang = langOpt || tgLang(ctx?.sess?.lang);
   if (!ctx || !ctx.shift) {
-    await telegramSend(env, chatId, "Bugun hali topshiriq yo'q. Menejer topshiriq yuborishini kuting.");
+    await telegramSend(env, chatId, Ltxt(lang, "Bugun hali topshiriq yo'q. Menejer topshiriq yuborishini kuting.", '아직 오늘 배차가 없습니다. 관리자 배차를 기다려 주세요.'), tgReplyKeyboard(lang));
     return;
   }
   const next = nextJobOf(ctx.jobs);
   if (!next) {
-    await telegramSend(env, chatId, `🎉 Barcha mashinalar bajarildi (${ctx.jobs.length}/${ctx.jobs.length}).`);
+    await telegramSend(env, chatId, `🎉 ${Ltxt(lang, 'Barcha mashinalar bajarildi', '모든 차량 완료')} (${ctx.jobs.length}/${ctx.jobs.length}).`, tgReplyKeyboard(lang));
     return;
   }
   const key = next.plate_key || (next.plate || '').replace(/[^0-9]/g, '');
   const v = key ? await env.DB.prepare('SELECT * FROM vehicles WHERE company_id = ? AND building_slug = ? AND plate_key = ?').bind(ctx.sess.company_id, ctx.sess.building_slug, key).first() : null;
-  const text = jobTelegramText(env, next, ctx.jobs, v);
+  const text = jobTelegramText(env, next, ctx.jobs, v, lang);
   const kb: Keyboard = {
     inline_keyboard: [
-      [{ text: '✅ Bajarildi', callback_data: `done:${next.id}` }, { text: '🔄 Yangilash', callback_data: 'today' }],
-      [{ text: '🚀 NightOps ilovasi', url: env.APP_BASE_URL || CANONICAL_ORIGIN }],
+      [{ text: `✅ ${Ltxt(lang, 'Bajarildi', '완료')}`, callback_data: `done:${next.id}` }, { text: `⏭ ${Ltxt(lang, 'Oʻtkazish', '건너뛰기')}`, callback_data: `skip:${next.id}` }],
+      [{ text: `⚠️ ${Ltxt(lang, 'Muammo', '문제')}`, callback_data: `problem:${next.id}` }, { text: `🔄 ${Ltxt(lang, 'Yangilash', '새로고침')}`, callback_data: 'today' }],
+      [{ text: `🗺 ${Ltxt(lang, 'Marshrut', '동선')}`, callback_data: 'route' }, { text: `📊 ${Ltxt(lang, 'Hisob', '현황')}`, callback_data: 'stats' }],
     ],
   };
   await telegramSend(env, chatId, text, kb);
+}
+
+/** Mark a job skipped or issue from Telegram (tenant-scoped; issue also drops a manager-visible message). */
+async function markJobSimpleStatus(env: Env, jobId: string, sess: { company_id: string; building_slug: string; id?: string; name?: string }, status: 'skipped' | 'issue'): Promise<Job | null> {
+  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).first();
+  if (!job) return null;
+  if (job.status === 'done') return rowToJob(job);
+  const now = nowMs();
+  const extraSql = status === 'issue' ? "issue_note = 'telegram'" : "skip_reason = 'telegram'";
+  await env.DB.prepare(`UPDATE jobs SET status = ?, ${extraSql}, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?`)
+    .bind(status, now, jobId, sess.company_id, sess.building_slug).run();
+  if (status === 'issue') {
+    try {
+      await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(uid('ms'), job.shift_id, job.company_id, job.building_slug, jobId, 'worker', sess.name || 'Ishchi',
+          `[${job.floor_code} ${job.pillar_code} ${job.plate || ''}] Muammo (Telegram)`.trim(), 'uz', '{}', 'issue', now, sess.id || null).run();
+    } catch { /* non-fatal */ }
+  }
+  return rowToJob({ ...job, status, updated_at: now });
+}
+
+/** /route — live floor-by-floor summary (B5 → B1). */
+async function sendRouteToChat(env: Env, chatId: string, langOpt?: TgLang): Promise<void> {
+  const ctx = await workerContextForChat(env, chatId);
+  const lang: TgLang = langOpt || tgLang(ctx?.sess?.lang);
+  if (!ctx || !ctx.shift || ctx.jobs.length === 0) {
+    await telegramSend(env, chatId, Ltxt(lang, "Bugun hali topshiriq yo'q. Menejer topshiriq yuborishini kuting.", '아직 오늘 배차가 없습니다. 관리자 배차를 기다려 주세요.'), tgReplyKeyboard(lang));
+    return;
+  }
+  const buildingName = ctx.building?.name_ko || ctx.building?.name || null;
+  await telegramSend(env, chatId, tgRouteText(ctx.jobs, lang, buildingName), tgReplyKeyboard(lang));
+}
+
+/** /stats — today's totals + avg min/car + estimated finish. */
+async function sendStatsToChat(env: Env, chatId: string, langOpt?: TgLang): Promise<void> {
+  const ctx = await workerContextForChat(env, chatId);
+  const lang: TgLang = langOpt || tgLang(ctx?.sess?.lang);
+  if (!ctx || !ctx.shift) {
+    await telegramSend(env, chatId, Ltxt(lang, "Bugun hali topshiriq yo'q.", '아직 오늘 배차가 없습니다.'), tgReplyKeyboard(lang));
+    return;
+  }
+  await telegramSend(env, chatId, tgStatsText(ctx.jobs, lang, ctx.shift.date), tgReplyKeyboard(lang));
+}
+
+/** /cars → plate lookup when 4 digits are given, otherwise the recent car-memory list. */
+async function handleCarsIntent(env: Env, chatId: string, text: string, lang: TgLang): Promise<void> {
+  const digits = text.replace(/^\/cars/i, '').replace(/[^0-9]/g, '');
+  if (digits.length >= 4) { await handleCarsCommand(env, chatId, digits.slice(-4)); return; }
+  const ctx = await workerContextForChat(env, chatId);
+  if (!ctx) { await telegramSend(env, chatId, 'Avval ilovada Telegramni ulang yoki /start buyrug\'ini bosing.'); return; }
+  const r = await env.DB.prepare('SELECT * FROM vehicles WHERE company_id = ? AND building_slug = ? ORDER BY COALESCE(last_washed_at, updated_at, created_at) DESC LIMIT 5')
+    .bind(ctx.sess.company_id, ctx.sess.building_slug).all();
+  await telegramSend(env, chatId, tgVehicleListText((r.results || []) as any[], lang), tgReplyKeyboard(lang));
 }
 
 async function markJobDone(env: Env, jobId: string, sess: { company_id: string; building_slug: string }): Promise<Job | null> {
@@ -925,6 +1084,7 @@ async function handleCarsCommand(env: Env, chatId: string, args: string): Promis
 
 async function handleTelegramWebhook(env: Env, request: Request): Promise<Response> {
   if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: true, skipped: 'no_bot_token' });
+  await syncTelegramCommands(env); // setMyCommands: /start /menu /next /route /stats /cars /done /help (once per isolate)
   let update: any = {};
   try { update = await request.json(); } catch { return json({ ok: true }); }
 
@@ -932,16 +1092,29 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
     const cb = update.callback_query;
     const chatId = String(cb.message?.chat?.id ?? cb.from?.id ?? '');
     const data = String(cb.data || '');
-    await telegramApi(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: data.startsWith('done:') ? '✅ Bajarildi' : '' });
-    if (data.startsWith('done:') && chatId) {
-      const jobId = data.slice(5);
-      // Tenant isolation: the callback may only complete a job inside this chat's own (company, building).
-      const ctx = await workerContextForChat(env, chatId);
-      const job = ctx ? await markJobDone(env, jobId, ctx.sess) : null;
-      if (job) await telegramSend(env, chatId, `✅ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — bajarildi.`);
-      await sendTodayToChat(env, chatId);
-    } else if (data === 'today' && chatId) {
-      await sendTodayToChat(env, chatId);
+    const ack = data.startsWith('done:') ? '✅' : data.startsWith('skip:') ? '⏭' : data.startsWith('problem:') ? '⚠️' : '';
+    await telegramApi(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: ack });
+    if (!chatId) return json({ ok: true });
+    const ctx = await workerContextForChat(env, chatId);
+    const lang = tgLang(ctx?.sess?.lang, cb.from?.language_code);
+    if (data.startsWith('done:')) {
+      const job = ctx ? await markJobDone(env, data.slice(5), ctx.sess) : null;
+      if (job) await telegramSend(env, chatId, `✅ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — ${Ltxt(lang, 'bajarildi', '완료')}.`, tgReplyKeyboard(lang));
+      await sendTodayToChat(env, chatId, lang);
+    } else if (data.startsWith('skip:')) {
+      const job = ctx ? await markJobSimpleStatus(env, data.slice(5), ctx.sess, 'skipped') : null;
+      if (job) await telegramSend(env, chatId, `⏭ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — ${Ltxt(lang, 'oʻtkazib yuborildi', '건너뛰었습니다')}.`, tgReplyKeyboard(lang));
+      await sendTodayToChat(env, chatId, lang);
+    } else if (data.startsWith('problem:')) {
+      const job = ctx ? await markJobSimpleStatus(env, data.slice(8), ctx.sess, 'issue') : null;
+      if (job) await telegramSend(env, chatId, `⚠️ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — ${Ltxt(lang, 'muammo qayd etildi. Menejerga xabar yuborildi', '문제가 기록되었습니다. 관리자에게 알림이 전송되었습니다')}.`, tgReplyKeyboard(lang));
+      await sendTodayToChat(env, chatId, lang);
+    } else if (data === 'today') {
+      await sendTodayToChat(env, chatId, lang);
+    } else if (data === 'route') {
+      await sendRouteToChat(env, chatId, lang);
+    } else if (data === 'stats') {
+      await sendStatsToChat(env, chatId, lang);
     }
     return json({ ok: true });
   }
@@ -952,6 +1125,7 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
   const text = String(message.text || '').trim();
   const fromName = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(' ') || message.from?.username || '';
 
+  /* /start with login_ / link_ payloads (1-tap sign-in & account linking); plain /start falls through to the menu */
   if (text.startsWith('/start')) {
     const payload = text.split(/\s+/)[1] || '';
     if (payload.startsWith('login_')) {
@@ -965,58 +1139,81 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
       if (sess) {
         await env.DB.prepare('UPDATE sessions SET telegram_chat_id = ? WHERE id = ?').bind(chatId, sess.id).run();
         if (sess.user_id) await env.DB.prepare('UPDATE users SET telegram_chat_id = ? WHERE id = ?').bind(chatId, sess.user_id).run();
-        await telegramSend(env, chatId, `✅ <b>NightOps</b> ulandi!\n\nBuyruqlar:\n/today — keyingi mashina\n/done — hozirgi mashinani bajarildi qilish\n/cars 4483 — mashina xotirasi`, {
+        const linkLang = tgLang(sess.lang, message.from?.language_code);
+        await telegramSend(env, chatId, `✅ <b>NightOps</b> — ${Ltxt(linkLang, 'ulandi!', '연결되었습니다!')}`, {
           inline_keyboard: [[{ text: '🎯 Bugungi ish', callback_data: 'today' }]],
         });
+        await telegramSend(env, chatId, `☰ ${Ltxt(linkLang, 'Menyu pastda ochildi', '메뉴가 아래에 열렸습니다')}`, tgReplyKeyboard(linkLang));
       } else {
         await telegramSend(env, chatId, "⚠️ Ulanish havolasi eskirgan. Ilovadagi «Telegramni ulash» tugmasini qayta bosing.");
       }
       return json({ ok: true });
     }
-    await telegramSend(env, chatId, `🌙 <b>NightOps</b> botiga xush kelibsiz${fromName ? ', ' + escHtml(fromName) : ''}!\n\nBuyruqlar:\n/today — keyingi mashina va qolganlar soni\n/done — hozirgi mashinani bajarildi qilish\n/cars 4483 — mashina xotirasi`, {
-      inline_keyboard: [[{ text: '🎯 Bugungi ish', callback_data: 'today' }], [{ text: '🚀 NightOps ni ochish', url: env.APP_BASE_URL || CANONICAL_ORIGIN }]],
-    });
-    return json({ ok: true });
   }
 
-  if (text.startsWith('/today')) { await sendTodayToChat(env, chatId); return json({ ok: true }); }
-
-  if (text.startsWith('/done')) {
+  /* ReplyKeyboard buttons + slash commands → live D1 actions (no Telegram Mini App WebView). */
+  const intent = tgIntent(text);
+  if (intent) {
     const ctx = await workerContextForChat(env, chatId);
-    if (!ctx || !ctx.shift) { await telegramSend(env, chatId, "Topshiriq topilmadi."); return json({ ok: true }); }
-    const next = nextJobOf(ctx.jobs);
-    if (!next) { await telegramSend(env, chatId, 'Barcha mashinalar allaqachon bajarilgan ✅'); return json({ ok: true }); }
-    const job = await markJobDone(env, next.id, ctx.sess);
-    if (job) await telegramSend(env, chatId, `✅ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — bajarildi.`);
-    await sendTodayToChat(env, chatId);
-    return json({ ok: true });
+    const lang = tgLang(ctx?.sess?.lang, message.from?.language_code);
+    if (intent === 'menu') {
+      await telegramSend(env, chatId, `🌙 <b>NightOps</b>${fromName ? ` — ${escHtml(fromName)}` : ''}\n${Ltxt(lang, 'Menyu pastdagi tugmalarda. Kerakli tugmani tanlang:', '메뉴는 아래 버튼에 있습니다. 원하는 버튼을 누르세요:')}`, tgReplyKeyboard(lang));
+      if (ctx?.shift) await sendTodayToChat(env, chatId, lang);
+      return json({ ok: true });
+    }
+    if (intent === 'help') { await telegramSend(env, chatId, tgHelpText(lang), tgReplyKeyboard(lang)); return json({ ok: true }); }
+    if (intent === 'next') { await sendTodayToChat(env, chatId, lang); return json({ ok: true }); }
+    if (intent === 'route') { await sendRouteToChat(env, chatId, lang); return json({ ok: true }); }
+    if (intent === 'stats') { await sendStatsToChat(env, chatId, lang); return json({ ok: true }); }
+    if (intent === 'cars') { await handleCarsIntent(env, chatId, text, lang); return json({ ok: true }); }
+    if (intent === 'app') {
+      const appUrl = env.APP_BASE_URL || NIGHTSOPS_APP_URL;
+      await telegramSend(env, chatId, `🌐 <b>NightOps</b> — ${escHtml(appUrl)}`, tgReplyKeyboard(lang));
+      await telegramSend(env, chatId, Ltxt(lang, 'Ilovani ochish uchun bosing:', '앱을 열려면 누르세요:'), { inline_keyboard: [[{ text: '🌐 NightOps', url: appUrl }]] });
+      return json({ ok: true });
+    }
+    if (intent === 'done') {
+      if (!ctx || !ctx.shift) { await telegramSend(env, chatId, Ltxt(lang, "Bugun hali topshiriq yo'q.", '아직 오늘 배차가 없습니다.'), tgReplyKeyboard(lang)); return json({ ok: true }); }
+      const next = nextJobOf(ctx.jobs);
+      if (!next) { await telegramSend(env, chatId, Ltxt(lang, 'Barcha mashinalar allaqachon bajarilgan ✅', '모든 차량이 이미 완료되었습니다 ✅'), tgReplyKeyboard(lang)); return json({ ok: true }); }
+      const job = await markJobDone(env, next.id, ctx.sess);
+      if (job) await telegramSend(env, chatId, `✅ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — ${Ltxt(lang, 'bajarildi', '완료')}.`, tgReplyKeyboard(lang));
+      await sendTodayToChat(env, chatId, lang);
+      return json({ ok: true });
+    }
   }
-
-  if (text.startsWith('/cars')) { await handleCarsCommand(env, chatId, text.slice(5).trim()); return json({ ok: true }); }
 
   if (text && !text.startsWith('/')) {
     const ctx = await workerContextForChat(env, chatId);
+    const lang = tgLang(ctx?.sess?.lang, message.from?.language_code);
     if (ctx && ctx.sess) {
       await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
         .bind(uid('ms'), ctx.shift?.id ?? null, ctx.sess.company_id, ctx.sess.building_slug, null, 'worker', ctx.sess.name || fromName || 'Ishchi',
           text.slice(0, 500), hasHangul(text) ? 'ko' : 'uz', '{}', 'chat', nowMs(), null, 0, ctx.sess.id).run();
       // Push to any manager chat linked? Managers read it in Live tab.
-      await telegramSend(env, chatId, '📨 Xabaringiz menejerga yuborildi. /today — keyingi mashina.');
+      await telegramSend(env, chatId, Ltxt(lang, '📨 Xabaringiz menejerga yuborildi.', '📨 메시지가 관리자에게 전송되었습니다.'), tgReplyKeyboard(lang));
     } else {
-      await telegramSend(env, chatId, 'Avval ilovada Telegramni ulang yoki /start buyrug\'ini bosing.');
+      await telegramSend(env, chatId, "Avval ilovada Telegramni ulang yoki /start buyrug'ini bosing.", tgReplyKeyboard(lang));
     }
     return json({ ok: true });
   }
 
-  await telegramSend(env, chatId, 'Buyruqlar: /today /done /cars 4483');
+  await telegramSend(env, chatId, 'Buyruqlar: /start /menu /next /route /stats /cars 4483 /done /help', tgReplyKeyboard('uz'));
   return json({ ok: true });
 }
 
 async function pushTelegramToSessions(env: Env, sessionIds: string[], text: string, jobId?: string | null): Promise<number> {
-  if (!env.TELEGRAM_BOT_TOKEN) return 0;
+  if (!env.TELEGRAM_BOT_TOKEN || sessionIds.length === 0) return 0;
   let sent = 0;
+  // Batched IN(...) lookup instead of one SELECT per recipient (N+1 audit).
+  const byId = new Map<string, any>();
+  for (const ids of chunkArr(sessionIds, 80)) {
+    const rows = await env.DB.prepare(`SELECT id, telegram_chat_id, notify_telegram FROM sessions WHERE id IN (${inPlaceholders(ids.length)})`)
+      .bind(...ids).all();
+    for (const row of rows.results || []) byId.set(row.id, row);
+  }
   for (const sid of sessionIds) {
-    const s = await env.DB.prepare('SELECT telegram_chat_id, notify_telegram FROM sessions WHERE id = ?').bind(sid).first();
+    const s = byId.get(sid);
     if (!s?.telegram_chat_id || Number(s.notify_telegram ?? 1) === 0) continue;
     const kb: Keyboard = {
       inline_keyboard: [
@@ -1094,12 +1291,10 @@ async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lan
     { key: '7000', display: '7000', model: 'Grandeur', color: '흰색', notes: '램프 입구 근처', scratch: [], floor: 'B5', pillar: 'B19' },
     { key: '3824', display: '3824', model: 'Kia K5', color: '회색', notes: '기둥 옆 · 공간 좁음', scratch: [], floor: 'B5', pillar: 'A04' },
   ];
-  for (const v of demoVehicles) {
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO vehicles (id, company_id, building_slug, plate_key, plate_display, model, color, notes, scratch_notes_json, last_floor_code, last_pillar_code, last_washed_at, seen_count, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(uid('vh'), coId, building.slug, v.key, v.display, v.model, v.color, v.notes, JSON.stringify(v.scratch), v.floor, v.pillar, now - 3 * 86400000, 4, now, now).run();
-  }
+  await env.DB.batch(demoVehicles.map((v) => env.DB.prepare(
+    `INSERT OR IGNORE INTO vehicles (id, company_id, building_slug, plate_key, plate_display, model, color, notes, scratch_notes_json, last_floor_code, last_pillar_code, last_washed_at, seen_count, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).bind(uid('vh'), coId, building.slug, v.key, v.display, v.model, v.color, v.notes, JSON.stringify(v.scratch), v.floor, v.pillar, now - 3 * 86400000, 4, now, now)));
 
   // Demo: one manager message + one new-car drop already sitting in the inbox
   const seedMsg = async (kind: string, ko: string, uz: string, jobId: string | null) => {
@@ -1141,16 +1336,17 @@ async function insertParsedJobs(
       return r ? { ...j, route_order: (opts.startAfter ?? 0) + r.route_order, route_section: r.route_section, walk_seconds_est: r.walk_seconds_est } : j;
     }).sort((a, b) => a.route_order - b.route_order);
   }
-  for (const j of jobs) await upsertJobFull(env, j);
+  if (jobs.length) await env.DB.batch(jobs.map((j) => upsertJobStmt(env, j)));
   return jobs;
 }
 
-async function upsertJobFull(env: Env, j: Job) {
+/** Prepared statement for one job upsert — callers batch many rows with env.DB.batch([...]). */
+function upsertJobStmt(env: Env, j: Job): any {
   // PIPA: plates are stored as last-4 only, and raw lines never keep a full plate.
   const plate = j.plate != null && j.plate !== '' ? plateLast4(String(j.plate)) : null;
   const plateKey = j.plate_key != null && j.plate_key !== '' ? plateLast4(String(j.plate_key)) : null;
   const rawLine = j.raw_line ? redactPlates(j.raw_line) : null;
-  await env.DB.prepare(
+  return env.DB.prepare(
     `INSERT INTO jobs (id, shift_id, company_id, building_slug, floor_code, pillar_code, plate, plate_key, model_text,
       tags_json, note_original, note_translated_json, assigned_worker_id, assigned_name, route_order, route_section,
       walk_seconds_est, status, source, raw_line, needs_review, confidence, started_at, done_at, duration_sec,
@@ -1175,7 +1371,11 @@ async function upsertJobFull(env: Env, j: Job) {
     rawLine, j.needs_review ? 1 : 0, j.confidence ?? null, j.started_at ?? null, j.done_at ?? null,
     j.duration_sec ?? null, j.skip_reason ?? null, j.issue_note ?? null, j.manager_reply ?? null,
     j.photo_count ?? 0, j.client_uuid ?? uid('cu'), j.created_at ?? nowMs(), j.updated_at ?? nowMs(),
-  ).run();
+  );
+}
+
+async function upsertJobFull(env: Env, j: Job): Promise<void> {
+  await upsertJobStmt(env, j).run();
 }
 
 async function handleManagerInvite(env: Env, sess: any): Promise<Response> {
@@ -1231,12 +1431,19 @@ const JOB_PATCH_FIELDS = new Set([
 
 async function handleSync(env: Env, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
-  const ops: any[] = Array.isArray(body.ops) ? body.ops : [];
+  const ops: any[] = Array.isArray(body.ops) ? body.ops.filter((op: any) => op?.client_uuid && op?.entity) : [];
   let processed = 0;
+  // N+1 audit: one batched op_log lookup for the whole sync batch (was one SELECT per op).
+  const seenIds = new Set<string>();
+  for (const part of chunkArr([...new Set(ops.map((op: any) => String(op.client_uuid)))], 80)) {
+    const r = await env.DB.prepare(`SELECT client_uuid FROM op_log WHERE client_uuid IN (${inPlaceholders(part.length)})`).bind(...part).all();
+    for (const row of r.results || []) seenIds.add(row.client_uuid);
+  }
+  const logStmts: any[] = [];
+  const logSql = 'INSERT OR IGNORE INTO op_log (client_uuid, session_id, entity, received_at, status) VALUES (?,?,?,?,?)';
   for (const op of ops) {
-    if (!op?.client_uuid || !op?.entity) continue;
-    const seen = await env.DB.prepare('SELECT client_uuid FROM op_log WHERE client_uuid = ?').bind(op.client_uuid).first();
-    if (seen) { processed++; continue; }
+    if (seenIds.has(op.client_uuid)) { processed++; continue; }
+    seenIds.add(op.client_uuid); // guard duplicate client_uuid inside the same batch
     try {
       switch (op.entity) {
         case 'job_event': await applyJobEvent(env, sess, op.payload || {}); break;
@@ -1250,14 +1457,13 @@ async function handleSync(env: Env, request: Request, sess: any): Promise<Respon
         default: break;
       }
     } catch {
-      await env.DB.prepare('INSERT OR IGNORE INTO op_log (client_uuid, session_id, entity, received_at, status) VALUES (?,?,?,?,?)')
-        .bind(op.client_uuid, sess.id, op.entity, nowMs(), 'error').run();
+      logStmts.push(env.DB.prepare(logSql).bind(op.client_uuid, sess.id, op.entity, nowMs(), 'error'));
       continue;
     }
-    await env.DB.prepare('INSERT OR IGNORE INTO op_log (client_uuid, session_id, entity, received_at, status) VALUES (?,?,?,?,?)')
-      .bind(op.client_uuid, sess.id, op.entity, nowMs(), 'ok').run();
+    logStmts.push(env.DB.prepare(logSql).bind(op.client_uuid, sess.id, op.entity, nowMs(), 'ok'));
     processed++;
   }
+  if (logStmts.length) await env.DB.batch(logStmts);
   return json({ ok: true, processed, server_time: nowMs() });
 }
 
@@ -1329,17 +1535,26 @@ async function applyShiftSave(env: Env, sess: any, payload: any) {
         sh.status || 'dispatched', rawText, JSON.stringify(sh.floor_order || []), payload.shift_message || '', nowMs(), nowMs()).run();
   }
   const jobs: Job[] = Array.isArray(payload.jobs) ? payload.jobs : [];
+  // Reject any job id already owned by a different tenant (ON CONFLICT guard in upsertJobStmt too).
+  // One batched owner lookup + one DB.batch() for every job instead of 2 queries per row.
+  const owners = new Map<string, any>();
+  const ids = jobs.map((j) => j.id).filter(Boolean);
+  for (const part of chunkArr([...new Set(ids)], 80)) {
+    const own = await env.DB.prepare(`SELECT id, company_id, building_slug FROM jobs WHERE id IN (${inPlaceholders(part.length)})`).bind(...part).all();
+    for (const o of own.results || []) owners.set(o.id, o);
+  }
+  const stmts: any[] = [];
   for (const j of jobs) {
-    // Reject any job id already owned by a different tenant (ON CONFLICT guard in upsertJobFull too).
     if (j.id) {
-      const owner = await env.DB.prepare('SELECT company_id, building_slug FROM jobs WHERE id = ?').bind(j.id).first();
+      const owner = owners.get(j.id);
       if (owner && (owner.company_id !== companyId || owner.building_slug !== buildingSlug)) continue;
     }
     j.company_id = companyId;
     j.building_id = buildingSlug;
     j.shift_id = sh.id;
-    await upsertJobFull(env, j);
+    stmts.push(upsertJobStmt(env, j));
   }
+  if (stmts.length) await env.DB.batch(stmts);
 }
 
 async function applyJobUpsert(env: Env, sess: any, payload: any) {
@@ -1447,7 +1662,7 @@ async function applyCalibration(env: Env, sess: any, payload: any) {
 }
 
 // ── translation: glossary → D1 cache → Workers AI (Uzbek only) ────────────────
-async function translateOne(env: Env, text: string, target: Lang): Promise<{ text: string; engine: string; covered: boolean }> {
+async function translateOne(env: Env, text: string, target: Lang, prefetched?: Map<string, string>): Promise<{ text: string; engine: string; covered: boolean }> {
   const clean = text.trim();
   if (!clean) return { text: '', engine: 'source', covered: true };
   if (!hasHangul(clean)) return { text: clean, engine: 'source', covered: true };
@@ -1462,8 +1677,10 @@ async function translateOne(env: Env, text: string, target: Lang): Promise<{ tex
       return { text: tr.map((x) => x.text).join(' · '), engine: 'glossary', covered: true };
     }
   }
-  // layer 2: D1 cache
+  // layer 2: D1 cache (prefetched in one IN(...) query by handleTranslate)
   const hash = await sha256Hex(`${clean}|${target}|v2`);
+  const pre = prefetched?.get(hash);
+  if (pre) return { text: pre, engine: 'cache', covered: true };
   const cached = await env.DB.prepare('SELECT target_text, engine FROM translations_cache WHERE source_hash = ? AND target_lang = ?').bind(hash, target).first();
   if (cached?.target_text) return { text: cached.target_text, engine: cached.engine || 'cache', covered: true };
   // layer 3: Workers AI
@@ -1493,8 +1710,18 @@ async function handleTranslate(env: Env, request: Request): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
   const texts: string[] = Array.isArray(body.texts) ? body.texts.slice(0, 40).map((t: any) => String(t ?? '')) : [];
   const target: Lang = body.target === 'ko' ? 'ko' : 'uz';
+  // N+1 audit: prefetch every cache row for this batch in one query instead of one SELECT per text.
+  const prefetched = new Map<string, string>();
+  const wanted = await Promise.all(texts
+    .filter((t) => target === 'uz' && t.trim() && hasHangul(t))
+    .map(async (t) => ({ t: t.trim(), h: await sha256Hex(`${t.trim()}|${target}|v2`) })));
+  for (const part of chunkArr(wanted, 30)) {
+    const r = await env.DB.prepare(`SELECT source_hash, target_text FROM translations_cache WHERE target_lang = ? AND source_hash IN (${inPlaceholders(part.length)})`)
+      .bind(target, ...part.map((x) => x.h)).all();
+    for (const row of r.results || []) if (row.target_text) prefetched.set(row.source_hash, row.target_text);
+  }
   const translations = [];
-  for (const text of texts) translations.push({ source: text, ...(await translateOne(env, text, target)) });
+  for (const text of texts) translations.push({ source: text, ...(await translateOne(env, text, target, prefetched)) });
   return json({ translations, target });
 }
 
@@ -1544,7 +1771,7 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
     assigned_worker_id: workerSessionId, assigned_name: workerName,
     client_uuid: uid('cu'), created_at: now, updated_at: now,
   }));
-  for (const j of added) await upsertJobFull(env, j);
+  if (added.length) await env.DB.batch(added.map((j) => upsertJobStmt(env, j)));
 
   // Re-optimize ONLY the remaining (queued / in-progress) jobs. Completed cars are untouched.
   const merged = mergeRemainingRoute(
@@ -1554,9 +1781,9 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
     zonesByFloor(building),
   );
   const tailIds = new Set(merged.tail_ids);
-  for (const r of merged.remaining) {
-    await env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
-      .bind(r.route_order, r.route_section || null, r.walk_seconds_est ?? 0, now, r.id, sess.company_id, sess.building_slug).run();
+  if (merged.remaining.length) {
+    await env.DB.batch(merged.remaining.map((r) => env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(r.route_order, r.route_section || null, r.walk_seconds_est ?? 0, now, r.id, sess.company_id, sess.building_slug)));
   }
 
   const jobForMsg = added[0]?.id ?? null;
@@ -1569,8 +1796,11 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
       for (const w of ws.results || []) targets.push(w.id);
     }
     const msgId = uid('ms');
+    // Attribute the new-car message to the real caller (manager or worker who added cars via AI).
+    const fromRole = sess.role === 'manager' ? 'manager' : 'worker';
+    const fromName = sess.name || (fromRole === 'manager' ? '팀장님' : 'Ishchi');
     await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(msgId, shiftId, sess.company_id, shift.building_slug, jobForMsg, 'manager', sess.name || '팀장님',
+      .bind(msgId, shiftId, sess.company_id, shift.building_slug, jobForMsg, fromRole, fromName,
         koSummary.slice(0, 500), 'ko', JSON.stringify({ ko: koSummary, uz: uzSummary }), 'new_car', now, workerSessionId, 0, sess.id).run();
     // PIPA: Telegram push payloads never carry plate numbers — floor · pillar (+ tail flag) only.
     const pushLines = added.map((j) => `${j.floor_code} · ${j.pillar_code}${tailIds.has(j.id) ? ' — Qaytish / 복귀' : ''}`);
@@ -1987,14 +2217,46 @@ async function handleShareBonus(env: Env, sess: any): Promise<Response> {
 }
 
 // ── photos (R2) ───────────────────────────────────────────────────────────────
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const PHOTO_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
+/** Magic-byte sniffing for uploads (never trust the client MIME alone). */
+function sniffImageMime(bytes: Uint8Array): string {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+  if (bytes.length >= 12 && String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]) === 'ftyp') {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+    if (['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(brand)) return 'image/heic';
+  }
+  return '';
+}
+const EXTRACT_MIME_CHECK: Record<string, (mime: string) => boolean> = {
+  png: (m) => m.startsWith('image/'), jpg: (m) => m.startsWith('image/'), jpeg: (m) => m.startsWith('image/'),
+  webp: (m) => m.startsWith('image/'), heic: (m) => m.startsWith('image/'), heif: (m) => m.startsWith('image/'),
+  xlsx: (m) => /spreadsheetml|zip|octet-stream/.test(m),
+  csv: (m) => /csv|text\/plain|ms-excel|octet-stream/.test(m),
+  pdf: (m) => m.includes('pdf'),
+  txt: (m) => /text\/|octet-stream/.test(m),
+};
+
 async function handlePhotoUpload(env: Env, request: Request, sess: any): Promise<Response> {
-  const form = await request.formData();
-  const file = form.get('file') as any;
-  if (!file || typeof file === 'string') return err('file required', 400);
-  const size = file.size ?? 0;
-  if (size > 6 * 1024 * 1024) return err('file too large', 413);
+  const form: any = await request.formData().catch(() => null);
+  const file: any = form?.get?.('file');
+  if (!file || typeof file === 'string') return err('file required', 400, 'no_file');
+  const size = Number(file.size ?? 0);
+  if (size <= 0) return err('file required', 400, 'no_file');
+  if (size > MAX_UPLOAD_BYTES) return err('file too large (max 10 MB)', 413, 'too_large');
+  const declaredRaw = String(file.type || '').toLowerCase();
+  const declared = declaredRaw === 'image/jpg' ? 'image/jpeg' : declaredRaw;
+  if (declared && !PHOTO_MIME_TYPES.has(declared)) return err('unsupported file type (JPG, PNG, WebP, HEIC)', 415, 'unsupported_file_type');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const sniffed = sniffImageMime(bytes);
+  // Magic bytes must prove this is a real image — never trust the declared MIME alone.
+  if (!sniffed || !PHOTO_MIME_TYPES.has(sniffed)) return err('unsupported file type (JPG, PNG, WebP, HEIC)', 415, 'unsupported_file_type');
+  const ct = sniffed;
   const jobId = String(form.get('job_id') || '');
-  const kind = String(form.get('kind') || 'before');
+  const rawKind = String(form.get('kind') || 'before');
+  const kind = ['before', 'after', 'scratch', 'issue', 'key'].includes(rawKind) ? rawKind : 'before';
   const takenAt = Number(form.get('taken_at') || nowMs());
   const clientUuid = String(form.get('client_uuid') || uid('ph'));
   const existing = await env.DB.prepare('SELECT * FROM job_photos WHERE client_uuid = ? AND company_id = ? AND building_slug = ?')
@@ -2006,11 +2268,9 @@ async function handlePhotoUpload(env: Env, request: Request, sess: any): Promise
     .bind(jobId, sess.company_id, sess.building_slug).first();
   if (!job) return err('job not found', 404);
   const shiftId = job.shift_id || null;
-  const ct = file.type || 'image/jpeg';
-  const ext = ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg';
+  const ext = ct === 'image/png' ? 'png' : ct === 'image/webp' ? 'webp' : ct === 'image/heic' || ct === 'image/heif' ? 'heic' : 'jpg';
   const id = uid('ph');
   const r2Key = `np/${sess.company_id}/${sess.building_slug}/${job.shift_id}/${jobId}/${id}.${ext}`;
-  const bytes = await file.arrayBuffer();
   await env.PHOTOS.put(r2Key, bytes, { httpMetadata: { contentType: ct } });
   await env.DB.prepare('INSERT INTO job_photos (id, job_id, shift_id, company_id, building_slug, kind, r2_key, content_type, bytes, taken_at, uploaded_at, client_uuid, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, jobId, shiftId, sess.company_id, sess.building_slug, kind, r2Key, ct, size, takenAt, nowMs(), clientUuid, sess.id).run();
@@ -2030,10 +2290,56 @@ async function handlePhotoFile(env: Env, photoId: string, url: URL): Promise<Res
   const obj = await env.PHOTOS.get(photo.r2_key);
   if (!obj) return err('not found', 404);
   const body = await obj.arrayBuffer();
-  return new Response(body, { headers: { 'content-type': photo.content_type || 'image/jpeg', 'cache-control': 'private, max-age=3600', ...cors() } });
+  return new Response(body, { headers: { 'content-type': photo.content_type || 'image/jpeg', 'cache-control': 'private, max-age=3600', ...cors(), ...SECURITY_HEADERS } });
+}
+
+// ── v3: /api/tts — real neural speech audio for Learn (Uzbek + Korean), R2 + edge cached ──────
+async function handleTts(env: Env, request: Request, url: URL): Promise<Response> {
+  let text = url.searchParams.get('text') || '';
+  let langParam = url.searchParams.get('lang') || 'uz';
+  if (request.method === 'POST') {
+    const body: any = await request.json().catch(() => ({}));
+    if (!text) text = String(body?.text || '');
+    if (!url.searchParams.get('lang') && body?.lang) langParam = String(body.lang);
+  }
+  const lang: Lang = /^ko/i.test(langParam) ? 'ko' : 'uz';
+  const clean = String(text).replace(/\s+/g, ' ').trim().slice(0, TTS_MAX_CHARS);
+  if (!clean) return err('text required', 400, 'empty_text');
+
+  const cache = (globalThis as any).caches?.default;
+  const cacheKey = new Request(`${url.origin}/api/tts?lang=${lang}&text=${encodeURIComponent(clean)}`, { method: 'GET' });
+  if (cache && request.method === 'GET') {
+    try { const hit = await cache.match(cacheKey); if (hit) return hit; } catch { /* cache unavailable */ }
+  }
+
+  const audio = await ttsAudio(env, clean, lang);
+  if (!audio) return err('tts_unavailable', 502, 'tts_failed');
+  const headers: Record<string, string> = {
+    'content-type': 'audio/mpeg',
+    'content-length': String(audio.bytes.length),
+    'cache-control': 'public, max-age=31536000, immutable',
+    'x-tts-engine': audio.engine,
+    'x-tts-voice': audio.voice,
+    'x-tts-lang': lang,
+    ...cors(),
+  };
+  // Public TTS audio: uncached by the browser cache layer is fine, but add nosniff etc. too.
+  const res = new Response(request.method === 'HEAD' ? null : (audio.bytes as any), { status: 200, headers: { ...headers, ...SECURITY_HEADERS } });
+  if (cache && request.method === 'GET') { try { await cache.put(cacheKey, res.clone()); } catch { /* best-effort */ } }
+  return res;
 }
 
 // ── buildings / invites / replies ─────────────────────────────────────────────
+async function handleBuildingsGet(env: Env, sess: any): Promise<Response> {
+  const cbRows = await env.DB.prepare(
+    `SELECT b.* FROM company_buildings cb JOIN buildings b ON b.slug = cb.building_slug WHERE cb.company_id = ? ORDER BY cb.created_at ASC`,
+  ).bind(sess.company_id).all();
+  let buildings = (cbRows.results || []).map(rowToBuilding);
+  const active = await getBuilding(env, sess.building_slug);
+  if (active && !buildings.some((b: BuildingMap) => b.slug === active.slug)) buildings = [active, ...buildings];
+  return json({ ok: true, active: sess.building_slug, buildings }, 200, { 'cache-control': 'private, max-age=120, stale-while-revalidate=600' });
+}
+
 async function handleBuildingCreate(env: Env, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
   const name = String(body.name || '').trim().slice(0, 80);
@@ -2285,10 +2591,9 @@ async function applyReroute(env: Env, sess: any, floor: string, pillar: string):
     workerStart: { floor_code: floor, pillar_code: pillar }, startFromMyFloor: true,
   });
   const now = nowMs();
-  for (let i = 0; i < res.ordered.length; i++) {
-    const o = res.ordered[i];
-    await env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
-      .bind(maxOrder + i + 1, o.route_section || null, o.walk_seconds_est ?? 0, now, o.job.id, sess.company_id, sess.building_slug).run();
+  if (res.ordered.length) {
+    await env.DB.batch(res.ordered.map((o, i) => env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(maxOrder + i + 1, o.route_section || null, o.walk_seconds_est ?? 0, now, o.job.id, sess.company_id, sess.building_slug)));
   }
   return { applied: true, moved: res.ordered.length };
 }
@@ -2405,17 +2710,25 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
   });
 }
 
-// ── v3: AI file / photo car-list extraction ────────────────────────────────
+// ── v3: AI file / photo car-list extraction (workers + managers) ───────────
 async function handleAiExtract(env: Env, request: Request, sess: any): Promise<Response> {
-  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  // Workers can snap a photo of a car / scratch / paper note or upload a file too — tenant scope comes from the session.
   const form: any = await request.formData().catch(() => null);
   const file = form?.get?.('file') as any;
   if (!file || typeof file === 'string') return err('file required', 400, 'no_file');
-  if ((file.size ?? 0) > 8 * 1024 * 1024) return err('file too large', 413, 'too_large');
+  if ((file.size ?? 0) <= 0) return err('file required', 400, 'no_file');
+  if ((file.size ?? 0) > MAX_UPLOAD_BYTES) return err('file too large (max 10 MB)', 413, 'too_large');
   const name = String(file.name || 'upload');
-  const type = String(file.type || '');
+  const type = String(file.type || '').toLowerCase();
   const bytes = new Uint8Array(await file.arrayBuffer());
   const ext = (name.split('.').pop() || '').toLowerCase();
+  // Strict validation: extension allowlist + MIME must match + image magic bytes must be a real image.
+  const mimeCheck = EXTRACT_MIME_CHECK[ext];
+  if (!mimeCheck) return err('unsupported file type (PNG, JPG, XLSX, CSV, PDF, TXT)', 415, 'unsupported_file_type');
+  if (type && !mimeCheck(type)) return err('file type does not match its extension', 415, 'unsupported_file_type');
+  if (['png', 'jpg', 'jpeg', 'webp', 'heic', 'heif'].includes(ext) && !sniffImageMime(bytes)) {
+    return err('unsupported image file', 415, 'unsupported_file_type');
+  }
   const ko = String(form?.get?.('lang') || sess.lang) === 'ko';
   const td = new TextDecoder();
   let cars: ExtractedCar[] = [];
@@ -2484,68 +2797,106 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
 // ── main fetch ────────────────────────────────────────────────────────────────
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
-
-    if (!path.startsWith('/api/')) {
-      try { return await env.ASSETS.fetch(request); } catch { return new Response('Not found', { status: 404 }); }
-    }
-
-    try {
-      if (path === '/api/health') return json({ ok: true, version: VERSION, name: 'NightOps', ts: nowMs() });
-      if (path === '/api/catalog') return json({ companies: COMPANY_PRESETS, buildings: BUILDING_CATALOG });
-
-      /* public auth + telegram webhook */
-      const authResp = await handleAuth(env, request, path, url);
-      if (authResp) return authResp;
-      if (path === '/api/telegram/webhook' && request.method === 'POST') return await handleTelegramWebhook(env, request);
-
-      if (path === '/api/onboard' && request.method === 'POST') return await handleOnboard(env, request);
-      if (path === '/api/join' && request.method === 'POST') return await handleJoin(env, request);
-
-      const sess = await authSession(env, request, url);
-
-      if (path.startsWith('/api/photos/') && path.endsWith('/file')) {
-        const id = path.split('/')[3];
-        return await handlePhotoFile(env, id, url);
-      }
-
-      if (!sess) return err('unauthorized', 401, 'no_session');
-      await touchSession(env, sess);
-
-      if (path === '/api/state' && request.method === 'GET') return json(await buildState(env, sess, request, url));
-      if (path === '/api/sync' && request.method === 'POST') return await handleSync(env, request, sess);
-      if (path === '/api/translate' && request.method === 'POST') return await handleTranslate(env, request);
-      if (path === '/api/live' && request.method === 'GET') return await handleLive(env, url, sess);
-      if (path === '/api/team' && request.method === 'GET') return await handleTeam(env, sess);
-      if (path === '/api/attendance' && request.method === 'POST') return await handleAttendance(env, request, sess);
-      if (path === '/api/team/settings' && request.method === 'POST') return await handleTeamSettings(env, request, sess);
-      if (path === '/api/team/share-bonus' && request.method === 'POST') return await handleShareBonus(env, sess);
-      if (path === '/api/ai/chat' && request.method === 'POST') return await handleAiChat(env, request, sess);
-      if (path === '/api/ai/extract' && request.method === 'POST') return await handleAiExtract(env, request, sess);
-      const reportMatch = path.match(/^\/api\/reports\/(daily|weekly|monthly)\.(xlsx|hwpx|html)$/);
-      if (reportMatch && request.method === 'GET') return await handleReport(env, reportMatch[1] as any, reportMatch[2], url, sess);
-      if (path === '/api/photos' && request.method === 'POST') return await handlePhotoUpload(env, request, sess);
-      if (path === '/api/buildings' && request.method === 'POST') return await handleBuildingCreate(env, request, sess);
-      if (path === '/api/session/building' && request.method === 'POST') return await handleSessionBuilding(env, request, sess);
-      if (path === '/api/invites/rotate' && request.method === 'POST') return await handleInviteRotate(env, sess);
-      if (path === '/api/invites/manager' && request.method === 'POST') return await handleManagerInvite(env, sess);
-      if (path === '/api/shift/close' && request.method === 'POST') return await handleShiftClose(env, request, sess);
-      if (path === '/api/messages' && request.method === 'GET') return await handleMessagesGet(env, url, sess);
-      if (path === '/api/messages' && request.method === 'POST') return await handleMessagePost(env, request, sess);
-      if (path === '/api/telegram/link' && request.method === 'POST') return await handleTelegramLink(env, sess);
-
-      const mergeMatch = path.match(/^\/api\/shifts\/([^/]+)\/merge$/);
-      if (mergeMatch && request.method === 'POST') return await handleShiftMerge(env, mergeMatch[1], request, sess);
-
-      const replyMatch = path.match(/^\/api\/jobs\/([^/]+)\/reply$/);
-      if (replyMatch && request.method === 'POST') return await handleJobReply(env, replyMatch[1], request, sess);
-
-      return err('not found', 404);
-    } catch (e: any) {
-      return err(e?.message || 'internal error', 500);
-    }
+    return withSecurityHeaders(await handleRequest(request, env));
   },
 };
+
+async function handleRequest(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+
+  if (!path.startsWith('/api/')) {
+    try { return await env.ASSETS.fetch(request); } catch { return new Response('Not found', { status: 404 }); }
+  }
+
+  try {
+    if (path === '/api/health') return json({ ok: true, version: VERSION, name: 'NightOps', ts: nowMs() });
+    if (path === '/api/catalog') return json({ companies: COMPANY_PRESETS, buildings: BUILDING_CATALOG }, 200, { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' });
+    // Public TTS audio (no session needed so <audio src> works straight from an iPhone tap).
+    if (path === '/api/tts' && (request.method === 'GET' || request.method === 'HEAD' || request.method === 'POST')) {
+      if (!(await rateLimitD1(env, `tts:${clientIp(request)}`, 120, 60_000))) return rateLimitedResp();
+      return await handleTts(env, request, url);
+    }
+
+    /* rate limits on auth + signup endpoints (per IP, D1-shared across isolates) */
+    if (['/api/auth/google', '/api/auth/kakao', '/api/auth/telegram-init', '/api/auth/link/start'].includes(path)) {
+      if (!(await rateLimitD1(env, `auth:${clientIp(request)}`, 30, 60_000))) return rateLimitedResp();
+    }
+    if (path === '/api/auth/telegram-poll') {
+      if (!(await rateLimitD1(env, `authpoll:${clientIp(request)}`, 180, 60_000))) return rateLimitedResp();
+    }
+    if ((path === '/api/onboard' || path === '/api/join') && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `signup:${clientIp(request)}`, 30, 60_000))) return rateLimitedResp();
+    }
+
+    /* public auth + telegram webhook */
+    const authResp = await handleAuth(env, request, path, url);
+    if (authResp) return authResp;
+    if (path === '/api/telegram/webhook' && request.method === 'POST') return await handleTelegramWebhook(env, request);
+
+    if (path === '/api/onboard' && request.method === 'POST') return await handleOnboard(env, request);
+    if (path === '/api/join' && request.method === 'POST') return await handleJoin(env, request);
+
+    const sess = await authSession(env, request, url);
+
+    if (path.startsWith('/api/photos/') && path.endsWith('/file')) {
+      const id = path.split('/')[3];
+      return await handlePhotoFile(env, id, url);
+    }
+
+    if (!sess) return err('unauthorized', 401, 'no_session');
+    await touchSession(env, sess);
+
+    if (path === '/api/state' && request.method === 'GET') return json(await buildState(env, sess, request, url));
+    if (path === '/api/sync' && request.method === 'POST') return await handleSync(env, request, sess);
+    if (path === '/api/translate' && request.method === 'POST') return await handleTranslate(env, request);
+    if (path === '/api/live' && request.method === 'GET') return await handleLive(env, url, sess);
+    if (path === '/api/team' && request.method === 'GET') return await handleTeam(env, sess);
+    if (path === '/api/attendance' && request.method === 'POST') return await handleAttendance(env, request, sess);
+    if (path === '/api/team/settings' && request.method === 'POST') return await handleTeamSettings(env, request, sess);
+    if (path === '/api/team/share-bonus' && request.method === 'POST') return await handleShareBonus(env, sess);
+    if (path === '/api/ai/chat' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `ai:${sess.id}`, 20, 60_000))) return rateLimitedResp();
+      return await handleAiChat(env, request, sess);
+    }
+    if (path === '/api/ai/extract' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `extract:${sess.id}`, 15, 60_000))) return rateLimitedResp();
+      return await handleAiExtract(env, request, sess);
+    }
+    const reportMatch = path.match(/^\/api\/reports\/(daily|weekly|monthly)\.(xlsx|hwpx|html)$/);
+    if (reportMatch && request.method === 'GET') return await handleReport(env, reportMatch[1] as any, reportMatch[2], url, sess);
+    if (path === '/api/photos' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `photos:${sess.id}`, 30, 60_000))) return rateLimitedResp();
+      return await handlePhotoUpload(env, request, sess);
+    }
+    if (path === '/api/buildings' && request.method === 'GET') return await handleBuildingsGet(env, sess);
+    if (path === '/api/buildings' && request.method === 'POST') return await handleBuildingCreate(env, request, sess);
+    if (path === '/api/session/building' && request.method === 'POST') return await handleSessionBuilding(env, request, sess);
+    if (path === '/api/invites/rotate' && request.method === 'POST') return await handleInviteRotate(env, sess);
+    if (path === '/api/invites/manager' && request.method === 'POST') return await handleManagerInvite(env, sess);
+    if (path === '/api/shift/close' && request.method === 'POST') return await handleShiftClose(env, request, sess);
+    if (path === '/api/messages' && request.method === 'GET') return await handleMessagesGet(env, url, sess);
+    if (path === '/api/messages' && request.method === 'POST') return await handleMessagePost(env, request, sess);
+    if (path === '/api/telegram/link' && request.method === 'POST') return await handleTelegramLink(env, sess);
+    if (path === '/api/telegram/sync-commands' && request.method === 'POST') {
+      if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+      const a = await telegramApi(env, 'setMyCommands', { commands: tgCommands('uz') });
+      const b = await telegramApi(env, 'setMyCommands', { commands: tgCommands('ko'), language_code: 'ko' });
+      return json({ ok: Boolean(a?.ok) && Boolean(b?.ok), uz: Boolean(a?.ok), ko: Boolean(b?.ok), commands: tgCommands('uz').map((c) => c.command) });
+    }
+
+    const mergeMatch = path.match(/^\/api\/shifts\/([^/]+)\/merge$/);
+    if (mergeMatch && request.method === 'POST') return await handleShiftMerge(env, mergeMatch[1], request, sess);
+
+    const replyMatch = path.match(/^\/api\/jobs\/([^/]+)\/reply$/);
+    if (replyMatch && request.method === 'POST') return await handleJobReply(env, replyMatch[1], request, sess);
+
+    return err('not found', 404);
+  } catch (e: any) {
+    // Never leak stack traces, SQL errors or env values to clients (#10513).
+    console.error('unhandled_error', e instanceof Error ? e.message : 'unknown');
+    return err('internal error', 500, 'internal_error');
+  }
+}

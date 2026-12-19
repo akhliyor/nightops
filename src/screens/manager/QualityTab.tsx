@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { Check } from 'lucide-react';
 import { useApp } from '../../lib/store';
-import { Empty, TagPill } from '../../components/ui';
+import { CrossfadeIcon, Empty, TagPill } from '../../components/ui';
 import { RESIDENT_NOTICES, noticeDateNow } from '../../shared/content';
 import type { Job } from '../../shared/types';
 import { cls, copyText } from '../../lib/utils';
@@ -11,6 +12,7 @@ export function QualityTab() {
   const { t, lang, session, building, jobs, photos, pendingPhotos, showToast } = useApp();
   const [filter, setFilter] = useState<PhotoFilter>('all');
   const [noticeJobId, setNoticeJobId] = useState<string>('');
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
 
   const jobById = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs]);
 
@@ -80,7 +82,7 @@ export function QualityTab() {
               return (
                 <div key={p.key} className="card-inset overflow-hidden" data-testid="proof-card">
                   <div className="aspect-square bg-inset relative">
-                    {p.url ? <img src={p.url} alt={p.kind} className="w-full h-full object-cover" loading="lazy" /> : null}
+                    {p.url ? <img src={p.url} alt={p.kind} className="w-full h-full object-cover" loading="lazy" decoding="async" /> : null}
                     <span className="absolute top-2 left-2 chip bg-obsidian/80 text-ink border border-hairline">{p.kind}</span>
                     {p.pending ? <span className="absolute top-2 right-2 chip chip-warn">{t('q.photo_local')}</span> : null}
                   </div>
@@ -98,11 +100,11 @@ export function QualityTab() {
       <section className="mb-5">
         <h2 className="label mb-2">{t('q.scratch_cases')} · {scratchCases.length}</h2>
         {scratchCases.length === 0 ? (
-          <div className="card p-4 text-sm text-ink2">{t('q.no_scratches')}</div>
+          <div className="card p-4 sm:p-5 text-sm text-ink2">{t('q.no_scratches')}</div>
         ) : (
           <div className="space-y-2">
             {scratchCases.map((j) => (
-              <div key={j.id} className="card p-4" data-testid="scratch-case">
+              <div key={j.id} className="card p-4 sm:p-5" data-testid="scratch-case">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-extrabold text-route">{j.floor_code} · {j.pillar_code}</span>
                   <span className="text-xl font-black tabular">{j.plate || '—'}</span>
@@ -123,7 +125,7 @@ export function QualityTab() {
       <section>
         <h2 className="label mb-1">{t('q.notices')}</h2>
         <p className="text-[11px] text-ink2 mb-3">{t('q.notice_sub')}</p>
-        <div className="card p-4 mb-3">
+        <div className="card p-4 sm:p-5 mb-5">
           <label className="label block mb-1.5">{t('q.fill_job')}</label>
           <select className="field" data-testid="q-notice-job" value={noticeJobId} onChange={(e) => setNoticeJobId(e.target.value)}>
             <option value="">{t('q.none_selected')}</option>
@@ -132,19 +134,20 @@ export function QualityTab() {
             ))}
           </select>
         </div>
-        <div className="space-y-3">
+        <div className="space-y-5">
           {RESIDENT_NOTICES.map((tpl) => {
             const text = tpl.build(noticeVars);
             return (
-              <div key={tpl.key} className="card min-w-0 p-4" data-testid={`notice-${tpl.key}`}>
+              <div key={tpl.key} className="card min-w-0 p-4 sm:p-5" data-testid={`notice-${tpl.key}`}>
                 <div className="mb-3 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <h3 className="min-w-0 text-[15px] font-extrabold leading-snug tracking-[-0.01em]">{t(tpl.titleKey as any)}</h3>
                   <button
-                    className="btn-primary !min-h-[40px] !w-auto shrink-0 self-start !px-3.5 text-xs sm:self-auto"
+                    className="btn-primary whitespace-nowrap !min-h-[40px] !w-auto shrink-0 self-start !px-3.5 text-xs sm:self-auto"
                     data-testid={`notice-copy-${tpl.key}`}
-                    onClick={async () => { await copyText(text); showToast(t('q.copied')); }}
+                    data-allow-wrap="true"
+                    onClick={async () => { await copyText(text); showToast(t('q.copied')); setCopiedNotice(tpl.key); setTimeout(() => setCopiedNotice((c) => (c === tpl.key ? null : c)), 1500); }}
                   >
-                    📋 {t('q.copy_notice')}
+                    <CrossfadeIcon on={copiedNotice === tpl.key} from={<span aria-hidden>📋</span>} to={<Check size={14} />} /> {t('q.copy_notice')}
                   </button>
                 </div>
                 <pre className="min-w-0 whitespace-pre-wrap break-words rounded-[14px] bg-inset p-3 font-sans text-xs leading-relaxed text-ink/85">{text}</pre>

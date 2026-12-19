@@ -155,7 +155,7 @@ export function RouteTab() {
       )}
 
       {view === 'map' ? (
-        <div className="card mb-3 p-3">
+        <div className="card mb-5 p-4 sm:p-5">
           <Map3D
             building={building}
             jobs={ordered}
@@ -256,7 +256,7 @@ export function RouteTab() {
       )}
 
       {/* hybrid underground positioning bar */}
-      <div className="card mb-3 p-4" data-testid="hybrid-location-bar">
+      <div className="card mb-5 p-4 sm:p-5" data-testid="hybrid-location-bar">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em] text-ink3"><LocateFixed size={13} /> {t('route.pillar_snap')}</div>
           <button className="btn-primary !min-h-[40px] !w-auto !px-4 !text-[13px]" data-testid="pillar-snap-open" onClick={openSnap}>
@@ -269,7 +269,7 @@ export function RouteTab() {
             <div className={cls('mt-0.5 text-[12px] font-extrabold', gps.gps ? 'text-good' : 'text-warn')}>{gps.gps ? t('route.gps_live') : t('route.gps_unavailable')}</div>
             {gps.gps ? <div className="text-[10px] text-ink3">{t('route.gps_accuracy', { n: Math.round(gps.gps.accuracy ?? 0) })}</div> : <div className="text-[10px] text-ink3">B2–B5</div>}
           </div>
-          <button className="tap rounded-[14px] bg-inset p-2.5" onClick={() => compass.enable()}>
+          <button className="tap rounded-[14px] bg-inset p-2.5" onClick={() => compass.enable()} data-allow-wrap="true">
             <div className="t-micro text-ink3">{t('route.heading')}</div>
             <div className="mt-0.5 text-[12px] font-extrabold text-route">
               {compass.heading != null ? `${Math.round(compass.heading)}° ${dirName(compass.heading, t)}` : compass.enabled ? '—' : '🧭'}
@@ -284,7 +284,7 @@ export function RouteTab() {
       </div>
 
       {current && (
-        <div className="card mb-3 p-4" data-testid="route-next-card">
+        <div className="card mb-5 p-4 sm:p-5" data-testid="route-next-card">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="t-micro text-ink3">{t('route.next_car')}</span>
             <span className="flex items-center gap-1.5">
@@ -303,7 +303,7 @@ export function RouteTab() {
             <div className="min-w-0 flex-1">
               <div className="num text-[22px] font-extrabold text-route">{current.floor_code} · {current.pillar_code}</div>
               <div className="num text-[30px] font-black leading-tight">{current.plate || '—'}</div>
-              <div className="t-caption truncate text-ink2">{nextMem ? [nextMem.model, nextMem.color, nextMem.notes].filter(Boolean).join(' · ') : (current.model_text || '')}</div>
+              <div className="t-caption leading-snug text-ink2">{nextMem ? [nextMem.model, nextMem.color, nextMem.notes].filter(Boolean).join(' · ') : (current.model_text || '')}</div>
             </div>
             <div className="shrink-0 text-right">
               {!nav ? null : nav.noPos ? (

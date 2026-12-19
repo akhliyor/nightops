@@ -141,3 +141,45 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 
 - **Worker Today HUD**: subtle **“Next car: B5 · A19 (7000)”** preview right under `Done → Next` (`today-next-preview`) and a crisp **floor-progress pill** (`today-floor-progress`, e.g. `B5 · 1/3 완료 — 2대 남음` / `B5 · 1/3 bajarildi — 2 ta qoldi`) with mini progress bar + `data-floor/done/total/left`.
 - **Manager Team / Setup**: clean 3-step setup progress bar (`team-setup-progress`): `Building ✓ · Shift ✓ · Invite 1st Worker →` (`setup-step-building/shift/invite`, `setup-count` 2/3, progress bar, tap the invite step to copy the invite code).
+
+### v3.0.3 — iPhone fixes (#10385) + Web Performance (#10407) + 8pt spacing (#10424) + micro-interactions (#10469) + Security hardening (#10513) + Legal compliance (#10538) + Telegram bot upgrade (#10587)
+
+**iPhone fixes (#10385, IMG_9556 / IMG_9557)**
+- **Worker NightOps AI camera + file upload**: the composer now shows **both** Camera (`ai-camera`, `accept="image/*" capture="environment"`) and File (`ai-attach`, `image/*,.png,.jpg,.jpeg,.xlsx,.csv,.pdf,.txt`) buttons for **workers and managers**; `POST /api/ai/extract` is no longer manager-only, large phone photos are downscaled to ≤1600px JPEG before upload, and workers get a one-line **`Smenaga qoʻshish`** button (new-car message attributed to the real caller). Attached extractions are carried into the next AI chat question.
+- **LearnTab voice reader on iPhone**: new public `GET|POST /api/tts?lang=uz|ko&text=…` returns real `audio/mpeg` — Uzbek from Microsoft Edge neural voice **`uz-UZ-SardorNeural`**, Korean from Google Translate TTS / **`ko-KR-SunHiNeural`** — cached in **R2** (`tts/<lang>/<hash>.mp3`) + Cloudflare edge cache (`cache-control: public, max-age=31536000, immutable`). `src/lib/tts.ts` (`useTts`) plays it through a single `<audio>` element whose `play()` is called synchronously inside the tap handler (iOS Safari unlocks it), chunking long text at word boundaries, with speaking state (`animate-pulse`, `aria-pressed`, stop toggle) and speechSynthesis fallback only when the audio request fails. SOP steps read in the current UI language; phrase cards read Korean.
+- **Long Uzbek words & mobile layout (390×844)**: `Tayyorgarlik · joy` no longer truncates (`Maqsad 80 soniya` chip sits above the title); buttons are concise 1-line Uzbek **`Oldingi` / `Keyingi`** (`whitespace-nowrap`); `Jami 17 daq` progress dots flex-shrink; header brand, route memory line, building address and next-car hint no longer truncate; label shortenings (`Bajarildi →`, `Qoʻshish va tartiblash`, `Mashina yuborish`, `Nusxalash`, `Sozlamalar`, `PDF`, size chips `Kichik/Sedan/SUV`). Automated audit across every Worker + Manager tab at 390px UZ → **0 truncated, 0 multi-line buttons, 0 overflow**.
+
+**Web Performance (#10407)**
+- **N+1 D1 audit**: batched `IN (...)` + `env.DB.batch()` in `applyShiftSave` (owner lookup + job upserts), `handleShiftMerge` (inserts + route updates), `applyReroute`, `handleSync` (op_log prefetch + batched log writes), `pushTelegramToSessions` (recipient lookup), `handleTranslate` (translation-cache prefetch), demo vehicle seeding.
+- **Indexes**: migration **`0005_perf_indexes.sql`** — `(company_id, building_slug)` scope indexes across `jobs/shifts/sessions/vehicles/messages/job_photos/ai_messages/company_buildings` plus `jobs(shift_id, status)`, `vehicles(company_id, plate_key)`, `user_identities(user_id)`.
+- **Cache-Control**: `/api/tts` immutable 1y, `/api/catalog` `public, max-age=86400`, new `GET /api/buildings` `private, max-age=120`, `public/_headers` for static assets (`/assets/*` immutable 1y).
+- **Lazy images**: `loading="lazy" decoding="async"` on proof photos; `decoding="async"` on logos.
+- **Optimistic UI**: verified `Done`, `Start`, size/model chips update DOM immediately while `/api/sync` is held pending.
+
+**8pt spacing & micro-interactions (#10424, #10469)**
+- Card padding `p-4 sm:p-5`, tight inner `gap-2`, wider section gaps (`mb-5` / `space-y-5`) across Worker + Manager cards.
+- **Pulse to confirm**: `.np-confirm` emerald-ring scale pulse on Done and size/model Save chips.
+- **Crossfade icons w/ blur**: `CrossfadeIcon` used for Theme toggle (Moon↔Sun), Learn copy (Copy→Check), Team invite-code copy (📋→✓), Quality notice copy (📋→✓) and TTS Play↔Stop (Volume2↔VolumeX).
+
+**Security hardening (#10513)**
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` on every Worker response (plus `public/_headers` for static assets).
+- OAuth `from`/state origin **strictly allowlisted** to `https://nightops.useclasspilot.com` (+ localhost dev) — no open redirects; `appBase` falls back to the canonical origin.
+- Strict upload validation: `/api/photos` ≤10 MB + magic-byte image sniff (JPG/PNG/WebP/HEIC) + kind allowlist; `/api/ai/extract` ≤10 MB + extension allowlist + MIME↔extension match + image magic bytes; `/api/ai/chat`, `/api/ai/extract`, `/api/auth/*`, `/api/onboard`, `/api/join`, `/api/photos`, `/api/tts` are rate-limited (local fast-path + D1-shared sliding window, migration **`0006_rate_limits.sql`**; 429 + `Retry-After`).
+- Generic `internal error` 500s (no stack/SQL/env leaks); logs go to `console.error`.
+
+**Legal & launch compliance (#10538)**
+- Bilingual **Privacy Policy** (`개인정보처리방침 / Maxfiylik siyosati`) + **Terms of Service** (`이용약관 / Foydalanish shartlari`) sheet (`LegalSheet.tsx`) linked from the **Landing footer** (column + bottom bar) and the **Auth screen**. Covers PIPA last-4 plate truncation/redaction, private photo R2 + tenant isolation, no-employment-relationship notice, and the AI disclaimer (errors possible, verify plates/notices, not legal/safety advice).
+
+**Telegram bot upgrade (#10587) — `@nightops_uz_bot`**
+- Persistent **ReplyKeyboardMarkup** (`resize_keyboard: true, is_persistent: true`) attached on `/start`, `/menu`, `/help` and after every action: `🚗 Keyingi mashina` · `🗺 B1–B5 Marshrut` / `📊 Bugungi hisob` · `🔍 Mashina xotirasi` / `✅ Bajarildi` · `🌐 Ilovani ochish` (KO localized: `다음 차량 / 동선 / 오늘 현황 / 차량 기억 / 완료 / 앱 열기`).
+- Text-button handlers run live D1 actions: `/next` (next car + inline **Done / Skip / Problem** buttons), `/route` (floor-by-floor B5→B1 summary), `/stats` (done/total, avg min/car, issues/skip/cant-find, ETA), `/cars [4483]` (lookup or recent 5 Car Memory), `/done`, `/app` (direct `https://nightops.useclasspilot.com` link — **no Mini App WebView**), `/help`, `/menu`. Inline callbacks `skip:` / `problem:` (also posts a manager-visible issue message) / `done:` / `today` / `route` / `stats`.
+- `setMyCommands` registers `/start /menu /next /route /stats /cars /done /help` in UZ (default) and KO (`language_code: ko`); `POST /api/telegram/sync-commands` lets a manager re-sync on demand.
+
+**v3.0.3 verification**
+- `npm test` — **51/51** (adds `tests/v4.test.ts`: TTS chunking/MP3 sniff, Telegram keyboard/commands/intents/route/stats, concise UZ labels).
+- `scripts/qa_v3_iphone.py` — **42/42** (live `/api/tts` uz+ko audio/mpeg, LearnTab title/buttons/TTS playback, worker AI camera+CSV upload, full UZ layout audit, optimistic UI with held sync, legal sheets KO+UZ, security headers, OAuth allowlist, upload validation) → `qa-results-v3-iphone.json` + `downloads/nightops-v3-learn-uz-fixed-390.png`, `downloads/nightops-v3-worker-ai-upload-390.png`.
+- `scripts/qa_telegram_bot.py` — **21/21** → `qa-results-telegram.json`.
+- `scripts/qa_v3_live.py` — **67/67**, `scripts/test_tenant_isolation.py` — **66/66**.
+- Remote D1 migrations applied: `0005_perf_indexes.sql`, `0006_rate_limits.sql`.
+
+**API additions:** `GET|POST /api/tts`, `GET /api/buildings`, `POST /api/telegram/sync-commands`.

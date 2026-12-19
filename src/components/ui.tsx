@@ -78,6 +78,16 @@ export function OnlinePill({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** Crossfade two icons with a soft blur (Play→Stop, Copy→Check, Moon→Sun). */
+export function CrossfadeIcon({ on, from, to, className }: { on: boolean; from: React.ReactNode; to: React.ReactNode; className?: string }) {
+  return (
+    <span className={cls('relative inline-flex h-[1.1em] w-[1.1em] items-center justify-center', className)}>
+      <span className={cls('absolute inset-0 grid place-items-center transition-all duration-200 ease-out', on ? 'scale-90 opacity-0 blur-[2px]' : 'scale-100 opacity-100 blur-0')}>{from}</span>
+      <span className={cls('absolute inset-0 grid place-items-center transition-all duration-200 ease-out', on ? 'scale-100 opacity-100 blur-0' : 'scale-90 opacity-0 blur-[2px]')}>{to}</span>
+    </span>
+  );
+}
+
 /** 1-tap Day / Night toggle (default Soft Obsidian, wipe reveal from the toggle). */
 export function ThemeToggle({ className, tone = 'auto' }: { className?: string; tone?: 'auto' | 'light' }) {
   const { theme, toggle } = useTheme();
@@ -93,7 +103,9 @@ export function ThemeToggle({ className, tone = 'auto' }: { className?: string; 
         className,
       )}
     >
-      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+      {theme === 'dark'
+        ? <CrossfadeIcon on from={<Moon size={17} />} to={<Sun size={17} />} />
+        : <CrossfadeIcon on from={<Sun size={17} />} to={<Moon size={17} />} />}
     </button>
   );
   return button;
@@ -138,6 +150,7 @@ export function LangSwitch({ onChange }: { onChange?: () => void }) {
         <button
           key={l}
           data-testid={`lang-${l}`}
+          data-allow-wrap="true"
           onClick={() => { setLang(l); onChange?.(); }}
           className={cls(
             'tap flex min-h-[48px] items-center justify-between rounded-btn border px-4 text-[15px] font-semibold',
@@ -187,6 +200,7 @@ export function Logo({ size = 34, tone = 'auto' }: { size?: number; tone?: 'auto
         width={size}
         height={size}
         draggable={false}
+        decoding="async"
         className="h-full w-full object-cover"
         onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; (e.currentTarget.nextElementSibling as HTMLElement | null)?.style.setProperty('display', 'block'); }}
       />

@@ -47,7 +47,7 @@ export function BuildingsTab() {
         <button className="btn-quiet !min-h-[44px] !px-4 text-sm" data-testid="bld-add-open" onClick={() => setAddOpen(true)}>＋ {t('bld.add')}</button>
       </div>
 
-      <div className="card p-4 mb-4">
+      <div className="card p-4 sm:p-5 mb-5">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
             <div className="label">{t('bld.active')}</div>
@@ -110,7 +110,7 @@ export function BuildingsTab() {
 
       <h2 className="label mb-2">{t('bld.portfolio')} · {sorted.length}</h2>
       {sorted.length === 0 ? (
-        <div className="card p-4 text-sm text-ink2">{t('bld.no_buildings')}</div>
+        <div className="card p-4 sm:p-5 text-sm text-ink2">{t('bld.no_buildings')}</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {sorted.map((b) => {
@@ -119,8 +119,8 @@ export function BuildingsTab() {
               <div key={b.slug} className={cls('card p-4', active && 'border-accent/50')} data-testid="building-card">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-extrabold truncate">{b.name_ko || b.name}</div>
-                    <div className="text-[11px] text-ink2 truncate">{b.name} · {b.region}</div>
+                    <div className="font-extrabold leading-snug">{b.name_ko || b.name}</div>
+                    <div className="text-[11px] text-ink2 leading-snug">{b.name} · {b.region}</div>
                   </div>
                   {active ? (
                     <span className="chip bg-routeSoft text-route border border-route/30 shrink-0">{t('bld.active')}</span>

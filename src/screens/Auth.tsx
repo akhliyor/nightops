@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Check, ClipboardCopy, Loader2, MessageCircle, Send, ShieldCheck, Smartphone, UserRound, Users, Zap } from 'lucide-react';
 import { BrandMark, LangPill, Sheet, ThemeToggle } from '../components/ui';
+import { LegalSheet, type LegalKind } from '../components/LegalSheet';
 import { KakaoGlyph, TelegramGlyph } from './Landing';
 import { useApp } from '../lib/store';
 import { authConfigApi, googleAuthUrl, kakaoAuthUrl, telegramInitApi, telegramPollApi, type ServerAuthConfig } from '../lib/api';
@@ -31,6 +32,7 @@ export function Auth({ onBack }: { onBack: () => void }) {
   const [joinName, setJoinName] = useState('');
   const [busy, setBusy] = useState<'demo-w' | 'demo-m' | 'join' | null>(null);
   const [joinErr, setJoinErr] = useState<string | null>(null);
+  const [legal, setLegal] = useState<LegalKind | null>(null);
 
   useEffect(() => {
     authConfigApi().then(setConfig).catch(() => setConfig(null));
@@ -85,7 +87,7 @@ export function Auth({ onBack }: { onBack: () => void }) {
           <div className="hero relative overflow-hidden p-5 text-center">
             <div className="pointer-events-none absolute inset-0 opacity-60" aria-hidden style={{ background: theme === 'dark' ? 'radial-gradient(320px 160px at 80% 0%, rgba(16,229,163,.18), transparent 70%), radial-gradient(260px 160px at 10% 100%, rgba(56,189,248,.16), transparent 70%)' : 'radial-gradient(320px 160px at 80% 0%, rgba(5,150,105,.12), transparent 70%), radial-gradient(260px 160px at 10% 100%, rgba(2,132,199,.12), transparent 70%)' }} />
             <div className="relative mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[20px] bg-card shadow-pill">
-              <img src="/icons/nightops-logo-256.png" alt="" className="h-14 w-14 rounded-[15px] object-cover" />
+              <img src="/icons/nightops-logo-256.png" alt="" className="h-14 w-14 rounded-[15px] object-cover" decoding="async" />
             </div>
             <h1 className="relative text-[24px] font-extrabold tracking-[-0.03em]">{t('auth.title')}</h1>
             <p className="t-secondary pretty relative mx-auto mt-1.5 max-w-[300px] text-ink2">{t('auth.sub')}</p>
@@ -190,13 +192,21 @@ export function Auth({ onBack }: { onBack: () => void }) {
             </AnimatePresence>
           </div>
 
-          <p className="t-caption mx-auto mt-6 flex max-w-[320px] items-start justify-center gap-1.5 text-center text-ink3">
-            <ShieldCheck size={13} className="mt-0.5 shrink-0" /> {t('auth.terms')}
-          </p>
+          <div className="mx-auto mt-6 max-w-[320px] text-center">
+            <p className="t-caption flex items-start justify-center gap-1.5 text-ink3">
+              <ShieldCheck size={13} className="mt-0.5 shrink-0" /> {t('auth.terms')}
+            </p>
+            <div className="mt-2 flex items-center justify-center gap-2 text-[11.5px] font-bold">
+              <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+              <span className="text-ink3">·</span>
+              <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+            </div>
+          </div>
         </div>
       </main>
 
       <TelegramLoginSheet open={tgOpen} onClose={() => setTgOpen(false)} onAuthed={async (token) => { setTgOpen(false); await loginWithToken(token); }} />
+      <LegalSheet kind={legal} onClose={() => setLegal(null)} />
     </div>
   );
 }

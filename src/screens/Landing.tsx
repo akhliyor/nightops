@@ -6,6 +6,7 @@ import {
   Send, ShieldCheck, Smartphone, Sparkles, Sun, WifiOff, Zap,
 } from 'lucide-react';
 import { BrandMark, LangPill, ThemeToggle } from '../components/ui';
+import { LegalSheet, type LegalKind } from '../components/LegalSheet';
 import { useApp } from '../lib/store';
 import { useTheme } from '../lib/theme';
 import { cls } from '../lib/utils';
@@ -18,6 +19,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
   const { theme } = useTheme();
   const light = theme === 'light';
   const [scrolled, setScrolled] = useState(false);
+  const [legal, setLegal] = useState<LegalKind | null>(null);
   const reduce = useReducedMotion();
 
   useEffect(() => {
@@ -395,14 +397,20 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 <span>{T(lang, '개인정보 최소 수집', 'Minimal ma’lumot')}</span>
                 <span>{T(lang, '사진은 비공개 저장', 'Rasmlar yopiq saqlanadi')}</span>
                 <span>{T(lang, '데모 데이터는 세션별 격리', 'Demo ma’lumotlar alohida')}</span>
+                <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+                <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
               </div>
             </div>
           </div>
         </div>
         <div className="border-t border-hairline px-5 py-4 text-center text-[11.5px] text-ink3">
-          © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha', 'Koreyscha · O‘zbekcha')}
+          © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha', 'Koreyscha · O‘zbekcha')} ·{' '}
+          <button type="button" onClick={() => setLegal('privacy')} className="tap underline underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+          {' · '}
+          <button type="button" onClick={() => setLegal('terms')} className="tap underline underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
         </div>
       </footer>
+      <LegalSheet kind={legal} onClose={() => setLegal(null)} />
     </div>
   );
 }

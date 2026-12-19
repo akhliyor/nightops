@@ -1,0 +1,117 @@
+{
+  "checks": [
+    {
+      "name": "telegram: demo worker session + shift seeded",
+      "ok": true,
+      "detail": "200 jobs=5"
+    },
+    {
+      "name": "telegram: link fake chat id to session (D1)",
+      "ok": true,
+      "detail": "7002324907"
+    },
+    {
+      "name": "telegram: /start handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: /menu handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: 🚗 Keyingi mashina handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: 🗺 B1–B5 Marshrut handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: 📊 Bugungi hisob handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: 🔍 Mashina xotirasi handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: /cars 4483 handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: /help handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: 🌐 Ilovani ochish handled (200 ok)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: Korean reply button (🚗 다음 차량) handled",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: inline Skip → job skipped",
+      "ok": true,
+      "detail": "skipped"
+    },
+    {
+      "name": "telegram: inline Problem → job issue",
+      "ok": true,
+      "detail": "issue"
+    },
+    {
+      "name": "telegram: Problem posts a manager-visible issue message",
+      "ok": true,
+      "detail": "[B5 B19 7000] Muammo (Telegram)"
+    },
+    {
+      "name": "telegram: inline Done → job done",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "telegram: callback route handled",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: callback stats handled",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: callback today handled",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "telegram: ReplyKeyboard ✅ Bajarildi completes the next queued job",
+      "ok": true,
+      "detail": "done=2"
+    },
+    {
+      "name": "telegram: setMyCommands has all 8 commands (UZ + KO accepted by Telegram)",
+      "ok": true,
+      "detail": "200 {'ok': True, 'uz': True, 'ko': True, 'commands': ['start', 'menu', 'next', 'route', 'stats', 'cars', 'done', 'help']}"
+    }
+  ],
+  "log_hits": [
+    "  (log) tg_setMyCommands true true",
+    "  (log) tg_setMyCommands true true"
+  ],
+  "summary": {
+    "passed": 21,
+    "total": 21
+  }
+}

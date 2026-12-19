@@ -1,6 +1,6 @@
 {
  "url": "https://nightops.useclasspilot.com",
- "run": "EZP4L2",
+ "run": "08PM9Q",
  "passed": 66,
  "total": 66,
  "results": [
@@ -17,22 +17,22 @@
   {
    "name": "Tenant A and Tenant B have distinct companies and buildings",
    "ok": true,
-   "detail": "custom-4b51ed65fdcf962d3 vs custom-d2fb253c2b97f65a0"
+   "detail": "custom-ee8aa07e0e2c60d6b vs custom-4ce52b55ad359831b"
   },
   {
    "name": "Preset listed company is flagged unverified (미인증 · Tasdiqlanmagan)",
    "ok": true,
-   "detail": "{'id': 'co_04fecd4ee0c7c102c70e', 'name': 'Yujin Auto Life', 'name_ko': '유진세차', 'preset_key': 'yujin', 'is_preset': True, 'verified': False, 'trust': 'unverified', 'referral_bonus_slots': 0, 'max_workers': 5}"
+   "detail": "{'id': 'co_1685c1cb46dad572dce1', 'name': 'Yujin Auto Life', 'name_ko': '유진세차', 'preset_key': 'yujin', 'is_preset': True, 'verified': False, 'trust': 'unverified', 'referral_bonus_slots': 0, 'max_workers': 5}"
   },
   {
    "name": "Own custom company is not flagged unverified",
    "ok": true,
-   "detail": "{'id': 'co_11ef78b08c5230d8e857', 'name': 'QA Crew B EZP4L2', 'name_ko': 'QA Crew B EZP4L2', 'preset_key': None, 'is_preset': False, 'verified': False, 'trust': 'own', 'referral_bonus_slots': 0, 'max_workers': 5}"
+   "detail": "{'id': 'co_99b273f6d7a18d07169d', 'name': 'QA Crew B 08PM9Q', 'name_ko': 'QA Crew B 08PM9Q', 'preset_key': None, 'is_preset': False, 'verified': False, 'trust': 'own', 'referral_bonus_slots': 0, 'max_workers': 5}"
   },
   {
    "name": "Tenant A shift + job saved via /api/sync",
    "ok": true,
-   "detail": "HTTP 200 {'ok': True, 'processed': 1, 'server_time': 1797684197882}"
+   "detail": "HTTP 200 {'ok': True, 'processed': 1, 'server_time': 1797687622625}"
   },
   {
    "name": "Tenant A vehicle saved (full plate sent)",
@@ -67,7 +67,7 @@
   {
    "name": "PIPA: shift raw_dispatch_text redacts full plate to last-4",
    "ok": true,
-   "detail": "2층 B19 7000 Wax 세차 · A-private-note-EZP4L2"
+   "detail": "2층 B19 7000 Wax 세차 · A-private-note-08PM9Q"
   },
   {
    "name": "PIPA: vehicle stored as last-4 only",
@@ -77,7 +77,7 @@
   {
    "name": "B /api/state contains only Tenant B company/building",
    "ok": true,
-   "detail": "custom-d2fb253c2b97f65a0"
+   "detail": "custom-4ce52b55ad359831b"
   },
   {
    "name": "B /api/state leaks no Tenant A jobs",
@@ -107,12 +107,12 @@
   {
    "name": "B /api/live shows no Tenant A team members (only B)",
    "ok": true,
-   "detail": "['QA Manager B EZP4L2']"
+   "detail": "['QA Manager B 08PM9Q']"
   },
   {
    "name": "B /api/team lists only Tenant B members",
    "ok": true,
-   "detail": "['QA Manager B EZP4L2']"
+   "detail": "['QA Manager B 08PM9Q']"
   },
   {
    "name": "B GET /api/messages?shift_id=<Tenant A shift> → 404",
@@ -182,12 +182,12 @@
   {
    "name": "Tenant A vehicle untouched by B vehicle_note",
    "ok": true,
-   "detail": "A-private-vehicle-note-EZP4L2"
+   "detail": "A-private-vehicle-note-08PM9Q"
   },
   {
    "name": "Tenant A messages contain only A's own message",
    "ok": true,
-   "detail": "['A-private-message-EZP4L2 2층 A04']"
+   "detail": "['A-private-message-08PM9Q 2층 A04']"
   },
   {
    "name": "Tenant A state still has exactly its own job/vehicle/building",
@@ -217,7 +217,7 @@
   {
    "name": "Manager team invite code (XXX-XXX) is present in state",
    "ok": true,
-   "detail": "CDN-U4T"
+   "detail": "CEN-RDX"
   },
   {
    "name": "Tenant C shift created empty",
@@ -227,7 +227,7 @@
   {
    "name": "Invite code joins Worker A to the exact (company, building) workspace",
    "ok": true,
-   "detail": "HTTP 200 custom-d1bbdbd7a0d58bbc7"
+   "detail": "HTTP 200 custom-e5f5cc7161c06e400"
   },
   {
    "name": "Invite code joins Worker B to the same workspace (distinct session)",
@@ -247,12 +247,12 @@
   {
    "name": "Manager merge assigns a car to Worker A (assigned_session_id)",
    "ok": true,
-   "detail": "se_0410fea456ec455ef413"
+   "detail": "se_a942ee0d25440f75b74d"
   },
   {
    "name": "Manager merge assigns a car to Worker B",
    "ok": true,
-   "detail": "se_5b89aca710b3b1265a0e"
+   "detail": "se_c97601eee2679fbe1bf8"
   },
   {
    "name": "Manager merge without worker leaves a car unassigned (team pool)",
@@ -282,12 +282,12 @@
   {
    "name": "Direct message to Worker A appears in Worker A /api/state messages",
    "ok": true,
-   "detail": "['BROADCAST-all-EZP4L2', 'DIRECT-WA-only-EZP4L2', 'B2 A03 5555', 'B1 C05 7777']"
+   "detail": "['BROADCAST-all-08PM9Q', 'DIRECT-WA-only-08PM9Q', 'B2 A03 5555', 'B1 C05 7777']"
   },
   {
    "name": "Direct message to Worker A is NOT mixed into Worker B /api/state messages",
    "ok": true,
-   "detail": "['BROADCAST-all-EZP4L2', 'B1 B04 6666', 'B1 C05 7777']"
+   "detail": "['BROADCAST-all-08PM9Q', 'B1 B04 6666', 'B1 C05 7777']"
   },
   {
    "name": "Direct message to Worker A is NOT in Worker B /api/messages",
@@ -327,7 +327,7 @@
   {
    "name": "Worker /api/live workers list shows only self",
    "ok": true,
-   "detail": "A=['QA Worker A EZP4L2'] B=['QA Worker B EZP4L2']"
+   "detail": "A=['QA Worker A 08PM9Q'] B=['QA Worker B 08PM9Q']"
   },
   {
    "name": "Worker A state contains no Tenant A/B private data",

@@ -1,0 +1,225 @@
+{
+  "checks": [
+    {
+      "name": "api: health 200 + security headers (nosniff, DENY, referrer)",
+      "ok": true,
+      "detail": "{'date': 'Sat, 19 Dec 2026 13:51:15 GMT', 'content-type': 'application/json; charset=utf-8', 'content-length': '66', 'connection': 'close', 'server-timing': 'cfEdge;dur=5,cfOrigin;dur=0,cfWorker;dur=0"
+    },
+    {
+      "name": "api: /api/catalog cache-control public long-lived",
+      "ok": true,
+      "detail": "public, max-age=86400, stale-while-revalidate=604800"
+    },
+    {
+      "name": "api: /api/tts lang=uz → 200 audio/mpeg > 1KB real MP3",
+      "ok": true,
+      "detail": "200 24912B edge-tts"
+    },
+    {
+      "name": "api: /api/tts uz voice = uz-UZ-SardorNeural + immutable cache",
+      "ok": true,
+      "detail": "uz-UZ-SardorNeural / public, max-age=31536000, immutable"
+    },
+    {
+      "name": "api: /api/tts lang=ko → 200 audio/mpeg > 1KB real MP3",
+      "ok": true,
+      "detail": "200 13056B google-tts"
+    },
+    {
+      "name": "api: /api/tts rejects empty text (400)",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "name": "security: Google OAuth ignores evil `from` (state origin allowlisted)",
+      "ok": true,
+      "detail": "302 origin=https://nightops.useclasspilot.com"
+    },
+    {
+      "name": "api: demo worker onboarded",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "api: WORKER /api/ai/extract CSV → 2 cars (no longer manager-only)",
+      "ok": true,
+      "detail": "200 [{'floor': 'B4', 'pillar': 'C12', 'plate': '7711', 'model_text': None, 'tags': ['scratch_caution'], 'note_original': '기스주의'}, {'floor': 'B3', 'pillar': 'D07', 'plate': '9090', 'model_text': None, 'tags': ['all_glass'], 'note_original': '전체유리'}]"
+    },
+    {
+      "name": "security: AI extract rejects .exe (415)",
+      "ok": true,
+      "detail": "415 unsupported_file_type"
+    },
+    {
+      "name": "security: AI extract rejects fake JPG bytes (415)",
+      "ok": true,
+      "detail": "415 unsupported_file_type"
+    },
+    {
+      "name": "security: /api/photos rejects fake JPG bytes (415)",
+      "ok": true,
+      "detail": "415 unsupported_file_type"
+    },
+    {
+      "name": "security: /api/photos accepts real PNG (magic-byte sniff)",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "legal: Landing footer Privacy (KO) explains PIPA last-4, isolation, deletion",
+      "ok": true,
+      "detail": "시행일: 2026년 12월 19일 · NightOps  1. 수집하는 정보  로그인 계정 정보(이름, 이메일, Google·KakaoTalk·T"
+    },
+    {
+      "name": "legal: Landing footer Terms (KO) covers no-employment + AI disclaimer",
+      "ok": true,
+      "detail": "시행일: 2026년 12월 19일 · NightOps  1. 서비스  NightOps는 지하 출장 세차팀을 위한 배차·동선·차량 기억·사진·리포"
+    },
+    {
+      "name": "legal: Landing Privacy (UZ) explains PIPA last-4 + Telegram + isolation",
+      "ok": true,
+      "detail": "Kuchga kirgan sana: 2026-yil 19-dekabr · NightOps  1. Qanday maʼlumotlar saqlana"
+    },
+    {
+      "name": "legal: Landing Terms (UZ) covers no-employment + AI disclaimer",
+      "ok": true,
+      "detail": "Kuchga kirgan sana: 2026-yil 19-dekabr · NightOps  1. Xizmat  NightOps yer osti "
+    },
+    {
+      "name": "legal: Auth screen shows Privacy + Terms links",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "legal: Auth Terms sheet opens in UZ with AI + no-employment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "learn: full Uzbek step title readable (Tayyorgarlik · joy, zero truncation)",
+      "ok": true,
+      "detail": "{'txt': 'Tayyorgarlik · joy', 'sw': 278, 'cw': 278, 'trunc': False, 'h': 23.75}"
+    },
+    {
+      "name": "learn: concise 1-line Uzbek buttons (Oldingi / Keyingi)",
+      "ok": true,
+      "detail": "Oldingi(1L) / Keyingi(1L)"
+    },
+    {
+      "name": "learn: tapping 🔊 requests real Uzbek /api/tts audio + enters speaking state",
+      "ok": true,
+      "detail": "req=[{'url': 'https://nightops.useclasspilot.com/api/tts?lang=uz&text=Tayyorgarlik%20%C2%B7%20joy.%20Aravani%20mashina%20yoniga%20xavfsiz%20qo%CA%BBying%2C%20chiroqni%20tekshiring.%20Avval%20360%C2%B0%20rasm%20va%20ogohlantirish%20teglarini%20ko%CA%BBring.', 'status': 200, 'ct': 'audio/mpeg'}] state=true"
+    },
+    {
+      "name": "learn: <audio>.play() invoked synchronously inside tap with /api/tts src",
+      "ok": true,
+      "detail": "[{'t': 1797688289375, 'src': 'https://nightops.useclasspilot.com/api/tts?lang=uz&text=Tayyorgarlik%20%C2%B7%20joy.%20Aravani%20mashina%20yoniga%20xavfsiz%20qo%CA%BBying%2C%20chiroqni%20tekshiring.%20Avval%20360%C2%B0%20rasm%20va%20ogohlantirish%20teglarini%20ko%CA%BBring.'}, {'t': 1797688289543, 'event': 'play-ok'}]"
+    },
+    {
+      "name": "learn: active 🔊 icon pulses + stop aria-label",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "learn: tapping again stops (toggle)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "learn: phrase 🔊 plays Korean /api/tts audio + speaking state",
+      "ok": true,
+      "detail": "[{'url': 'https://nightops.useclasspilot.com/api/tts?lang=ko&text=%EA%B8%B0%EB%91%A5%20F69%204483%20%EC%B0%A8%EB%9F%89%20%EB%AA%BB%20%EC%B0%BE%EC%95%98%EC%96%B4%EC%9A%94.%20%EC%9C%84%EC%B9%98%20%EC%95%8C%EB%A0%A4%EC%A3%BC%EC%84%B8%EC%9A%94.', 'status': 200, 'ct': 'audio/mpeg'}] state=true"
+    },
+    {
+      "name": "micro: copy button uses blur crossfade (Copy → Check)",
+      "ok": true,
+      "detail": "tap grid h-9 w-9 place-items-center rounded-[11px] bg-inset "
+    },
+    {
+      "name": "worker AI: camera + file attach buttons visible for WORKER",
+      "ok": true,
+      "detail": "cam=True attach=True"
+    },
+    {
+      "name": "worker AI: camera input uses accept=image/* + capture=environment",
+      "ok": true,
+      "detail": "{'accept': 'image/*', 'capture': 'environment', 'type': 'file'}"
+    },
+    {
+      "name": "worker AI: file input accepts image + xlsx/csv/pdf/txt",
+      "ok": true,
+      "detail": "{'accept': 'image/*,.png,.jpg,.jpeg,.xlsx,.csv,.pdf,.txt', 'type': 'file'}"
+    },
+    {
+      "name": "worker AI: CSV upload extracts cars + worker sees Add-to-shift button",
+      "ok": true,
+      "detail": "📄 Mashinalar roʻyxati topildi · 2 B4 · C12 7711 기스주의 B3 · D07 9090 전체유리 Smenaga qoʻshish"
+    },
+    {
+      "name": "worker AI: worker add button uses concise Uzbek label",
+      "ok": true,
+      "detail": "Smenaga qoʻshish"
+    },
+    {
+      "name": "worker AI: 1-tap add extracted cars to shift works for worker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "optimistic: size chip flips aria-pressed immediately (sync still pending)",
+      "ok": true,
+      "detail": "pressed=true held=1"
+    },
+    {
+      "name": "micro: Save chip triggers np-confirm pulse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "optimistic: Done updates progress immediately before /api/sync returns",
+      "ok": true,
+      "detail": "0 / 7 → 1 / 7 in 0.3s held=1"
+    },
+    {
+      "name": "micro: Done button triggers np-confirm pulse",
+      "ok": true,
+      "detail": "{'count': 1}"
+    },
+    {
+      "name": "zero page errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero console errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "layout: ZERO truncated card titles/text across Worker + Manager tabs (390px UZ)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "layout: ZERO awkward multi-line Uzbek buttons across Worker + Manager tabs (390px UZ)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "layout: ZERO horizontal overflow across all tabs (390px UZ)",
+      "ok": true,
+      "detail": "[]"
+    }
+  ],
+  "layout_issues": [],
+  "console_errors": [],
+  "page_errors": [],
+  "screenshots": [
+    "downloads/nightops-v3-learn-uz-fixed-390.png",
+    "downloads/nightops-v3-worker-ai-upload-390.png"
+  ],
+  "summary": {
+    "passed": 42,
+    "total": 42
+  }
+}

@@ -108,8 +108,8 @@ function Shell() {
             <Logo size={32} />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="truncate text-[15px] font-extrabold leading-none tracking-[-0.02em]">NightOps</span>
-                {session.demo ? <span className="chip bg-routeSoft text-route px-1.5 py-0 text-[9.5px]">{t('header.demo')}</span> : null}
+                <span className="shrink-0 whitespace-nowrap text-[15px] font-extrabold leading-none tracking-[-0.02em]">NightOps</span>
+                {session.demo ? <span className="chip shrink-0 bg-routeSoft text-route px-1.5 py-0 text-[9.5px]">{t('header.demo')}</span> : null}
               </div>
               <div className="t-caption mt-0.5 hidden min-w-0 items-center gap-1.5 text-ink2 sm:flex">
                 <span className="truncate">{displayCompanyName(company, lang)} · {building?.name_ko || building?.name}</span>

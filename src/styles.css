@@ -555,6 +555,18 @@ html.theme-wipe::view-transition-new(root) {
   100% { transform: scale(1.7); opacity: 0; }
 }
 
+/* ── micro-interactions ──────────────────────────────────────────────────── */
+/* Pulse-to-confirm: subtle scale + emerald ring when Done / Save confirms (#10469). */
+@keyframes np-confirm-pulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(var(--c-accent) / 0.55), 0 10px 24px -14px rgba(5, 150, 105, 0.85); }
+  35% { transform: scale(0.97); box-shadow: 0 0 0 10px rgb(var(--c-accent) / 0.18), 0 10px 24px -14px rgba(5, 150, 105, 0.85); }
+  70% { transform: scale(1.025); box-shadow: 0 0 0 16px rgb(var(--c-accent) / 0), 0 10px 24px -14px rgba(5, 150, 105, 0.85); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(var(--c-accent) / 0), 0 10px 24px -14px rgba(5, 150, 105, 0.85); }
+}
+.np-confirm {
+  animation: np-confirm-pulse 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 /* ── landing marquee ─────────────────────────────────────────────────────── */
 @keyframes np-marquee {
   from { transform: translateX(0); }

@@ -45,11 +45,11 @@ export function CarsTab() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-3">
       <div className="mb-3 flex items-end justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('cars.title')}</h1>
           <p className="t-caption text-ink2">{t('cars.sub')}</p>
         </div>
-        <button className="btn-primary !min-h-[42px] !w-auto !px-4 !text-[13px]" data-testid="cars-add" onClick={() => setEditor({ open: true, vehicle: null })}>
+        <button className="btn-primary shrink-0 whitespace-nowrap !min-h-[42px] !w-auto !px-3.5 !text-[12.5px]" data-testid="cars-add" onClick={() => setEditor({ open: true, vehicle: null })}>
           <Plus size={15} /> {t('cars.add')}
         </button>
       </div>
@@ -77,7 +77,7 @@ export function CarsTab() {
       ) : (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {filtered.map((v) => (
-            <div key={v.id} data-testid="car-card" className="card p-4">
+            <div key={v.id} data-testid="car-card" className="card p-4 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="num truncate text-[24px] font-black tracking-[-0.02em]">{v.plate_display}</div>

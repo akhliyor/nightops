@@ -201,6 +201,7 @@ export function Map3D(props: Map3DProps) {
                 key={f.code}
                 type="button"
                 data-testid={`map2d-floor-${f.code}`}
+                data-allow-wrap="true"
                 onClick={() => setFloor(f.code)}
                 className={`tap shrink-0 rounded-[12px] border px-3 py-1.5 text-left transition ${on ? 'border-accent bg-accent text-white shadow-pill' : 'border-hairline bg-card text-ink2'}`}
               >

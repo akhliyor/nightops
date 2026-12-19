@@ -55,6 +55,7 @@ export function WorkerPickChip({ name, seed, selected, onClick, testid, sub }: {
     <button
       type="button"
       data-testid={testid}
+      data-allow-wrap="true"
       onClick={onClick}
       className={cls(
         'tap inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-extrabold transition',

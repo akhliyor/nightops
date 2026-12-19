@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, ListChecks, LogOut, Printer, Settings, Share2, TrendingUp, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { attendanceApi, managerInviteApi, reportUrl, shareBonusApi, teamApi, teamSettingsApi } from '../../lib/api';
-import { Empty, Sheet } from '../../components/ui';
+import { CrossfadeIcon, Empty, Sheet } from '../../components/ui';
 import { AccountSettings } from '../../components/AccountSettings';
 import { WorkerBadge } from '../../components/WorkerBadge';
 import { holidayName, KOREAN_HOLIDAYS, nightOffFor, upcomingHolidays, weekdayShort } from '../../shared/holidays';
@@ -38,6 +38,7 @@ export function TeamTab() {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [managerInvite, setManagerInvite] = useState<{ code: string; link: string } | null>(null);
   const [attBusy, setAttBusy] = useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const fetchTeam = useCallback(async () => {
     if (!session || session.token === 'local') return;
@@ -217,7 +218,7 @@ export function TeamTab() {
           <p className="text-[11px] text-ink2">{t('team.sub')}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" className="btn-quiet !min-h-[40px] !px-3 text-[12px]" data-testid="team-open-settings" onClick={() => setSettingsOpen(true)}>
+          <button type="button" className="btn-quiet whitespace-nowrap !min-h-[40px] !px-3 text-[12px]" data-testid="team-open-settings" onClick={() => setSettingsOpen(true)}>
             <Settings size={14} /> {t('team.open_settings')}
           </button>
           <button type="button" className="btn-danger !min-h-[40px] !px-3 text-[12px]" data-testid="team-logout" onClick={() => void leaveAll()}>
@@ -227,7 +228,7 @@ export function TeamTab() {
       </div>
 
       {/* Zeigarnik #10302 — clean 3-step setup progress bar */}
-      <div className="card p-3.5 mb-4" data-testid="team-setup-progress" data-done={setupDoneCount} data-total={3}>
+      <div className="card p-4 sm:p-5 mb-5" data-testid="team-setup-progress" data-done={setupDoneCount} data-total={3}>
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-[12.5px] font-extrabold"><ListChecks size={14} className="text-accent" /> {t('team.setup_progress')}</div>
           <span className="num chip bg-inset text-[10.5px] font-extrabold text-ink2" data-testid="setup-count">
@@ -263,12 +264,12 @@ export function TeamTab() {
       </div>
 
       {/* invite code */}
-      <div className="card p-4 mb-4 border-accent/30">
+      <div className="card p-4 sm:p-5 mb-5 border-accent/30">
         <div className="label mb-1">{t('team.invite_code')}</div>
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-4xl font-black tracking-[0.18em] text-route tabular" data-testid="team-invite-code">{inviteCode}</span>
           <div className="flex gap-2 ml-auto flex-wrap">
-            <button className="btn-quiet !min-h-[44px] !px-3 text-xs" onClick={async () => { await copyText(inviteCode); showToast(t('team.code_copied')); }}>📋 {t('team.copy_code')}</button>
+            <button className="btn-quiet !min-h-[44px] whitespace-nowrap !px-3 text-xs" data-testid="team-copy-code" data-allow-wrap="true" onClick={async () => { await copyText(inviteCode); showToast(t('team.code_copied')); setCodeCopied(true); setTimeout(() => setCodeCopied(false), 1500); }}><CrossfadeIcon on={codeCopied} from={<span aria-hidden>📋</span>} to={<Check size={14} className="text-accent" />} /> {t('team.copy_code')}</button>
             <button className="btn-quiet !min-h-[44px] !px-3 text-xs" onClick={async () => { await copyText(t('team.share_text', { code: inviteCode })); showToast(t('common.copied')); }}>🔗 {t('team.share')}</button>
             <button className="btn-quiet !min-h-[44px] !px-3 text-xs" data-testid="team-rotate" onClick={doRotate} disabled={rotating}>↻ {t('team.rotate')}</button>
           </div>
@@ -289,7 +290,7 @@ export function TeamTab() {
 
       {/* ── 5 FREE + 3 AFFILIATE SLOTS ── */}
       <h2 className="label mb-2">{t('team.affiliate')}</h2>
-      <div className="card p-4 mb-4" data-testid="team-affiliate" data-bonus-slots={referral.bonus_slots} data-max-workers={referral.max_workers}>
+      <div className="card p-4 sm:p-5 mb-5" data-testid="team-affiliate" data-bonus-slots={referral.bonus_slots} data-max-workers={referral.max_workers}>
         <p className="text-[12px] text-ink2 mb-3">{t('team.affiliate_sub')}</p>
         <div className="grid grid-cols-3 gap-2 mb-3">
           <div className="card-inset p-3 text-center">
@@ -305,12 +306,12 @@ export function TeamTab() {
             <div className="num text-[22px] font-black mt-0.5 text-accent" data-testid="team-bonus-slots">+{referral.bonus_slots ?? 0}</div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-primary !min-h-[46px] flex-1 !text-[13px]" data-testid="team-share-bonus" onClick={shareBonus} disabled={bonusBusy}>
-            <Share2 size={15} /> {(referral.bonus_slots ?? 0) >= 3 ? t('team.copy_referral') : t('team.share_unlock')}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button type="button" className="btn-primary whitespace-nowrap !min-h-[46px] w-full sm:flex-1 !px-3 !text-[13px]" data-testid="team-share-bonus" onClick={shareBonus} disabled={bonusBusy}>
+            <Share2 size={15} className="shrink-0" /> {(referral.bonus_slots ?? 0) >= 3 ? t('team.copy_referral') : t('team.share_unlock')}
           </button>
-          <button type="button" className="btn-quiet !min-h-[46px] flex-1 !text-[13px]" data-testid="team-manager-invite" onClick={createManagerInvite} disabled={inviteBusy}>
-            <Users size={15} /> {t('team.invite_manager')}
+          <button type="button" className="btn-quiet whitespace-nowrap !min-h-[46px] w-full sm:flex-1 !px-3 !text-[13px]" data-testid="team-manager-invite" onClick={createManagerInvite} disabled={inviteBusy}>
+            <Users size={15} className="shrink-0" /> {t('team.invite_manager')}
           </button>
         </div>
         {managerInvite && (
@@ -323,7 +324,7 @@ export function TeamTab() {
 
       {/* ── REPORTS (Daily / Weekly / Monthly × Excel / HWPX / PDF) ── */}
       <h2 className="label mb-2">{t('team.reports')}</h2>
-      <div className="card p-4 mb-4" data-testid="team-reports">
+      <div className="card p-4 sm:p-5 mb-5" data-testid="team-reports">
         <p className="text-[12px] text-ink2 mb-3">{t('team.reports_sub')}</p>
         <div className="mb-3 grid grid-cols-3 gap-1.5">
           {(['daily', 'weekly', 'monthly'] as const).map((k) => (
@@ -347,9 +348,9 @@ export function TeamTab() {
           )}
           <button type="button" className="btn-quiet !min-h-[40px] !px-3" onClick={() => shiftReportDay(1)} aria-label="next"><ChevronRight size={15} /></button>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <a
-            className="btn-primary !min-h-[54px] !text-[13px]"
+            className="btn-primary whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
             data-testid="report-xlsx"
             href={reportUrl(session.token, reportKind, 'xlsx', reportPeriod)}
             download
@@ -358,7 +359,7 @@ export function TeamTab() {
             <FileSpreadsheet size={16} /> {t('team.dl_excel')}
           </a>
           <a
-            className="btn-primary !min-h-[54px] !text-[13px]"
+            className="btn-primary whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
             data-testid="report-hwpx"
             href={reportUrl(session.token, reportKind, 'hwpx', reportPeriod)}
             download
@@ -367,7 +368,7 @@ export function TeamTab() {
             <FileText size={16} /> {t('team.dl_hwpx')}
           </a>
           <a
-            className="btn-quiet !min-h-[54px] !text-[13px]"
+            className="btn-quiet whitespace-nowrap !min-h-[50px] !px-3 !text-[13px]"
             data-testid="report-pdf"
             href={reportUrl(session.token, reportKind, 'html', reportPeriod, true)}
             target="_blank"
@@ -385,7 +386,7 @@ export function TeamTab() {
       {roster.length === 0 ? (
         <Empty icon={<Users size={22} />} title={t('team.no_members')} />
       ) : (
-        <div className="card overflow-hidden mb-2">
+        <div className="card overflow-hidden mb-5">
           <div className="overflow-x-auto no-scrollbar">
             <table className="w-full text-left text-sm min-w-[640px]" data-testid="team-kpi-table">
               <thead>
@@ -430,7 +431,7 @@ export function TeamTab() {
       )}
 
       {/* 30-day trend chart */}
-      <div className="card p-4 mb-4" data-testid="team-trend-30">
+      <div className="card p-4 sm:p-5 mb-5" data-testid="team-trend-30">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold"><TrendingUp size={15} className="text-accent" /> {t('team.trend30')}</div>
           <span className="t-caption text-ink3">{t('team.trend_sub')}</span>
@@ -459,7 +460,7 @@ export function TeamTab() {
 
       {/* ── ATTENDANCE & SALARY ── */}
       <h2 className="label mb-2">{t('team.attendance')} · {t('team.payroll')}</h2>
-      <div className="card p-4 mb-4" data-testid="team-attendance-card">
+      <div className="card p-4 sm:p-5 mb-5" data-testid="team-attendance-card">
         <p className="text-[12px] text-ink2 mb-3">{t('team.attendance_sub')}</p>
         {workers.length === 0 ? (
           <p className="t-caption text-ink3 mb-3">{t('team.no_workers')}</p>
@@ -545,7 +546,7 @@ export function TeamTab() {
 
       {/* ── KOREAN PUBLIC HOLIDAY CALENDAR ── */}
       <h2 className="label mb-2">{t('team.holidays')}</h2>
-      <div className="card p-4 mb-4" data-testid="team-holidays">
+      <div className="card p-4 sm:p-5 mb-5" data-testid="team-holidays">
         <div className="flex items-center gap-1.5 text-[13px] font-extrabold"><CalendarDays size={15} className="text-warn" /> {t('team.holidays_sub')}</div>
         {offTonight && (
           <div className="mt-2 rounded-[12px] border border-warn/40 bg-warn/10 px-3 py-2 text-[12px] font-extrabold text-warn" data-testid="holiday-today-off">

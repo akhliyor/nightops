@@ -21,7 +21,9 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [carEdit, setCarEdit] = useState<{ open: boolean; vehicle: Partial<Vehicle> | null; plate: string }>({ open: false, vehicle: null, plate: '' });
   const [undo, setUndo] = useState<{ jobId: string } | null>(null);
+  const [pulse, setPulse] = useState<string | null>(null);
   const undoTimer = useRef<number | null>(null);
+  const pulseTimer = useRef<number | null>(null);
   const startedRef = useRef<Set<string>>(new Set());
   const beforeInput = useRef<HTMLInputElement>(null);
   const afterInput = useRef<HTMLInputElement>(null);
@@ -92,7 +94,15 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
     undoTimer.current = window.setTimeout(() => setUndo(null), 5000);
   };
 
+  // Pulse-to-confirm micro-interaction (subtle scale + emerald ring) when Done / Save lands.
+  const triggerPulse = (key: string) => {
+    setPulse(key);
+    if (pulseTimer.current) window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = window.setTimeout(() => setPulse(null), 650);
+  };
+
   const completeJob = async (jobId: string) => {
+    triggerPulse('done');
     await jobEvent(jobId, { status: 'done', done_at: Date.now() });
     showToast(t('today.done_toast'));
     showUndoBar(jobId);
@@ -173,7 +183,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
       {banner && <MessageBanner msg={banner} onDismiss={dismissBanner} />}
 
       {/* shift strip */}
-      <div className="card mb-3 p-4">
+      <div className="card mb-5 p-4 sm:p-5">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             <div className="t-micro text-ink3">{t('today.shift')}</div>
@@ -232,7 +242,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           </div>
           <div className="num relative mt-1 text-[58px] font-black leading-[0.95] tracking-[-0.05em] sm:text-[66px]" data-testid="today-plate">{current.plate || '—'}</div>
 
-          <button className="relative mt-3 flex w-full items-center gap-2.5 rounded-[16px] border border-hairline bg-card/80 px-3 py-2.5 text-left tap" onClick={openMemoryEditor} data-testid="today-memory">
+          <button className="relative mt-3 flex w-full items-center gap-2.5 rounded-[16px] border border-hairline bg-card/80 px-3 py-2.5 text-left tap" onClick={openMemoryEditor} data-testid="today-memory" data-allow-wrap="true">
             <span className={cls('h-2 w-2 shrink-0 rounded-full', memory ? 'bg-accent' : 'bg-ink3')} />
             {memory ? (
               <span className="min-w-0 flex-1">
@@ -319,10 +329,12 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                     key={s.key}
                     type="button"
                     data-testid={`today-size-${s.key}`}
+                    data-allow-wrap="true"
                     aria-pressed={on}
                     onClick={async () => {
                       const key = memory?.plate_key || current.plate_key || (current.plate || '').replace(/[^0-9]/g, '');
                       if (!key) return;
+                      triggerPulse(`size-${s.key}`);
                       await saveVehicle({
                         ...(memory?.id ? { id: memory.id } : {}),
                         plate_display: memory?.plate_display || current.plate || key,
@@ -334,7 +346,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                       });
                       showToast(t('today.size_saved'));
                     }}
-                    className={cls('tap rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-extrabold leading-tight', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
+                    className={cls('tap rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-extrabold leading-tight', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2', pulse === `size-${s.key}` && 'np-confirm')}
                   >
                     <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
                     <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>
@@ -354,6 +366,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                     onClick={async () => {
                       const key = memory?.plate_key || current.plate_key || (current.plate || '').replace(/[^0-9]/g, '');
                       if (!key) return;
+                      triggerPulse(`model-${i}`);
                       await saveVehicle({
                         ...(memory?.id ? { id: memory.id } : {}),
                         plate_display: memory?.plate_display || current.plate || key,
@@ -365,7 +378,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                       });
                       showToast(t('today.size_saved'));
                     }}
-                    className={cls('rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold', on ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-inset text-ink2')}
+                    className={cls('rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold', on ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-inset text-ink2', pulse === `model-${i}` && 'np-confirm')}
                   >
                     {m}
                   </button>
@@ -375,7 +388,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           </div>
 
           <div className="relative mt-4 flex gap-2">
-            <button className="btn-primary min-h-[64px] flex-1 text-[18px] font-extrabold" data-testid="today-done" onClick={markDone}>
+            <button className={cls('btn-primary min-h-[64px] flex-1 whitespace-nowrap text-[18px] font-extrabold', pulse === 'done' && 'np-confirm')} data-testid="today-done" onClick={markDone}>
               <Check size={20} /> {t('today.done_next')}
             </button>
             <button className="tap grid min-h-[64px] w-[58px] shrink-0 place-items-center rounded-btn border border-hairline bg-card text-ink2" aria-label={t('today.camera_before')} onClick={() => beforeInput.current?.click()} data-testid="today-photo-before">
@@ -426,8 +439,8 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           </div>
 
           {next ? (
-            <button className="relative mt-3.5 flex w-full items-center justify-between gap-2 border-t border-hairline pt-3 text-left text-[12px] text-ink2" onClick={onOpenRoute}>
-              <span className="min-w-0 truncate">
+            <button className="relative mt-3.5 flex w-full items-center justify-between gap-2 border-t border-hairline pt-3 text-left text-[12px] text-ink2" data-allow-wrap="true" onClick={onOpenRoute}>
+              <span className="min-w-0 flex-1 text-left leading-snug">
                 {next.floor_code !== current.floor_code
                   ? t('today.next_hint_floor_change', { floor: next.floor_code })
                   : next.pillar_code?.[0] === current.pillar_code?.[0]

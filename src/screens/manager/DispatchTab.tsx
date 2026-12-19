@@ -93,11 +93,11 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
       )}
 
       {shift && jobs.length > 0 && (
-        <div className="card mb-4 border-accent/30 p-4">
+        <div className="card mb-5 border-accent/30 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="t-micro text-ink3">{t('disp.today_shift')}</div>
-              <div className="t-headline mt-0.5 truncate">{fmtDateLocale(shift.starts_at, lang)} · {building?.name_ko || building?.name}</div>
+              <div className="t-headline mt-0.5 leading-snug">{fmtDateLocale(shift.starts_at, lang)} · {building?.name_ko || building?.name}</div>
             </div>
             <span className={cls('chip shrink-0', shift.status === 'closed' ? 'chip-grey' : 'chip-good')}>{shift.status}</span>
           </div>
@@ -158,7 +158,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
               </button>
               <button
                 type="button"
-                className="btn-primary ml-auto !min-h-[44px] !w-auto !px-5 !text-[13.5px]"
+                className="btn-primary ml-auto !min-h-[44px] !w-auto whitespace-nowrap !px-4 !text-[13px]"
                 data-testid="merge-submit"
                 disabled={merging || !mergeText.trim()}
                 onClick={submitMerge}
