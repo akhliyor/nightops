@@ -1,0 +1,1732 @@
+{
+ "scans": [
+  {
+   "label": "1440-light landing-top",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1666,
+      "width": 193,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1486,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1485,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1481,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1794,
+      "width": 96,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1711,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1710,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1706,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 3620,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1973,
+      "width": 147,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light landing-full",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1666,
+      "width": 193,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1486,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1485,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1481,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1794,
+      "width": 96,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1711,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1710,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1706,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 3620,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1973,
+      "width": 147,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light landing-scrolled-header",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1666,
+      "width": 193,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1486,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1485,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1481,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1794,
+      "width": 96,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1711,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1710,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1706,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 3620,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1973,
+      "width": 147,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light auth",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light worker Today HUD",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light worker 3D Route",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light worker Cars",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light worker Learn",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light worker Me",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light worker Pillar Snap sheet",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light manager Dispatch",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light manager Live",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light manager Buildings",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light manager Quality",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-light manager Team",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark landing-top",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1666,
+      "width": 193,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1486,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1485,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1481,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1794,
+      "width": 96,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1711,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1710,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1706,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 3620,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1973,
+      "width": 147,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark landing-full",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1666,
+      "width": 193,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1486,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1485,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1481,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1794,
+      "width": 96,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1711,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1710,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1706,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 3620,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1973,
+      "width": 147,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark landing-scrolled-header",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1666,
+      "width": 193,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1486,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1485,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1481,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1794,
+      "width": 96,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 1711,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 1710,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 1706,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 3620,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1973,
+      "width": 147,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark auth",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker Today HUD",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker 3D Route",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker Cars",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker Learn",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker Me",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker Pillar Snap sheet",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark manager Dispatch",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark manager Live",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark manager Buildings",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark manager Quality",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "1440-dark manager Team",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light landing-top",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 559,
+      "width": 191,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 755,
+      "width": 164,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 604,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 603,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 599,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 990,
+      "width": 203,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 800,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 799,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 795,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1229,
+      "width": 207,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light landing-full",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 559,
+      "width": 191,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 755,
+      "width": 164,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 604,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 603,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 599,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 990,
+      "width": 203,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 800,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 799,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 795,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1229,
+      "width": 207,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light landing-scrolled-header",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 559,
+      "width": 191,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 755,
+      "width": 164,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 604,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 603,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 599,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 990,
+      "width": 203,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 800,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 799,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 795,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1229,
+      "width": 207,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light auth",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light worker Today HUD",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light worker 3D Route",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light worker Cars",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light worker Learn",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light worker Me",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light worker Pillar Snap sheet",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light manager Dispatch",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light manager Live",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light manager Buildings",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light manager Quality",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "section.mb-5 > div.flex.items-center.justify-between > div.flex.gap-1.5.overflow-x-auto > button[q-filter-issue].shrink-0.rounded-full.px-3",
+      "right": 461,
+      "width": 75,
+      "cls": "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold border bg-inset border-h"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-done].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-scratch].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-rework].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-move].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 444,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-cantwork].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-light manager Team",
+   "theme": "light",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div.px-4.pt-2.pb-6 > div.card.overflow-hidden.mb-4 > div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm",
+      "right": 577,
+      "width": 560,
+      "cls": "w-full text-left text-sm min-w-[560px]"
+     },
+     {
+      "sel": "div.card.overflow-hidden.mb-4 > div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > thead",
+      "right": 577,
+      "width": 560,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > thead > tr.text-[10px].uppercase.tracking-wider",
+      "right": 577,
+      "width": 560,
+      "cls": "text-[10px] uppercase tracking-wider text-ink2 border-b border-hairline"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > thead > tr.text-[10px].uppercase.tracking-wider > th.px-3.py-2.5.text-right",
+      "right": 466,
+      "width": 80,
+      "cls": "px-3 py-2.5 text-right"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > thead > tr.text-[10px].uppercase.tracking-wider > th.px-3.py-2.5.text-right",
+      "right": 577,
+      "width": 111,
+      "cls": "px-3 py-2.5 text-right"
+     },
+     {
+      "sel": "div.card.overflow-hidden.mb-4 > div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > tbody",
+      "right": 577,
+      "width": 560,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0",
+      "right": 577,
+      "width": 560,
+      "cls": "border-b border-hairline/50 last:border-0"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
+      "right": 466,
+      "width": 80,
+      "cls": "px-3 py-3 text-right tabular text-bad"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
+      "right": 577,
+      "width": 111,
+      "cls": "px-3 py-3 text-right text-xs text-ink2 tabular"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark landing-top",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 559,
+      "width": 191,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 755,
+      "width": 164,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 604,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 603,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 599,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 990,
+      "width": 203,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 800,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 799,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 795,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1229,
+      "width": 207,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark landing-full",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 559,
+      "width": 191,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 755,
+      "width": 164,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 604,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 603,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 599,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 990,
+      "width": 203,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 800,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 799,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 795,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1229,
+      "width": 207,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark landing-scrolled-header",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div > div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max",
+      "right": 3620,
+      "width": 3620,
+      "cls": "np-marquee flex w-max gap-8 whitespace-nowrap"
+     },
+     {
+      "sel": "div[landing].relative.w-full.overflow-x-clip > div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8",
+      "right": 1794,
+      "width": 1794,
+      "cls": "flex gap-8"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 559,
+      "width": 191,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 755,
+      "width": 164,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 604,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 603,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 599,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 990,
+      "width": 203,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     },
+     {
+      "sel": "div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent",
+      "right": 800,
+      "width": 13,
+      "cls": "lucide lucide-circle-check text-accent"
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > circle",
+      "right": 799,
+      "width": 11,
+      "cls": ""
+     },
+     {
+      "sel": "div.flex.gap-8 > span.inline-flex.items-center.gap-2 > svg.lucide.lucide-circle-check.text-accent > path",
+      "right": 795,
+      "width": 3,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-hidden.border-y.border-hairline > div.np-marquee.flex.w-max > div.flex.gap-8 > span.inline-flex.items-center.gap-2",
+      "right": 1229,
+      "width": 207,
+      "cls": "inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark auth",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark worker Today HUD",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark worker 3D Route",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark worker Cars",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark worker Learn",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark worker Me",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark worker Pillar Snap sheet",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark manager Dispatch",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark manager Live",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark manager Buildings",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark manager Quality",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "section.mb-5 > div.flex.items-center.justify-between > div.flex.gap-1.5.overflow-x-auto > button[q-filter-issue].shrink-0.rounded-full.px-3",
+      "right": 461,
+      "width": 75,
+      "cls": "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold border bg-inset border-h"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-done].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-scratch].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-rework].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-move].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 444,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     },
+     {
+      "sel": "div.space-y-3 > div[notice-cantwork].card.p-4 > div.flex.items-center.justify-between > button.btn-primary.!min-h-[40px].!px-3",
+      "right": 464,
+      "width": 324,
+      "cls": "btn-primary !min-h-[40px] !px-3 text-xs shrink-0"
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "label": "390-dark manager Team",
+   "theme": "dark",
+   "fail_count": 0,
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": [
+     {
+      "sel": "div.px-4.pt-2.pb-6 > div.card.overflow-hidden.mb-4 > div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm",
+      "right": 577,
+      "width": 560,
+      "cls": "w-full text-left text-sm min-w-[560px]"
+     },
+     {
+      "sel": "div.card.overflow-hidden.mb-4 > div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > thead",
+      "right": 577,
+      "width": 560,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > thead > tr.text-[10px].uppercase.tracking-wider",
+      "right": 577,
+      "width": 560,
+      "cls": "text-[10px] uppercase tracking-wider text-ink2 border-b border-hairline"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > thead > tr.text-[10px].uppercase.tracking-wider > th.px-3.py-2.5.text-right",
+      "right": 466,
+      "width": 80,
+      "cls": "px-3 py-2.5 text-right"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > thead > tr.text-[10px].uppercase.tracking-wider > th.px-3.py-2.5.text-right",
+      "right": 577,
+      "width": 111,
+      "cls": "px-3 py-2.5 text-right"
+     },
+     {
+      "sel": "div.card.overflow-hidden.mb-4 > div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > tbody",
+      "right": 577,
+      "width": 560,
+      "cls": ""
+     },
+     {
+      "sel": "div.overflow-x-auto.no-scrollbar > table.w-full.text-left.text-sm > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0",
+      "right": 577,
+      "width": 560,
+      "cls": "border-b border-hairline/50 last:border-0"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
+      "right": 466,
+      "width": 80,
+      "cls": "px-3 py-3 text-right tabular text-bad"
+     },
+     {
+      "sel": "table.w-full.text-left.text-sm > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
+      "right": 577,
+      "width": 111,
+      "cls": "px-3 py-3 text-right text-xs text-ink2 tabular"
+     }
+    ]
+   },
+   "issues": []
+  }
+ ],
+ "errors": [],
+ "screenshots": [],
+ "summary": {
+  "scans": 60,
+  "contrast_failures": 0,
+  "overflow_screens": [],
+  "errors": 0
+ }
+}

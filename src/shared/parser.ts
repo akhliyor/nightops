@@ -21,13 +21,30 @@ export function normalizePillar(letter: string, digits: string): string {
   return `${letter.toUpperCase()}${digits.padStart(2, '0')}`;
 }
 
-/** "58로 7000" → { display: "58로 7000", key: "587000" }; "4483" → { display: "4483", key: "4483" } */
+/** PIPA posture: plates are kept as the last 4 digits only. A full Korean plate is truncated
+ *  at the parser and the rest discarded (never stored). */
+export function plateLast4(raw: string): string {
+  const digitStr = String(raw ?? '').replace(/[^0-9]/g, '');
+  if (!digitStr) return String(raw ?? '').trim().slice(-4);
+  return digitStr.length <= 4 ? digitStr : digitStr.slice(-4);
+}
+
+/** "58로 7000" → { display: "7000", key: "7000" }; "4483" → { display: "4483", key: "4483" } */
 export function normalizePlate(raw: string): { display: string; key: string } {
-  const cleaned = raw.trim().replace(/\s+/g, ' ');
-  // Car-Memory key is the digit string (e.g. "58로 7000" → "587000", "4483" → "4483")
-  const digits = cleaned.replace(/[^0-9]/g, '');
-  const key = digits || cleaned.replace(/[^0-9가-힣A-Za-z]/g, '').toUpperCase();
-  return { display: cleaned, key };
+  const last4 = plateLast4(raw);
+  return { display: last4, key: last4 };
+}
+
+/** Mask full plate numbers in raw text (e.g. pasted dispatch, raw lines) down to the last 4 digits. */
+export function redactPlates(text: string): string {
+  return String(text ?? '').replace(/(\d{2,3})\s?([가-힣])\s?(\d{4})/g, (_m, _a, _b, c) => c);
+}
+
+/** Push payloads (Telegram) never carry plate numbers — full or suffix. */
+export function stripPlatesForPush(text: string): string {
+  return redactPlates(text)
+    .replace(/(\d{2,3})\s?([가-힣])\s?(\d{4})/g, '••••')
+    .replace(/(?<!\d)\d{4}(?!\d)/g, '••••');
 }
 
 function escapeRe(s: string) {
@@ -123,11 +140,11 @@ export function parseDispatch(raw: string, options: ParseOptions = {}): ParseRes
       work = work.slice(0, modelMatch.index).trim();
     }
 
-    // full Korean plates ("58로 7000", "123가 4567")
+    // full Korean plates ("58로 7000", "123가 4567") — truncated to last-4 immediately, rest discarded
     const plates: string[] = [];
     const plateRe = /(\d{2,3})\s?([가-힣])\s?(\d{4})/g;
-    work = work.replace(plateRe, (_m, a, b, c) => {
-      plates.push(`${a}${b} ${c}`);
+    work = work.replace(plateRe, (_m, _a, _b, c) => {
+      plates.push(c);
       return ' ';
     });
 
@@ -189,7 +206,7 @@ export function parseDispatch(raw: string, options: ParseOptions = {}): ParseRes
         }
         if (line.includes('??') && !last.plate) { /* noop */ }
       } else {
-        unresolved.push(`line ${lines.indexOf(rawLine) + 1}: ${line} — no car identified`);
+        unresolved.push(`line ${lines.indexOf(rawLine) + 1}: ${redactPlates(line)} — no car identified`);
       }
       continue;
     }
@@ -225,7 +242,7 @@ export function parseDispatch(raw: string, options: ParseOptions = {}): ParseRes
         note_original: note || null,
         confidence: Number(confidence.toFixed(2)),
         needs_review: needsReview || undefined,
-        raw_line: line,
+        raw_line: redactPlates(line),
       });
     }
   }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, ClipboardList, Crosshair, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, ClipboardList, Crosshair, Search, ShieldAlert, Sparkles } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { BUILDING_CATALOG, COMPANY_PRESETS, ZENITH_SLUG, buildingSearchText } from '../shared/catalog';
 import type { Role } from '../shared/types';
@@ -147,6 +147,11 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
                   );
                 })}
               </div>
+              {companyKey && !companyCustom.trim() ? (
+                <p className="t-caption mt-2 flex items-start gap-1.5 text-ink2" data-testid="trust-hint">
+                  <ShieldAlert size={13} className="mt-0.5 shrink-0 text-ink3" /> {t('trust.unverified_hint')}
+                </p>
+              ) : null}
 
               <p className="t-micro mt-4 text-ink3">{t('onb.small_crew')}</p>
               <input

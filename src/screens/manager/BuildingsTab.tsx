@@ -56,7 +56,7 @@ export function BuildingsTab() {
             {building.address ? <div className="text-xs text-ink2 mt-0.5">📍 {building.address}</div> : null}
           </div>
           <div className="flex gap-2">
-            <span className={cls('chip border', building.source === 'catalog' ? 'bg-accent/15 text-route border-accent/40' : 'bg-route/15 text-route border-route/40')}>
+            <span className={cls('chip border', building.source === 'catalog' ? 'bg-routeSoft text-route border-route/30' : 'bg-routeSoft text-route border-route/30')}>
               {building.source === 'catalog' ? t('bld.catalog') : t('bld.custom')}
             </span>
           </div>
@@ -123,7 +123,7 @@ export function BuildingsTab() {
                     <div className="text-[11px] text-ink2 truncate">{b.name} · {b.region}</div>
                   </div>
                   {active ? (
-                    <span className="chip bg-accent/15 text-route border border-accent/40 shrink-0">{t('bld.active')}</span>
+                    <span className="chip bg-routeSoft text-route border border-route/30 shrink-0">{t('bld.active')}</span>
                   ) : (
                     <button
                       className="btn-quiet !min-h-[38px] !px-3 text-[11px] shrink-0"

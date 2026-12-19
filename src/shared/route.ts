@@ -228,7 +228,9 @@ export function nextHint(prev: { floor_code: string; pillar_code: string } | nul
 
 /* ── v2 incremental merge: reroute ONLY the remaining queued/in-progress jobs ──
  * Completed / skipped / issue / cant_find cars keep their route_order untouched.
- * New cars are appended and the remaining set is re-optimized from the last done car. */
+ * New cars are appended and the remaining set is re-optimized from the last done car.
+ * Drip-feed rule (§7.1): a car dropped on a floor the worker has already finished never
+ * reshuffles walked cars — it is flagged as a 복귀 / Qaytish tail item at the end of the route. */
 export interface MergeRouteJob extends RouteJobLike {
   id: string;
   route_order: number;
@@ -236,10 +238,19 @@ export interface MergeRouteJob extends RouteJobLike {
   done_at?: number | null;
 }
 
+/** Marker stored in route_section (and returned as `tail: true`) for a return-trip car. */
+export const RETURN_TAIL_SECTION = '복귀 · Qaytish';
+
+export function isReturnTailJob(j: { route_section?: string | null } | null | undefined): boolean {
+  const s = j?.route_section || '';
+  return s === RETURN_TAIL_SECTION || (s.includes('Qaytish') && s.includes('복귀')) || s.startsWith('복귀');
+}
+
 export interface MergeRouteResult {
-  remaining: Array<{ id: string; route_order: number; route_section: string; walk_seconds_est: number }>;
+  remaining: Array<{ id: string; route_order: number; route_section: string; walk_seconds_est: number; tail?: boolean }>;
   untouched_ids: string[];
   remaining_ids: string[];
+  tail_ids: string[];
   base_order: number;
 }
 
@@ -250,8 +261,15 @@ export function mergeRemainingRoute(
   zonesByFloor: Record<string, Zone[]>,
 ): MergeRouteResult {
   const isActive = (j: MergeRouteJob) => j.status === 'queued' || j.status === 'in_progress';
-  const remaining = [...existing.filter(isActive), ...added];
+  const activeExisting = existing.filter(isActive);
   const untouched = existing.filter((j) => !isActive(j));
+  // Floors the worker has already finished: at least one done/skipped car there and nothing active left.
+  const activeFloors = new Set(activeExisting.map((j) => j.floor_code));
+  const clearedFloors = new Set(untouched.filter((j) => j.status === 'done' || j.status === 'skipped' || j.status === 'issue' || j.status === 'cant_find').map((j) => j.floor_code));
+  const finishedFloors = new Set([...clearedFloors].filter((f) => !activeFloors.has(f)));
+  const tailAdded = added.filter((j) => finishedFloors.has(j.floor_code));
+  const normalAdded = added.filter((j) => !finishedFloors.has(j.floor_code));
+  const remaining = [...activeExisting, ...normalAdded];
   const base = untouched.reduce((m, j) => Math.max(m, j.route_order || 0), 0);
   const lastDone = [...existing]
     .filter((j) => j.status === 'done' || j.status === 'skipped')
@@ -265,18 +283,27 @@ export function mergeRemainingRoute(
     startFromMyFloor: !!lastDone,
   });
   const byId = new Map(res.ordered.map((o) => [o.job.id, o]));
+  const out: MergeRouteResult['remaining'] = remaining.map((j) => {
+    const r = byId.get(j.id);
+    return {
+      id: j.id,
+      route_order: base + (r?.route_order ?? j.route_order),
+      route_section: r?.route_section ?? '',
+      walk_seconds_est: r?.walk_seconds_est ?? 0,
+    };
+  });
+  // Return-trip tail: appended after every remaining car, never mixed into the walked route.
+  const floorRank = (f: string) => { const i = floorOrder.indexOf(f); return i < 0 ? 999 : i; };
+  const tailSorted = [...tailAdded].sort((a, b) => floorRank(a.floor_code) - floorRank(b.floor_code) || (a.pillar_code || '').localeCompare(b.pillar_code || ''));
+  let tailOrder = out.reduce((m, r) => Math.max(m, r.route_order), base) + 1;
+  for (const j of tailSorted) {
+    out.push({ id: j.id, route_order: tailOrder++, route_section: RETURN_TAIL_SECTION, walk_seconds_est: 0, tail: true });
+  }
   return {
-    remaining: remaining.map((j) => {
-      const r = byId.get(j.id);
-      return {
-        id: j.id,
-        route_order: base + (r?.route_order ?? j.route_order),
-        route_section: r?.route_section ?? '',
-        walk_seconds_est: r?.walk_seconds_est ?? 0,
-      };
-    }),
+    remaining: out,
     untouched_ids: untouched.map((j) => j.id),
-    remaining_ids: remaining.map((j) => j.id),
+    remaining_ids: [...remaining.map((j) => j.id), ...tailSorted.map((j) => j.id)],
+    tail_ids: tailSorted.map((j) => j.id),
     base_order: base,
   };
 }

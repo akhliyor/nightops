@@ -4,3 +4,5 @@ dist
 *.local
 .DS_Store
 tsconfig.tsbuildinfo
+scripts/__pycache__
+__pycache__

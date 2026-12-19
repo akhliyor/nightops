@@ -66,7 +66,7 @@ export function QualityTab() {
                 key={f.key}
                 data-testid={`q-filter-${f.key}`}
                 onClick={() => setFilter(f.key)}
-                className={cls('shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold border', filter === f.key ? 'bg-accent/15 border-accent/60 text-route' : 'bg-inset border-hairline text-ink2')}
+                className={cls('shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold border', filter === f.key ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}
               >{f.label}</button>
             ))}
           </div>
@@ -82,7 +82,7 @@ export function QualityTab() {
                   <div className="aspect-square bg-inset relative">
                     {p.url ? <img src={p.url} alt={p.kind} className="w-full h-full object-cover" loading="lazy" /> : null}
                     <span className="absolute top-2 left-2 chip bg-obsidian/80 text-ink border border-hairline">{p.kind}</span>
-                    {p.pending ? <span className="absolute top-2 right-2 chip bg-warn/20 text-warn border border-warn/40">{t('q.photo_local')}</span> : null}
+                    {p.pending ? <span className="absolute top-2 right-2 chip chip-warn">{t('q.photo_local')}</span> : null}
                   </div>
                   <div className="p-2.5">
                     <div className="text-sm font-extrabold text-route">{j ? `${j.floor_code} · ${j.pillar_code}` : '—'}</div>
@@ -106,7 +106,7 @@ export function QualityTab() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-extrabold text-route">{j.floor_code} · {j.pillar_code}</span>
                   <span className="text-xl font-black tabular">{j.plate || '—'}</span>
-                  <span className={cls('chip border ml-auto', j.status === 'issue' ? 'bg-bad/15 text-bad border-bad/40' : j.status === 'cant_find' ? 'bg-warn/15 text-warn border-warn/40' : 'bg-inset text-ink2 border-hairline')}>
+                  <span className={cls('chip ml-auto', j.status === 'issue' ? 'chip-bad' : j.status === 'cant_find' ? 'chip-warn' : 'bg-inset text-ink2 border border-hairline')}>
                     {j.status === 'issue' ? t('q.issue') : j.status === 'cant_find' ? t('live.not_found_alert') : t('q.scratch')}
                   </span>
                 </div>

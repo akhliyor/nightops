@@ -138,7 +138,7 @@ export function TeamTab() {
                       {m.id === session.id ? <span className="ml-1.5 text-[10px] text-route">({t('common.you')})</span> : null}
                     </td>
                     <td className="px-3 py-3">
-                      <span className={cls('chip border', m.role === 'manager' ? 'bg-accent/15 text-route border-accent/40' : 'bg-accent/15 text-accent border-accent/40')}>
+                      <span className={cls('chip border', m.role === 'manager' ? 'bg-routeSoft text-route border-route/30' : 'bg-accentSoft text-accent border-accentEdge')}>
                         {m.role === 'manager' ? t('team.manager') : t('team.worker')}
                       </span>
                     </td>

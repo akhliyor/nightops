@@ -16,6 +16,7 @@ const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : u
 export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signup') => void; onDemo: (role: 'worker' | 'manager') => void }) {
   const { lang } = useApp();
   const { theme } = useTheme();
+  const light = theme === 'light';
   const [scrolled, setScrolled] = useState(false);
   const reduce = useReducedMotion();
 
@@ -73,29 +74,32 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
         </div>
       </header>
 
-      {/* ── 1 · hero ── */}
+      {/* ── 1 · hero — Midnight Garage by night, Cool Alabaster by day ── */}
       <section
-        className="relative overflow-hidden bg-[#070C14] text-white"
+        data-testid="landing-hero"
+        className={cls('relative overflow-hidden', light ? 'bg-[#EEF5F9] text-[#0F172A]' : 'bg-[#070C14] text-white')}
         style={{ marginTop: 'calc(-56px - env(safe-area-inset-top))', paddingTop: 'calc(56px + env(safe-area-inset-top))' }}
       >
-        <div className="pointer-events-none absolute inset-0" aria-hidden style={{ background: 'linear-gradient(135deg, #06090F 0%, #0A1220 34%, #0D2434 68%, #0C3A48 100%)' }} />
-        <div className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#10E5A3]/20 blur-3xl" aria-hidden />
-        <div className="pointer-events-none absolute -right-20 -top-16 h-80 w-80 rounded-full bg-[#38BDF8]/25 blur-3xl" aria-hidden />
-        <div className="pointer-events-none absolute bottom-[-120px] right-1/4 h-64 w-64 rounded-full bg-[#10E5A3]/15 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute inset-0" aria-hidden style={{ background: light
+          ? 'linear-gradient(158deg, #EAF3FA 0%, #F4F7FA 44%, #E9F5F0 100%)'
+          : 'linear-gradient(135deg, #06090F 0%, #0A1220 34%, #0D2434 68%, #0C3A48 100%)' }} />
+        <div className={cls('pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full blur-3xl', light ? 'bg-[#059669]/10' : 'bg-[#10E5A3]/20')} aria-hidden />
+        <div className={cls('pointer-events-none absolute -right-20 -top-16 h-80 w-80 rounded-full blur-3xl', light ? 'bg-[#0284C7]/10' : 'bg-[#38BDF8]/25')} aria-hidden />
+        <div className={cls('pointer-events-none absolute bottom-[-120px] right-1/4 h-64 w-64 rounded-full blur-3xl', light ? 'bg-[#059669]/10' : 'bg-[#10E5A3]/15')} aria-hidden />
 
         <div className="relative mx-auto grid w-full max-w-6xl items-center gap-9 px-5 pb-12 pt-9 sm:px-6 md:grid-cols-[1.04fr_0.96fr] md:gap-10 md:pb-16 md:pt-14">
           <motion.div initial={reduce ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="text-center md:text-left">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-[6px] text-[11.5px] font-semibold text-white/90 backdrop-blur">
-              <Sparkles size={12} className="text-[#7DD3FC]" />
+            <span className={cls('inline-flex items-center gap-1.5 rounded-full border px-3 py-[6px] text-[11.5px] font-semibold backdrop-blur', light ? 'border-accentEdge bg-white/85 text-[#0F172A]' : 'border-white/15 bg-white/10 text-white/90')}>
+              <Sparkles size={12} className={light ? 'text-[#0369A1]' : 'text-[#7DD3FC]'} />
               {T(lang, '지하 주차장 세차 운영의 새로운 기준', 'Yer osti garaj yuvishining yangi mezoni')}
             </span>
-            <h1 className="balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-white sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]">
+            <h1 className={cls('balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]', light ? 'text-[#0F172A]' : 'text-white')}>
               {T(lang, '밤새 비우는 지하 주차장,', 'Tun bo‘yi garajda ishlash —')}{' '}
-              <span className="bg-gradient-to-r from-[#10E5A3] via-[#38BDF8] to-[#7DD3FC] bg-clip-text text-transparent">
+              <span className={cls('bg-gradient-to-r bg-clip-text text-transparent', light ? 'from-[#047857] via-[#0369A1] to-[#0369A1]' : 'from-[#10E5A3] via-[#38BDF8] to-[#7DD3FC]')}>
                 {T(lang, '한 번에 정리되는 동선', 'bir bosishda tartib')}
               </span>
             </h1>
-            <p className="t-body pretty mx-auto mt-4 max-w-[520px] text-white/80 md:mx-0 md:text-[17px] md:leading-[26px]">
+            <p className={cls('t-body pretty mx-auto mt-4 max-w-[520px] md:mx-0 md:text-[17px] md:leading-[26px]', light ? 'text-[#475569]' : 'text-white/80')}>
               {T(
                 lang,
                 '팀장님은 카톡·문자 한 통을 붙여넣고, 작업자는 층별 3D 지도와 차량 기억(4483 = BMW 5)으로 바로 움직입니다. 오프라인 지하 B5에서도 끊기지 않습니다.',
@@ -108,24 +112,28 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 type="button"
                 data-testid="landing-demo"
                 onClick={() => onDemo('worker')}
-                className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[16px] font-bold text-[#08121C] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]"
+                className={cls('tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-[16px] font-bold', light
+                  ? 'bg-[#0F172A] text-white shadow-[0_20px_44px_-18px_rgba(15,23,42,.55)] hover:bg-[#1E293B]'
+                  : 'bg-white text-[#08121C] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]')}
               >
-                <Zap size={17} /> {T(lang, '1탭 데모 시작', '1-bosishda demo')} <ArrowRight size={18} />
+                <Zap size={17} className={light ? 'text-[#34D399]' : ''} /> {T(lang, '1탭 데모 시작', '1-bosishda demo')} <ArrowRight size={18} />
               </button>
               <button
                 type="button"
                 data-testid="landing-start"
                 onClick={() => onStart('signup')}
-                className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-[13.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                className={cls('tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border px-5 text-[13.5px] font-semibold backdrop-blur transition', light
+                  ? 'border-[#0F172A]/15 bg-white/85 text-[#0F172A] hover:bg-white'
+                  : 'border-white/25 bg-white/10 text-white hover:bg-white/15')}
               >
-                <Sparkles size={16} className="shrink-0 text-[#7DD3FC]" />
+                <Sparkles size={16} className={cls('shrink-0', light ? 'text-[#047857]' : 'text-[#7DD3FC]')} />
                 {T(lang, '무료로 시작하기', 'Bepul boshlash')}
               </button>
             </div>
 
             {/* social quick sign-in row */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start" data-testid="hero-social">
-              <span className="t-caption hidden text-white/60 sm:inline">{T(lang, '빠른 로그인:', 'Tez kirish:')}</span>
+              <span className={cls('t-caption hidden sm:inline', light ? 'text-[#475569]' : 'text-white/60')}>{T(lang, '빠른 로그인:', 'Tez kirish:')}</span>
               {[
                 { key: 'google', label: 'Google', glyph: <GoogleGlyph /> },
                 { key: 'kakao', label: 'KakaoTalk', glyph: <KakaoGlyph /> },
@@ -136,7 +144,9 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                   type="button"
                   data-testid={`hero-${s.key}`}
                   onClick={() => onStart('signin')}
-                  className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                  className={cls('tap inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-semibold backdrop-blur transition', light
+                    ? 'border-[#0F172A]/12 bg-white/85 text-[#0F172A] shadow-[0_4px_14px_-8px_rgba(15,23,42,.35)] hover:bg-white'
+                    : 'border-white/20 bg-white/10 text-white hover:bg-white/15')}
                 >
                   {s.glyph} {s.label}
                 </button>
@@ -149,11 +159,11 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 [T(lang, '차량 기억', 'Mashina xotirasi'), '4483 = BMW 5', Car],
                 [T(lang, 'B5 오프라인', 'B5 oflayn'), T(lang, '끊김 없음', 'Uzilmaydi'), WifiOff],
               ].map(([title, sub, Icon]: any) => (
-                <div key={title} className="flex flex-col items-start gap-1.5 rounded-[15px] border border-white/15 bg-white/10 px-2.5 py-2.5 text-left backdrop-blur sm:flex-row sm:items-center sm:gap-2.5 sm:px-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-white/15 text-[#10E5A3] sm:h-8 sm:w-8 sm:rounded-[10px]"><Icon size={14} /></span>
+                <div key={title} className={cls('flex flex-col items-start gap-1.5 rounded-[15px] border px-2.5 py-2.5 text-left backdrop-blur sm:flex-row sm:items-center sm:gap-2.5 sm:px-3', light ? 'border-hairline bg-white/80' : 'border-white/15 bg-white/10')}>
+                  <span className={cls('grid h-7 w-7 shrink-0 place-items-center rounded-[9px] sm:h-8 sm:w-8 sm:rounded-[10px]', light ? 'bg-accentSoft text-accent' : 'bg-white/15 text-[#10E5A3]')}><Icon size={14} /></span>
                   <span className="min-w-0">
-                    <span className="block text-[11.5px] font-bold leading-[14px] text-white sm:text-[12.5px] sm:leading-[16px]">{title}</span>
-                    <span className="block text-[10px] leading-[13px] text-white/60 sm:text-[11px] sm:leading-[15px]">{sub}</span>
+                    <span className={cls('block text-[11.5px] font-bold leading-[14px] sm:text-[12.5px] sm:leading-[16px]', light ? 'text-[#0F172A]' : 'text-white')}>{title}</span>
+                    <span className={cls('block text-[10px] leading-[13px] sm:text-[11px] sm:leading-[15px]', light ? 'text-[#475569]' : 'text-white/60')}>{sub}</span>
                   </span>
                 </div>
               ))}
@@ -316,23 +326,27 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
       {/* ── 5 · final CTA ── */}
       <section id="preview" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
         <Reveal>
-          <div className="relative overflow-hidden rounded-card border border-accentEdge bg-gradient-to-br from-[#08121C] via-[#15494C] to-[#1E6F73] px-6 py-10 text-center text-white shadow-hero sm:px-10">
-            <div className="pointer-events-none absolute inset-0 opacity-40" aria-hidden style={{ background: 'radial-gradient(500px 200px at 20% 0%, rgba(56,189,248,.35), transparent 70%), radial-gradient(400px 200px at 90% 100%, rgba(16,229,163,.28), transparent 70%)' }} />
+          <div className={cls('relative overflow-hidden rounded-card border border-accentEdge px-6 py-10 text-center shadow-hero sm:px-10', light
+            ? 'bg-gradient-to-br from-[#E6F7F0] via-[#F4F7FA] to-[#E0F2FE] text-[#0F172A]'
+            : 'bg-gradient-to-br from-[#08121C] via-[#15494C] to-[#1E6F73] text-white')}>
+            <div className="pointer-events-none absolute inset-0" aria-hidden style={{ background: light
+              ? 'radial-gradient(500px 200px at 20% 0%, rgba(2,132,199,.10), transparent 70%), radial-gradient(400px 200px at 90% 100%, rgba(5,150,105,.10), transparent 70%)'
+              : 'radial-gradient(500px 200px at 20% 0%, rgba(56,189,248,.35), transparent 70%), radial-gradient(400px 200px at 90% 100%, rgba(16,229,163,.28), transparent 70%)' }} />
             <h2 className="relative text-[27px] font-extrabold tracking-[-0.03em] sm:text-[34px]">
               {T(lang, '오늘 밤 첫 차부터 NightOps와', 'Bugun tundagi birinchi mashinadan NightOps bilan')}
             </h2>
-            <p className="relative mx-auto mt-2 max-w-[520px] text-[15px] text-white/80">
+            <p className={cls('relative mx-auto mt-2 max-w-[520px] text-[15px]', light ? 'text-[#475569]' : 'text-white/90')}>
               {T(lang, '로그인 없이 1탭 데모로 먼저 체험해 보세요. 팀장님·작업자 화면을 바로 오갈 수 있습니다.', 'Ro‘yxatdan o‘tmasdan 1 bosishda demoni sinab ko‘ring — menejer va ishchi ekranlarini darhol almashtirasiz.')}
             </p>
             <div className="relative mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row">
-              <button type="button" data-testid="cta-demo-worker" onClick={() => onDemo('worker')} className="tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[15px] font-bold text-[#08121C]">
-                <Zap size={17} /> {T(lang, '작업자 데모', 'Ishchi demo')}
+              <button type="button" data-testid="cta-demo-worker" onClick={() => onDemo('worker')} className={cls('tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-bold', light ? 'bg-[#0F172A] text-white hover:bg-[#1E293B]' : 'bg-white text-[#08121C]')}>
+                <Zap size={17} className={light ? 'text-[#34D399]' : ''} /> {T(lang, '작업자 데모', 'Ishchi demo')}
               </button>
-              <button type="button" data-testid="cta-demo-manager" onClick={() => onDemo('manager')} className="tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-[15px] font-semibold text-white backdrop-blur">
+              <button type="button" data-testid="cta-demo-manager" onClick={() => onDemo('manager')} className={cls('tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-semibold backdrop-blur', light ? 'border-[#0F172A]/15 bg-white/85 text-[#0F172A] hover:bg-white' : 'border-white/25 bg-white/10 text-white')}>
                 <Command size={17} /> {T(lang, '팀장님 데모', 'Menejer demo')}
               </button>
             </div>
-            <button type="button" onClick={() => onStart('signin')} className="relative mt-4 text-[13px] font-semibold text-[#7DD3FC] underline underline-offset-4">
+            <button type="button" onClick={() => onStart('signin')} className={cls('relative mt-4 text-[13px] font-semibold underline underline-offset-4', light ? 'text-accent' : 'text-[#E0F2FE]')}>
               {T(lang, 'Google · KakaoTalk · Telegram으로 로그인', 'Google · KakaoTalk · Telegram bilan kirish')}
             </button>
           </div>
@@ -424,7 +438,7 @@ function FeatureShell({ badge, icon, title, desc, children, testId }: { badge: s
 /* ── interactive hero HUD preview (tap Done → next car) ── */
 const PREVIEW_CARS = [
   { floor: 'B5', pillar: 'A04', plate: '4483', model: 'BMW 5 · Black', tagKo: '기스주의', tagUz: 'Tirnalish xavfi', tone: 'bad', eta: '12m' },
-  { floor: 'B5', pillar: 'B19', plate: '58로 7000', model: 'Grandeur · White', tagKo: 'Wax 세차', tagUz: 'Mum (Wax) yuvish', tone: 'warn', eta: '18m' },
+  { floor: 'B5', pillar: 'B19', plate: '7000', model: 'Grandeur · White', tagKo: 'Wax 세차', tagUz: 'Mum (Wax) yuvish', tone: 'warn', eta: '18m' },
   { floor: 'B4', pillar: 'F69', plate: '4483', model: 'BMW 5 · Black', tagKo: '전체유리', tagUz: 'Barcha oynalar', tone: 'blue', eta: '14m' },
   { floor: 'B4', pillar: 'C23', plate: '5721', model: 'Sonata · Grey', tagKo: '휠 집중', tagUz: "Disklarga alohida e'tibor", tone: 'blue', eta: '16m' },
   { floor: 'B3', pillar: 'D15', plate: '9027', model: 'K5 · Blue', tagKo: '스티커', tagUz: 'Stiker / Ruxsatnoma', tone: 'grey', eta: '13m' },
@@ -432,43 +446,51 @@ const PREVIEW_CARS = [
 
 function HeroHudPreview() {
   const { lang } = useApp();
+  const { theme } = useTheme();
+  const light = theme === 'light';
   const [idx, setIdx] = useState(0);
   const [done, setDone] = useState(0);
   const car = PREVIEW_CARS[idx % PREVIEW_CARS.length];
   const total = PREVIEW_CARS.length;
   const next = () => { setIdx((v) => (v + 1) % total); setDone((d) => Math.min(total, d + 1)); };
 
+  const toneCls = light
+    ? (car.tone === 'bad' ? 'bg-[#BE123C]/10 text-[#BE123C]' : car.tone === 'warn' ? 'bg-[#92400E]/10 text-[#92400E]' : car.tone === 'blue' ? 'bg-accentSoft text-accent' : 'bg-inset text-ink2')
+    : (car.tone === 'bad' ? 'bg-[#F43F5E]/15 text-[#FB7185]' : car.tone === 'warn' ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : car.tone === 'blue' ? 'bg-[#10E5A3]/15 text-[#10E5A3]' : 'bg-white/10 text-white/75');
+
   return (
     <div className="relative mx-auto w-full max-w-[420px]" data-testid="hero-hud-preview">
-      <div className="absolute -inset-3 rounded-[34px] bg-white/10 blur-2xl" aria-hidden />
-      <div className="relative overflow-hidden rounded-[28px] border border-white/20 bg-[#0E151E] p-4 text-white shadow-[0_30px_70px_-24px_rgba(0,0,0,.8)] sm:p-5">
+      <div className={cls('absolute -inset-3 rounded-[34px] blur-2xl', light ? 'bg-accent/10' : 'bg-white/10')} aria-hidden />
+      <div className={cls('relative overflow-hidden rounded-[28px] border p-4 sm:p-5', light
+        ? 'border-hairline bg-white text-[#0F172A] shadow-[0_30px_70px_-30px_rgba(15,23,42,.28)]'
+        : 'border-white/20 bg-[#0E151E] text-white shadow-[0_30px_70px_-24px_rgba(0,0,0,.8)]')}>
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#10E5A3]">
-            <span className="pulse-ring inline-block h-1.5 w-1.5 rounded-full bg-[#10E5A3]" /> {T(lang, '다음 차량', 'Keyingi mashina')}
+          <span className={cls('inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em]', light ? 'text-accent' : 'text-[#10E5A3]')}>
+            <span className={cls('pulse-ring inline-block h-1.5 w-1.5 rounded-full', light ? 'bg-accent' : 'bg-[#10E5A3]')} /> {T(lang, '다음 차량', 'Keyingi mashina')}
           </span>
-          <span className="num rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/80">{done}/{total}</span>
+          <span className={cls('num rounded-full px-2.5 py-1 text-[11px] font-bold', light ? 'bg-inset text-ink2' : 'bg-white/10 text-white/80')}>{done}/{total}</span>
         </div>
 
         <div className="mt-3 flex items-end gap-2.5">
-          <span className="num text-[40px] font-extrabold leading-none tracking-[-0.04em] text-[#10E5A3] sm:text-[44px]">{car.floor} · {car.pillar}</span>
+          <span className={cls('num text-[40px] font-extrabold leading-none tracking-[-0.04em] sm:text-[44px]', light ? 'text-accent' : 'text-[#10E5A3]')}>{car.floor} · {car.pillar}</span>
         </div>
         <div className="num mt-1 text-[56px] font-black leading-[0.95] tracking-[-0.05em] sm:text-[64px]">{car.plate}</div>
 
-        <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-          <Car size={15} className="shrink-0 text-[#10E5A3]" />
+        <div className={cls('mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2.5', light ? 'border-hairline bg-inset' : 'border-white/10 bg-white/5')}>
+          <Car size={15} className={cls('shrink-0', light ? 'text-accent' : 'text-[#10E5A3]')} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-bold">{car.model}</div>
-            <div className="text-[11px] text-white/50">{T(lang, '차량 기억에서 자동 표시', 'Mashina xotirasidan avtomatik')}</div>
+            <div className={cls('text-[11px]', light ? 'text-ink2' : 'text-white/60')}>{T(lang, '차량 기억에서 자동 표시', 'Mashina xotirasidan avtomatik')}</div>
           </div>
-          <Check size={15} className="text-[#10E5A3]" />
+          <Check size={15} className={cls(light ? 'text-accent' : 'text-[#10E5A3]')} />
         </div>
 
         <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span className={cls('chip', car.tone === 'bad' ? 'bg-[#F43F5E]/15 text-[#FB7185]' : car.tone === 'warn' ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : car.tone === 'blue' ? 'bg-[#10E5A3]/15 text-[#10E5A3]' : 'bg-white/10 text-white/75')}>
+          <span className={cls('chip', toneCls)}>
             <span lang="ko">{car.tagKo}</span>
-            {lang === 'uz' && <span className="opacity-80">· {car.tagUz}</span>}
+            {lang === 'uz' && <span>· {car.tagUz}</span>}
           </span>
-          <span className="chip bg-white/10 text-white/70"><Gauge size={12} /> ≈ {car.eta}</span>
+          <span className={cls('chip', light ? 'bg-inset text-ink2' : 'bg-white/10 text-white/70')}><Gauge size={12} /> ≈ {car.eta}</span>
         </div>
 
         {/* mini floor strip */}
@@ -481,10 +503,12 @@ function HeroHudPreview() {
                 const i = PREVIEW_CARS.findIndex((c) => c.floor === f);
                 if (i >= 0) setIdx(i);
               }}
-              className={cls('tap rounded-xl border px-1 py-1.5 text-center', f === car.floor ? 'border-[#10E5A3] bg-[#10E5A3]/20 text-[#7DD3FC]' : 'border-white/10 bg-white/5 text-white/55')}
+              className={cls('tap rounded-xl border px-1 py-1.5 text-center', f === car.floor
+                ? (light ? 'border-accent bg-accentSoft text-accent' : 'border-[#10E5A3] bg-[#10E5A3]/20 text-[#7DD3FC]')
+                : (light ? 'border-hairline bg-white text-ink2' : 'border-white/10 bg-white/5 text-white/55'))}
             >
               <span className="num block text-[12px] font-extrabold leading-none">{f}</span>
-              <span className="mt-1 block text-[9px] leading-none opacity-75">{PREVIEW_CARS.filter((c) => c.floor === f).length} {T(lang, '대', 'ta')}</span>
+              <span className="mt-1 block text-[9px] leading-none">{PREVIEW_CARS.filter((c) => c.floor === f).length} {T(lang, '대', 'ta')}</span>
             </button>
           ))}
         </div>
@@ -493,11 +517,13 @@ function HeroHudPreview() {
           type="button"
           data-testid="preview-done"
           onClick={next}
-          className="tap mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#10E5A3] text-[16px] font-extrabold text-[#06201F] shadow-[0_10px_24px_-12px_rgba(16,229,163,.85)]"
+          className={cls('tap mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-extrabold', light
+            ? 'bg-accent text-white shadow-[0_10px_24px_-12px_rgba(4,120,87,.8)]'
+            : 'bg-[#10E5A3] text-[#06201F] shadow-[0_10px_24px_-12px_rgba(16,229,163,.85)]')}
         >
           <CheckCircle2 size={19} /> {T(lang, '완료 → 다음 차', 'Bajarildi → Keyingi')}
         </button>
-        <p className="mt-2 text-center text-[11px] text-white/45">{T(lang, '눌러서 직접 체험해 보세요 — 실제 앱과 동일한 흐름입니다.', 'Bosing va sinab ko‘ring — ilovadagi kabi ishlaydi.')}</p>
+        <p className={cls('mt-2 text-center text-[11px]', light ? 'text-ink2' : 'text-white/60')}>{T(lang, '눌러서 직접 체험해 보세요 — 실제 앱과 동일한 흐름입니다.', 'Bosing va sinab ko‘ring — ilovadagi kabi ishlaydi.')}</p>
       </div>
     </div>
   );
@@ -506,9 +532,11 @@ function HeroHudPreview() {
 /* ── bento demos ── */
 function BentoMapDemo() {
   const { lang } = useApp();
+  const { theme } = useTheme();
+  const light = theme === 'light';
   const [floor, setFloor] = useState('B5');
   const floors: Record<string, Array<{ code: string; plate: string; status: 'next' | 'queued' | 'done' }>> = {
-    B5: [{ code: 'A04', plate: '4483', status: 'next' }, { code: 'B19', plate: '58로 7000', status: 'queued' }, { code: 'A22', plate: '3824', status: 'done' }],
+    B5: [{ code: 'A04', plate: '4483', status: 'next' }, { code: 'B19', plate: '7000', status: 'queued' }, { code: 'A22', plate: '3824', status: 'done' }],
     B4: [{ code: 'F69', plate: '4483', status: 'next' }, { code: 'C23', plate: '5721', status: 'queued' }, { code: 'F60', plate: '1120', status: 'queued' }],
     B3: [{ code: 'C08', plate: '9027', status: 'queued' }],
     B2: [{ code: 'E03', plate: '6634', status: 'queued' }],
@@ -527,22 +555,26 @@ function BentoMapDemo() {
             className={cls('tap min-w-[52px] shrink-0 rounded-[13px] border px-2.5 py-1.5 text-center', floor === f ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink')}
           >
             <span className="num block text-[13px] font-extrabold leading-none">{f}</span>
-            <span className="num mt-0.5 block text-[9.5px] leading-none opacity-70">{floors[f].length}대</span>
+            <span className={cls('num mt-0.5 block text-[9.5px] leading-none', floor === f ? 'on-accent-sub' : 'opacity-70')}>{floors[f].length}대</span>
           </button>
         ))}
       </div>
-      <div className="relative overflow-hidden rounded-[16px] border border-hairline bg-[#0C121C] p-3">
+      <div className={cls('relative overflow-hidden rounded-[16px] border border-hairline p-3', light ? 'bg-[#E9EFF5]' : 'bg-[#0C121C]')}>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {zones.map((z, i) => (
-            <div key={z} className="relative flex h-[74px] flex-col justify-between rounded-[10px] border border-[#38BDF8]/40 bg-[#0E2B3B] p-1.5">
-              <span className="text-[13px] font-extrabold text-[#7DD3FC]">{z}</span>
+          {zones.map((z) => (
+            <div key={z} className={cls('relative flex h-[74px] flex-col justify-between rounded-[10px] border p-1.5', light ? 'border-[#0284C7]/30 bg-[#E0F2FE]' : 'border-[#38BDF8]/40 bg-[#0E2B3B]')}>
+              <span className={cls('text-[13px] font-extrabold', light ? 'text-[#0369A1]' : 'text-[#7DD3FC]')}>{z}</span>
               <div className="flex flex-wrap gap-1">
                 {floors[floor].filter((j) => j.code[0] === z).map((j) => (
                   <span
                     key={j.code}
                     className={cls(
                       'inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold',
-                      j.status === 'next' ? 'bg-[#10E5A3] text-[#04201F] shadow-[0_0_0_3px_rgba(16,229,163,.28)]' : j.status === 'done' ? 'bg-[#10E5A3]/25 text-[#9FE8C4]' : 'bg-white/10 text-white/80',
+                      j.status === 'next'
+                        ? (light ? 'bg-accent text-white shadow-[0_0_0_3px_rgba(4,120,87,.22)]' : 'bg-[#10E5A3] text-[#04201F] shadow-[0_0_0_3px_rgba(16,229,163,.28)]')
+                        : j.status === 'done'
+                          ? (light ? 'bg-accentSoft text-accent' : 'bg-[#10E5A3]/25 text-[#9FE8C4]')
+                          : (light ? 'border border-hairline bg-white text-ink2' : 'bg-white/10 text-white/80'),
                     )}
                   >
                     <span>{j.code}</span><span className="truncate">{j.plate}</span>
@@ -552,9 +584,9 @@ function BentoMapDemo() {
             </div>
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-between text-[10.5px] text-white/55">
-          <span className="inline-flex items-center gap-1"><Navigation size={11} className="text-[#38BDF8]" /> {T(lang, '추천 동선: A04 → B19 → A22', 'Marshrut: A04 → B19 → A22')}</span>
-          <span className="inline-flex items-center gap-1"><CircleDot size={11} className="text-[#38BDF8]" /> {T(lang, '내 위치', 'Mening joyim')}</span>
+        <div className={cls('mt-2 flex items-center justify-between text-[10.5px]', light ? 'text-ink2' : 'text-white/60')}>
+          <span className="inline-flex items-center gap-1"><Navigation size={11} className={light ? 'text-route' : 'text-[#38BDF8]'} /> {T(lang, '추천 동선: A04 → B19 → A22', 'Marshrut: A04 → B19 → A22')}</span>
+          <span className="inline-flex items-center gap-1"><CircleDot size={11} className={light ? 'text-route' : 'text-[#38BDF8]'} /> {T(lang, '내 위치', 'Mening joyim')}</span>
         </div>
       </div>
     </div>
@@ -566,10 +598,10 @@ function CarMemoryDemo() {
   const [q, setQ] = useState('4483');
   const cars: Record<string, { model: string; color: string; note: string; scratch: boolean }> = {
     '4483': { model: 'BMW 5', color: 'Black', note: T(lang, '엘리베이터 옆 · 뒤 범퍼 미세 기스', 'Lift yonida · orqa bamperda kichik tirnalish'), scratch: true },
-    '587000': { model: 'Grandeur', color: 'White', note: T(lang, '램프 입구 근처', 'Rampa kirishida'), scratch: false },
+    '7000': { model: 'Grandeur', color: 'White', note: T(lang, '램프 입구 근처', 'Rampa kirishida'), scratch: false },
     '3824': { model: 'Kia K5', color: 'Grey', note: T(lang, '기둥 옆 · 좁음', 'Ustun yonida · tor'), scratch: false },
   };
-  const key = Object.keys(cars).find((k) => k.includes(q.replace(/[^0-9]/g, ''))) || (q ? '' : '4483');
+  const key = Object.keys(cars).find((k) => k.includes(q.replace(/[^0-9]/g, '')) || q.replace(/[^0-9]/g, '').includes(k)) || (q ? '' : '4483');
   const car = key ? cars[key] : null;
   return (
     <div className="card-inset p-3" data-testid="bento-memory">
@@ -579,7 +611,7 @@ function CarMemoryDemo() {
         inputMode="numeric"
         className="num field text-center text-[22px] font-extrabold tracking-[0.12em]"
         aria-label="plate digits"
-        maxLength={6}
+        maxLength={4}
       />
       <div className="mt-2 min-h-[92px] rounded-[16px] border border-hairline bg-card p-3">
         {car ? (
@@ -596,7 +628,7 @@ function CarMemoryDemo() {
         )}
       </div>
       <div className="mt-2 flex gap-1.5">
-        {['4483', '587000', '3824'].map((p) => (
+        {['4483', '7000', '3824'].map((p) => (
           <button key={p} type="button" onClick={() => setQ(p)} className="chip chip-grey tap">{p}</button>
         ))}
       </div>
@@ -643,7 +675,7 @@ function OfflineDemo() {
     <div className="card-inset p-3" data-testid="bento-offline">
       <div className="flex items-center justify-between">
         <span className={cls('chip', off ? 'chip-warn' : 'chip-good')}>
-          {off ? <><WifiOff size={12} /> {T(lang, '오프라인 · 대기 {n}', 'Oflayn · navbat {n}')}</> : <><CheckCircle2 size={12} /> {T(lang, '온라인 · 동기화됨', 'Onlayn · sinxron')}</>}
+          {off ? <><WifiOff size={12} /> {T(lang, `오프라인 · 대기 ${queued}`, `Oflayn · navbat ${queued}`)}</> : <><CheckCircle2 size={12} /> {T(lang, '온라인 · 동기화됨', 'Onlayn · sinxron')}</>}
         </span>
         <button type="button" data-testid="bento-offline-toggle" onClick={() => { setOff((v) => !v); if (off) setQueued(0); }} className="btn-ghost text-[12px]">
           {off ? T(lang, '신호 켜기', 'Signalni yoqish') : T(lang, '끊기', 'Uzish')}
@@ -679,7 +711,7 @@ function TelegramChatMock() {
     { side: 'in', ko: '/today', uz: '/today' },
     { side: 'out', ko: '🎯 B5 · A04 — 4483\n🚗 BMW 5 · Black\n⚠️ 기스주의 · Tirnalish xavfi\n📊 2 / 12 완료 · 10대 남음', uz: '🎯 B5 · A04 — 4483\n🚗 BMW 5 · Black\n⚠️ Tirnalish xavfi\n📊 2 / 12 bajarildi · 10 ta qoldi' },
     { side: 'in', ko: '✅ 완료', uz: '✅ Bajarildi' },
-    { side: 'out', ko: '🎯 B5 · B19 — 58로 7000\n🚗 Grandeur · White\n✦ Wax 세차 · Mum (Wax) yuvish', uz: '🎯 B5 · B19 — 58로 7000\n🚗 Grandeur · White\n✦ Mum (Wax) yuvish' },
+    { side: 'out', ko: '🎯 B5 · B19 — 7000\n🚗 Grandeur · White\n✦ Wax 세차 · Mum (Wax) yuvish', uz: '🎯 B5 · B19 — 7000\n🚗 Grandeur · White\n✦ Mum (Wax) yuvish' },
   ];
   return (
     <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-[26px] border border-hairline bg-card shadow-lift" data-testid="telegram-preview">

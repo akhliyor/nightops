@@ -105,7 +105,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
         <textarea
           id="dispatch-raw"
           data-testid="dispatch-textarea"
-          className="w-full min-h-[148px] rounded-[14px] bg-inset border border-hairline p-3.5 text-[15px] leading-relaxed font-medium focus:outline-none focus:ring-2 focus:ring-accent/40"
+          className="w-full min-h-[148px] rounded-[14px] bg-inset border border-hairline p-3.5 text-[15px] leading-relaxed font-medium placeholder:text-ink3 focus:outline-none focus:ring-2 focus:ring-accent/40"
           placeholder={t('disp.paste_ph')}
           value={raw}
           onChange={(e) => { setRaw(e.target.value); setSource(''); }}
@@ -121,18 +121,18 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
       {jobs.length > 0 && (
         <div className="mt-4 animate-riseIn">
           <div className="flex flex-wrap gap-2 mb-3 items-center">
-            <span className="chip bg-accent/15 text-accent border border-accent/40" data-testid="parse-count">{t('disp.summary_cars', { n: summary.carCount })}</span>
-            <span className="chip bg-accent/15 text-route border border-accent/40">{summary.floors.join(' · ')}</span>
-            <span className="chip bg-route/15 text-route border border-route/40">{t('disp.summary_tags', { n: summary.tags })}</span>
-            {summary.unresolved > 0 && <span className="chip bg-warn/15 text-warn border border-warn/40">{t('disp.summary_unresolved', { n: summary.unresolved })}</span>}
-            {parseMs != null && <span className="chip bg-white/5 text-ink2 border border-hairline">{t('disp.parse_time', { n: parseMs })} ↗</span>}
+            <span className="chip bg-accentSoft text-accent border border-accentEdge" data-testid="parse-count">{t('disp.summary_cars', { n: summary.carCount })}</span>
+            <span className="chip bg-routeSoft text-route border border-route/30">{summary.floors.join(' · ')}</span>
+            <span className="chip bg-routeSoft text-route border border-route/30">{t('disp.summary_tags', { n: summary.tags })}</span>
+            {summary.unresolved > 0 && <span className="chip chip-warn border border-warn/40">{t('disp.summary_unresolved', { n: summary.unresolved })}</span>}
+            {parseMs != null && <span className="chip bg-inset text-ink2 border border-hairline">{t('disp.parse_time', { n: parseMs })} ↗</span>}
           </div>
 
           {unresolved.length > 0 && (
             <div className="card-inset border-warn/40 bg-warn/5 p-3 mb-3">
               <div className="text-xs font-bold text-warn uppercase tracking-wide mb-1">⚠ {t('disp.unresolved')}</div>
               {unresolved.map((u, i) => (
-                <div key={i} className="text-xs text-warn/90 leading-relaxed break-words">• {u}</div>
+                <div key={i} className="text-xs text-warn leading-relaxed break-words">• {u}</div>
               ))}
             </div>
           )}
@@ -145,14 +145,14 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <div key={j.temp_id} data-testid="parsed-job" className={cls('card-inset p-3', j.needs_review && 'border-warn/50')}>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-bold text-ink2 tabular">#{String(idx + 1).padStart(2, '0')}</span>
-                    <span className="px-2 py-0.5 rounded-lg bg-accent/15 text-route font-extrabold text-sm border border-accent/30">{j.floor}</span>
-                    <span className="px-2 py-0.5 rounded-lg bg-accent/15 text-accent font-extrabold text-sm border border-accent/30">{j.pillar || '—'}</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-routeSoft text-route font-extrabold text-sm border border-route/30">{j.floor}</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-accentSoft text-accent font-extrabold text-sm border border-accentEdge">{j.pillar || '—'}</span>
                     {j.plate ? (
                       <span className="px-2 py-0.5 rounded-lg bg-inset font-extrabold text-base tracking-wide">{j.plate}</span>
                     ) : (
-                      <span className="chip bg-bad/15 text-bad border border-bad/40">{t('q.no_plate')}</span>
+                      <span className="chip chip-bad">{t('q.no_plate')}</span>
                     )}
-                    {j.needs_review && <span className="chip bg-warn/15 text-warn border border-warn/40">{t('disp.review_needed')}</span>}
+                    {j.needs_review && <span className="chip chip-warn">{t('disp.review_needed')}</span>}
                     <span className="ml-auto text-[10px] text-ink2 tabular">{t('disp.confidence', { n: Math.round((j.confidence || 0) * 100) })}</span>
                   </div>
                   {j.tags.length > 0 && (
@@ -184,7 +184,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <button
                   key={val}
                   onClick={() => setPolicy(val)}
-                  className={cls('min-h-[46px] rounded-[14px] text-xs font-bold border px-2 leading-tight', policy === val ? 'bg-accent/15 border-accent/60 text-route' : 'bg-inset border-hairline text-ink')}
+                  className={cls('min-h-[46px] rounded-[14px] text-xs font-bold border px-2 leading-tight', policy === val ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink')}
                 >{label}</button>
               ))}
             </div>
@@ -256,7 +256,7 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                     <button
                       key={tg}
                       onClick={() => updateJob(editing.temp_id, { tags: on ? editing.tags.filter((x) => x !== tg) : [...editing.tags, tg] })}
-                      className={cls('rounded-full border px-3 py-1.5 text-xs font-semibold', on ? 'bg-accent/20 border-accent/60 text-route' : 'bg-inset border-hairline text-ink2')}
+                      className={cls('rounded-full border px-3 py-1.5 text-xs font-semibold', on ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}
                     >
                       {TAG_DEFS[tg].icon} {TAG_DEFS[tg].ko}
                     </button>

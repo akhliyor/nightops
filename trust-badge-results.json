@@ -1,0 +1,112 @@
+{
+ "checks": [
+  {
+   "name": "1440-light: preset listed company shows 미인증 · Tasdiqlanmagan badge in workspace header",
+   "ok": true,
+   "detail": "미인증 · Tasdiqlanmagan"
+  },
+  {
+   "name": "1440-light: trust-badge screen AA contrast + zero overflow",
+   "ok": true,
+   "detail": "contrast=0 sw=1440"
+  },
+  {
+   "name": "1440-light: own custom company shows no trust badge",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "1440-dark: preset listed company shows 미인증 · Tasdiqlanmagan badge in workspace header",
+   "ok": true,
+   "detail": "미인증 · Tasdiqlanmagan"
+  },
+  {
+   "name": "1440-dark: trust-badge screen AA contrast + zero overflow",
+   "ok": true,
+   "detail": "contrast=0 sw=1440"
+  },
+  {
+   "name": "1440-dark: own custom company shows no trust badge",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "390-light: preset listed company shows 미인증 · Tasdiqlanmagan badge in workspace header",
+   "ok": true,
+   "detail": "미인증 · Tasdiqlanmagan"
+  },
+  {
+   "name": "390-light: trust-badge screen AA contrast + zero overflow",
+   "ok": true,
+   "detail": "contrast=0 sw=390"
+  },
+  {
+   "name": "390-light: own custom company shows no trust badge",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "390-dark: preset listed company shows 미인증 · Tasdiqlanmagan badge in workspace header",
+   "ok": true,
+   "detail": "미인증 · Tasdiqlanmagan"
+  },
+  {
+   "name": "390-dark: trust-badge screen AA contrast + zero overflow",
+   "ok": true,
+   "detail": "contrast=0 sw=390"
+  },
+  {
+   "name": "390-dark: own custom company shows no trust badge",
+   "ok": true,
+   "detail": "0"
+  }
+ ],
+ "scans": [
+  {
+   "label": "1440-light trust-badge",
+   "fail_count": 0,
+   "issues": [],
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   }
+  },
+  {
+   "label": "1440-dark trust-badge",
+   "fail_count": 0,
+   "issues": [],
+   "overflow": {
+    "sw": 1440,
+    "iw": 1440,
+    "offenders": []
+   }
+  },
+  {
+   "label": "390-light trust-badge",
+   "fail_count": 0,
+   "issues": [],
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   }
+  },
+  {
+   "label": "390-dark trust-badge",
+   "fail_count": 0,
+   "issues": [],
+   "overflow": {
+    "sw": 390,
+    "iw": 390,
+    "offenders": []
+   }
+  }
+ ],
+ "errors": [],
+ "summary": {
+  "passed": 12,
+  "total": 12,
+  "errors": 0
+ }
+}

@@ -38,7 +38,7 @@
   {
    "name": "desktop: hero HUD preview advances on tap",
    "ok": true,
-   "detail": "4483 -> 58로 7000"
+   "detail": "4483 -> 7000"
   },
   {
    "name": "desktop: section anchor aligns under sticky header (scroll-mt-24)",
@@ -81,9 +81,14 @@
    "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
   },
   {
-   "name": "desktop: 1-tap Telegram sheet opens (shows not-configured notice without a dedicated bot token)",
+   "name": "desktop: /api/auth/config reports telegram: true (@nightops_uz_bot)",
    "ok": true,
-   "detail": "Quyidagi tugmani bosing — Telegram ochiladi, «Start» ni bossangiz avtomatik kira"
+   "detail": "{'ok': True, 'google': True, 'kakao': True, 'telegram': True, 'telegramBotUsername': 'nightops_uz_bot', 'demo': True, 'version': '2.0.0'}"
+  },
+  {
+   "name": "desktop: 1-tap Telegram sheet shows live t.me/nightops_uz_bot flow",
+   "ok": true,
+   "detail": "https://t.me/nightops_uz_bot?start=login_0dVeI2z9FK36N8C5IWspwdyL"
   },
   {
    "name": "desktop: manager 1-tap demo enters app shell",
@@ -103,7 +108,7 @@
   {
    "name": "desktop: manager message appears in live thread",
    "ok": true,
-   "detail": "C07 5512\nMenejer\n19:11\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
+   "detail": "C07 5512\nMenejer\n20:04\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
   },
   {
    "name": "desktop: manager live zero overflow",
@@ -113,7 +118,7 @@
   {
    "name": "desktop: worker joins manager company via invite code",
    "ok": true,
-   "detail": "ZEN-JY5"
+   "detail": "ZEN-HPE"
   },
   {
    "name": "desktop: manager→worker message translated to Uzbek",
@@ -148,7 +153,7 @@
   {
    "name": "mobile: banner shows Korean original + Uzbek translation",
    "ok": true,
-   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n19:10\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
+   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n20:03\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
   },
   {
    "name": "mobile: HUD zero horizontal overflow",
@@ -156,7 +161,17 @@
    "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
   },
   {
-   "name": "mobile: Done → Next advances progress",
+   "name": "mobile: Done → Next primary target is 64–72px tall (wet-glove §3.5)",
+   "ok": true,
+   "detail": "64"
+  },
+  {
+   "name": "mobile: 기스주의 car gates Done behind plate-confirm sheet (4483)",
+   "ok": true,
+   "detail": "4483"
+  },
+  {
+   "name": "mobile: Done → Next advances progress after plate confirm",
    "ok": true,
    "detail": "0 / 5 -> 1 / 5"
   },
@@ -254,6 +269,7 @@
   "downloads/nightops-v2-manager.png",
   "downloads/nightops-v2-landing-390.png",
   "downloads/nightops-v2-hud-390.png",
+  "downloads/nightops-v2-scratch-confirm.png",
   "downloads/nightops-v2-3d-floor.png"
  ],
  "ok": true

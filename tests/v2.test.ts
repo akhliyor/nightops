@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, translate, ko, uz } from '../src/i18n/messages';
 import { TAG_DEFS, glossaryTranslate, tagLabel } from '../src/shared/glossary';
-import { mergeRemainingRoute, type MergeRouteJob } from '../src/shared/route';
+import { mergeRemainingRoute, RETURN_TAIL_SECTION, type MergeRouteJob } from '../src/shared/route';
 import { parseDispatch } from '../src/shared/parser';
 import { getCatalogBuilding, zonesByFloor, ZENITH_SLUG } from '../src/shared/catalog';
 import { EXTERIOR_SOP, INTERIOR_SOP, STEAM_SOP, SAFETY_SOP, SPEED_LEVERS, PHRASES, RESIDENT_NOTICES } from '../src/shared/content';
@@ -108,5 +108,30 @@ describe('v2 — incremental shift merge (completed cars untouched)', () => {
     expect(new Set(res.untouched_ids)).toEqual(new Set(['d', 's', 'i', 'c']));
     expect(res.remaining_ids).toEqual(['q']);
     expect(res.remaining[0].route_order).toBe(5); // continues after max untouched order (4)
+  });
+
+  it('drip-feed: a car dropped on an already-finished floor becomes a 복귀 / Qaytish tail item', () => {
+    const existing: MergeRouteJob[] = [
+      mk('b5done1', 'B5', 'A04', 1, 'done', 1000),
+      mk('b5done2', 'B5', 'B19', 2, 'done', 2000),
+      mk('b4q1', 'B4', 'C23', 3, 'queued'),
+      mk('b4q2', 'B4', 'F69', 4, 'queued'),
+    ];
+    const added: MergeRouteJob[] = [
+      mk('tailB5', 'B5', 'D12', 5, 'queued'),
+      mk('normalB4', 'B4', 'B12', 6, 'queued'),
+    ];
+    const res = mergeRemainingRoute(existing, added, building.floor_order!, zones);
+    expect(res.tail_ids).toEqual(['tailB5']);
+    const tail = res.remaining.find((r) => r.id === 'tailB5')!;
+    expect(tail.tail).toBe(true);
+    expect(tail.route_section).toBe(RETURN_TAIL_SECTION);
+    // tail item comes after every remaining (walked) car — no reshuffle of the active route
+    const maxNormal = Math.max(...res.remaining.filter((r) => r.id !== 'tailB5').map((r) => r.route_order));
+    expect(tail.route_order).toBeGreaterThan(maxNormal);
+    const normal = res.remaining.find((r) => r.id === 'normalB4')!;
+    expect(normal.tail).toBeUndefined();
+    // completed cars are still untouched
+    expect(res.untouched_ids).toEqual(['b5done1', 'b5done2']);
   });
 });

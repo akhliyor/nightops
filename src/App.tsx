@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Building2, Car, ClipboardList, Home, Layers, Map as MapIcon, Radio, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { BookOpen, Building2, Car, ClipboardList, Home, Layers, Map as MapIcon, Radio, ShieldAlert, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { AppProvider, useApp } from './lib/store';
 import { Landing } from './screens/Landing';
 import { Auth } from './screens/Auth';
@@ -79,6 +79,8 @@ function Shell() {
   }
 
   const isWorker = viewRole === 'worker';
+  // Anti-impersonation (§5): a listed preset company chosen without HQ verification is a private, unverified team space.
+  const companyUnverified = !!company && !!company.is_preset && !company.verified;
 
   const workerTabs: Array<{ key: WorkerTab; icon: React.ReactNode; label: string; testid: string }> = [
     { key: 'today', icon: <Home size={20} />, label: t('nav.today'), testid: 'tab-today' },
@@ -106,8 +108,13 @@ function Shell() {
                 <span className="truncate text-[15px] font-extrabold leading-none tracking-[-0.02em]">NightOps</span>
                 {session.demo ? <span className="chip bg-routeSoft text-route px-1.5 py-0 text-[9.5px]">{t('header.demo')}</span> : null}
               </div>
-              <div className="t-caption mt-0.5 truncate text-ink2">
-                {company?.name_ko || company?.name} · {building?.name_ko || building?.name}
+              <div className="t-caption mt-0.5 hidden min-w-0 items-center gap-1.5 text-ink2 sm:flex">
+                <span className="truncate">{company?.name_ko || company?.name} · {building?.name_ko || building?.name}</span>
+                {companyUnverified ? (
+                  <span data-testid="trust-badge" className="chip chip-grey shrink-0 px-1.5 py-0 text-[9px] leading-[13px]">
+                    <ShieldAlert size={9} /> {t('trust.unverified')}
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -127,6 +134,11 @@ function Shell() {
         <div className="mx-auto flex w-full max-w-[1120px] items-center gap-2 px-3 pb-2 sm:hidden">
           <OnlinePill compact />
           <span className="t-caption truncate text-ink3">{company?.name_ko || company?.name}</span>
+          {companyUnverified ? (
+            <span data-testid="trust-badge" className="chip chip-grey shrink-0 px-1.5 py-0 text-[9px] leading-[13px]">
+              <ShieldAlert size={9} /> {t('trust.unverified')}
+            </span>
+          ) : null}
         </div>
       </header>
 

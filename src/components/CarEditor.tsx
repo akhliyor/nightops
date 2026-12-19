@@ -81,7 +81,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {MODEL_CHIPS.map((m) => (
-              <button key={m} onClick={() => setModel(m)} className={cls('rounded-full px-3 py-1.5 text-xs font-semibold border', model === m ? 'bg-accent/20 border-accent/60 text-route' : 'bg-inset border-hairline text-ink2')}>{m}</button>
+              <button key={m} onClick={() => setModel(m)} className={cls('rounded-full px-3 py-1.5 text-xs font-semibold border', model === m ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}>{m}</button>
             ))}
           </div>
         </div>
@@ -92,7 +92,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
               <button
                 key={c.key}
                 onClick={() => setColor(c.ko)}
-                className={cls('flex items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 text-xs font-semibold border', color === c.ko ? 'border-accent/70 bg-accent/10 text-route' : 'border-hairline bg-inset text-ink')}
+                className={cls('flex items-center gap-1.5 rounded-full pl-1.5 pr-3 py-1.5 text-xs font-semibold border', color === c.ko ? 'border-accent/70 bg-accentSoft text-route' : 'border-hairline bg-inset text-ink')}
               >
                 <span className="w-4 h-4 rounded-full border border-white/20" style={{ background: c.hex }} />
                 {t(c.key as any)}

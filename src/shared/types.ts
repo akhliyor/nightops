@@ -92,6 +92,7 @@ export interface Job {
   note_original: string | null;
   note_translated?: Record<string, string>;
   assigned_worker_id?: string | null;
+  assigned_session_id?: string | null;
   assigned_name?: string | null;
   route_order: number;
   route_section?: string;
@@ -173,6 +174,8 @@ export interface Session {
   company_id: string;
   company_name: string;
   company_name_ko?: string;
+  company_preset_key?: string | null;
+  company_unverified?: boolean;
   building_id: string;
   building_slug: string;
   role: Role;
@@ -183,6 +186,16 @@ export interface Session {
   telegram_linked?: boolean;
   user_id?: string | null;
   created_at?: number;
+}
+
+export interface CompanyPublic {
+  id: string;
+  name: string;
+  name_ko?: string | null;
+  preset_key?: string | null;
+  is_preset?: boolean;
+  verified?: boolean;
+  trust?: 'verified' | 'unverified' | 'own';
 }
 
 export interface AuthUser {

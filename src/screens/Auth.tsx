@@ -115,7 +115,7 @@ export function Auth({ onBack }: { onBack: () => void }) {
               type="button"
               data-testid="auth-telegram"
               onClick={() => setTgOpen(true)}
-              className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn bg-[#2AABEE] px-5 text-[15.5px] font-bold text-white shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn bg-[#1A75AD] px-5 text-[15.5px] font-bold text-white shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
             >
               <TelegramGlyph size={20} /> {t('auth.telegram')}
               {config && !config.telegram ? <span className="chip bg-black/15 ml-1 text-[10px] text-white">!</span> : null}

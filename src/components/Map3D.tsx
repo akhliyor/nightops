@@ -478,7 +478,7 @@ export function Map3D(props: Map3DProps) {
                 ].join(' ')}
               >
                 <span className="num text-[15px] font-extrabold leading-none">{f.code}</span>
-                <span className={`num mt-0.5 text-[10px] font-semibold leading-none ${on ? 'text-white/80' : 'text-ink3'}`}>
+                <span className={`num mt-0.5 text-[10px] font-semibold leading-none ${on ? 'on-accent-sub' : 'text-ink3'}`}>
                   {done}/{list.length} {lang === 'ko' ? '대' : 'ta'}
                 </span>
               </button>

@@ -1,0 +1,338 @@
+{
+ "url": "https://nightops.useclasspilot.com",
+ "run": "69UDT1",
+ "passed": 66,
+ "total": 66,
+ "results": [
+  {
+   "name": "Tenant A onboard created",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "Tenant B onboard created",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "Tenant A and Tenant B have distinct companies and buildings",
+   "ok": true,
+   "detail": "custom-e2f3ff493e2a6c204 vs custom-c5d05710b3ffeb041"
+  },
+  {
+   "name": "Preset listed company is flagged unverified (미인증 · Tasdiqlanmagan)",
+   "ok": true,
+   "detail": "{'id': 'co_4e6a558f07404fa4edd6', 'name': 'Yujin Auto Life', 'name_ko': '유진세차', 'preset_key': 'yujin', 'is_preset': True, 'verified': False, 'trust': 'unverified'}"
+  },
+  {
+   "name": "Own custom company is not flagged unverified",
+   "ok": true,
+   "detail": "{'id': 'co_4022f3e64119d30c1c30', 'name': 'QA Crew B 69UDT1', 'name_ko': 'QA Crew B 69UDT1', 'preset_key': None, 'is_preset': False, 'verified': False, 'trust': 'own'}"
+  },
+  {
+   "name": "Tenant A shift + job saved via /api/sync",
+   "ok": true,
+   "detail": "HTTP 200 {'ok': True, 'processed': 1, 'server_time': 1797678232874}"
+  },
+  {
+   "name": "Tenant A vehicle saved (full plate sent)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Tenant A manager message posted",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "Tenant B shift + job saved via /api/sync",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Tenant B own message posted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "PIPA: full plate in job truncated to last-4 on storage",
+   "ok": true,
+   "detail": "('7000', '7000')"
+  },
+  {
+   "name": "PIPA: job raw_line keeps no full plate",
+   "ok": true,
+   "detail": "2층 B19 7000 Wax 세차"
+  },
+  {
+   "name": "PIPA: shift raw_dispatch_text redacts full plate to last-4",
+   "ok": true,
+   "detail": "2층 B19 7000 Wax 세차 · A-private-note-69UDT1"
+  },
+  {
+   "name": "PIPA: vehicle stored as last-4 only",
+   "ok": true,
+   "detail": "('7000', '7000')"
+  },
+  {
+   "name": "B /api/state contains only Tenant B company/building",
+   "ok": true,
+   "detail": "custom-c5d05710b3ffeb041"
+  },
+  {
+   "name": "B /api/state leaks no Tenant A jobs",
+   "ok": true,
+   "detail": "B jobs=1"
+  },
+  {
+   "name": "B /api/state leaks no Tenant A vehicles",
+   "ok": true,
+   "detail": "B vehicles=1"
+  },
+  {
+   "name": "B /api/state leaks no Tenant A messages",
+   "ok": true,
+   "detail": "B msgs=1"
+  },
+  {
+   "name": "B /api/state leaks no Tenant A building or company name",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B /api/live leaks no Tenant A jobs/messages/workers",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "B /api/live shows no Tenant A team members (only B)",
+   "ok": true,
+   "detail": "['QA Manager B 69UDT1']"
+  },
+  {
+   "name": "B /api/team lists only Tenant B members",
+   "ok": true,
+   "detail": "['QA Manager B 69UDT1']"
+  },
+  {
+   "name": "B GET /api/messages?shift_id=<Tenant A shift> → 404",
+   "ok": true,
+   "detail": "HTTP 404 {'error': 'shift not found'}"
+  },
+  {
+   "name": "B GET /api/messages default returns only B messages",
+   "ok": true,
+   "detail": "1 msgs"
+  },
+  {
+   "name": "B POST /api/messages into Tenant A shift → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "B POST /api/messages to Tenant A session → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "B POST /api/messages on Tenant A job → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "B POST /api/shifts/<A shift>/merge → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "B POST /api/jobs/<A job>/reply → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "B POST /api/session/building into Tenant A building → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "B POST /api/shift/close on A shift is a no-op",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "B POST /api/photos on Tenant A job → 404",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "Onboarding into another tenant's custom building slug is refused",
+   "ok": true,
+   "detail": "HTTP 404"
+  },
+  {
+   "name": "Tenant A job untouched by B sync/job_event attempts",
+   "ok": true,
+   "detail": "('queued', None)"
+  },
+  {
+   "name": "Tenant A shift untouched by B close/sync attempts",
+   "ok": true,
+   "detail": "dispatched"
+  },
+  {
+   "name": "Tenant A vehicle untouched by B vehicle_note",
+   "ok": true,
+   "detail": "A-private-vehicle-note-69UDT1"
+  },
+  {
+   "name": "Tenant A messages contain only A's own message",
+   "ok": true,
+   "detail": "['A-private-message-69UDT1 2층 A04']"
+  },
+  {
+   "name": "Tenant A state still has exactly its own job/vehicle/building",
+   "ok": true,
+   "detail": "vehicles=1 jobs=1"
+  },
+  {
+   "name": "Drip-feed merge adds the new car on finished floor B2",
+   "ok": true,
+   "detail": "HTTP 200 added=1 tail=1"
+  },
+  {
+   "name": "Drip-feed merge flags it as 복귀 · Qaytish tail (tail_count=1, route_section set)",
+   "ok": true,
+   "detail": "복귀 · Qaytish"
+  },
+  {
+   "name": "Completed car keeps its route_order (untouched)",
+   "ok": true,
+   "detail": "('done', 1)"
+  },
+  {
+   "name": "Tenant C (team) onboard created",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "Manager team invite code (XXX-XXX) is present in state",
+   "ok": true,
+   "detail": "CNO-JYE"
+  },
+  {
+   "name": "Tenant C shift created empty",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Invite code joins Worker A to the exact (company, building) workspace",
+   "ok": true,
+   "detail": "HTTP 200 custom-304985c7447c9372f"
+  },
+  {
+   "name": "Invite code joins Worker B to the same workspace (distinct session)",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "Manager broadcast message posted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Manager direct message to Worker A posted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Manager merge assigns a car to Worker A (assigned_session_id)",
+   "ok": true,
+   "detail": "se_01cf88d4f05e060bd020"
+  },
+  {
+   "name": "Manager merge assigns a car to Worker B",
+   "ok": true,
+   "detail": "se_97039ddff01c23352bf5"
+  },
+  {
+   "name": "Manager merge without worker leaves a car unassigned (team pool)",
+   "ok": true,
+   "detail": "None"
+  },
+  {
+   "name": "Worker A /api/state sees own job + unassigned pool, not Worker B's job",
+   "ok": true,
+   "detail": "A jobs=2"
+  },
+  {
+   "name": "Worker B /api/state sees own job + unassigned pool, not Worker A's job",
+   "ok": true,
+   "detail": "B jobs=2"
+  },
+  {
+   "name": "Manager /api/state sees all jobs (both workers + pool)",
+   "ok": true,
+   "detail": "manager jobs=3"
+  },
+  {
+   "name": "Broadcast message reaches both Worker A and Worker B HUD inbox",
+   "ok": true,
+   "detail": "A=4 B=3"
+  },
+  {
+   "name": "Direct message to Worker A appears in Worker A /api/state messages",
+   "ok": true,
+   "detail": "['BROADCAST-all-69UDT1', 'DIRECT-WA-only-69UDT1', 'B2 A03 5555', 'B1 C05 7777']"
+  },
+  {
+   "name": "Direct message to Worker A is NOT mixed into Worker B /api/state messages",
+   "ok": true,
+   "detail": "['BROADCAST-all-69UDT1', 'B1 B04 6666', 'B1 C05 7777']"
+  },
+  {
+   "name": "Direct message to Worker A is NOT in Worker B /api/messages",
+   "ok": true,
+   "detail": "3 msgs"
+  },
+  {
+   "name": "Worker A /api/messages includes direct + broadcast",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Worker A own reply visible to Worker A",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Worker A own reply NOT visible to Worker B",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Worker A own reply visible to manager",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Worker B cannot mark Worker A's job done via sync",
+   "ok": true,
+   "detail": "('queued', None)"
+  },
+  {
+   "name": "Worker /api/live jobs are own + unassigned only",
+   "ok": true,
+   "detail": "liveA=2 liveB=2"
+  },
+  {
+   "name": "Worker /api/live workers list shows only self",
+   "ok": true,
+   "detail": "A=['QA Worker A 69UDT1'] B=['QA Worker B 69UDT1']"
+  },
+  {
+   "name": "Worker A state contains no Tenant A/B private data",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

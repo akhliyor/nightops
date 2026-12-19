@@ -141,7 +141,11 @@ def main():
         page.wait_for_selector('[data-testid=tg-login-sheet]', timeout=8000)
         page.wait_for_timeout(1200)
         tg_txt = page.locator('[data-testid=tg-login-sheet]').inner_text()
-        check('desktop: 1-tap Telegram sheet opens (shows not-configured notice without a dedicated bot token)', ('sozlanmagan' in tg_txt) or ('설정' in tg_txt) or page.locator('[data-testid=tg-login-open]').count() > 0, tg_txt[:80])
+        tg_cfg = api('/api/auth/config')
+        check('desktop: /api/auth/config reports telegram: true (@nightops_uz_bot)', tg_cfg.get('telegram') is True and tg_cfg.get('telegramBotUsername') == 'nightops_uz_bot', tg_cfg)
+        tg_open = page.locator('[data-testid=tg-login-open]')
+        tg_href = tg_open.get_attribute('href') if tg_open.count() else ''
+        check('desktop: 1-tap Telegram sheet shows live t.me/nightops_uz_bot flow', tg_open.count() > 0 and 't.me/nightops_uz_bot?start=' in (tg_href or ''), tg_href or tg_txt[:80])
         page.locator('[data-testid=tg-login-sheet] ~ * button[aria-label=close], button[aria-label=close]').last.click()
         page.wait_for_timeout(300)
         page.click('[data-testid=auth-back]')
@@ -221,14 +225,22 @@ def main():
             results['screenshots'].append('downloads/nightops-v2-hud-390.png')
         o = no_overflow(mp); check('mobile: HUD zero horizontal overflow', o['ok'], o)
 
-        # Done → Next
+        # Done → Next (with §6.2 기스주의 plate-confirm hard stop for the first demo car B5 A04 4483 기스주의)
+        done_box = mp.locator('[data-testid=today-done]').bounding_box()
+        check('mobile: Done → Next primary target is 64–72px tall (wet-glove §3.5)', bool(done_box) and 64 <= done_box['height'] <= 72, done_box and done_box['height'])
         prog0 = mp.locator('[data-testid=today-progress]').inner_text()
         mp.click('[data-testid=msg-banner-dismiss]')
         mp.wait_for_timeout(300)
         mp.click('[data-testid=today-done]')
+        mp.wait_for_timeout(500)
+        first_plate = mp.locator('[data-testid=scratch-confirm-plate]')
+        check('mobile: 기스주의 car gates Done behind plate-confirm sheet (4483)', first_plate.count() > 0 and first_plate.inner_text().strip() == '4483' and mp.locator('[data-testid=scratch-confirm-sheet]').count() > 0, first_plate.inner_text().strip() if first_plate.count() else 'no sheet')
+        mp.screenshot(path=os.path.join(OUT, 'nightops-v2-scratch-confirm.png'), full_page=False)
+        results['screenshots'].append('downloads/nightops-v2-scratch-confirm.png')
+        mp.click('[data-testid=scratch-confirm-ok]')
         mp.wait_for_timeout(1800)
         prog1 = mp.locator('[data-testid=today-progress]').inner_text()
-        check('mobile: Done → Next advances progress', prog0 != prog1, f'{prog0} -> {prog1}')
+        check('mobile: Done → Next advances progress after plate confirm', prog0 != prog1, f'{prog0} -> {prog1}')
 
         # floor-by-floor 3D map
         mp.click('[data-testid=tab-route]')
@@ -277,7 +289,11 @@ def main():
         mp.wait_for_timeout(400)
         mctx.set_offline(True)
         mp.wait_for_timeout(500)
+        # next car may also be a 기스주의 car — confirm the plate sheet if it opens, then queue
         mp.click('[data-testid=today-done]')
+        mp.wait_for_timeout(500)
+        if mp.locator('[data-testid=scratch-confirm-ok]').count() > 0:
+            mp.click('[data-testid=scratch-confirm-ok]')
         mp.wait_for_timeout(900)
         pill = mp.locator('[data-testid=online-pill]').first.inner_text()
         check('mobile: offline action queues locally', ('Oflayn' in pill) or ('Offline' in pill) or ('navbat' in pill) or ('Queued' in pill), pill)

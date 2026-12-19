@@ -11,24 +11,27 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     color-scheme: light;
 
-    /* Day / Office — Cool Alabaster + Deep Navy + Emerald & Cobalt */
+    /* Day / Office — Cool Alabaster + Deep Navy + Emerald & Cobalt
+       Text-bearing accents use AA-safe shades of the brand hues (emerald #047857,
+       cobalt #0369A1, rose #BE123C, amber #92400E) so every label clears 4.5:1
+       on Alabaster / White / soft chips. #059669 & #0284C7 stay as graphic glows. */
     --c-canvas: 244 247 250;
     --c-card: 255 255 255;
     --c-inset: 233 239 245;
     --c-hairline: 217 226 236;
     --c-ink: 15 23 42;
     --c-ink2: 71 85 105;
-    --c-ink3: 148 163 184;
-    --c-accent: 5 150 105;
+    --c-ink3: 93 107 126;
+    --c-accent: 4 120 87;
     --c-accent-soft: 230 247 240;
     --c-accent-edge: 191 231 216;
-    --c-route: 2 132 199;
+    --c-route: 3 99 153;
     --c-route-soft: 224 242 254;
-    --c-good: 5 150 105;
+    --c-good: 4 120 87;
     --c-good-soft: 230 247 240;
-    --c-bad: 225 29 72;
+    --c-bad: 190 18 60;
     --c-bad-soft: 255 228 230;
-    --c-warn: 217 119 6;
+    --c-warn: 146 64 14;
     --c-active: 233 239 245;
     --c-track: 217 226 236;
     --c-dot: 148 163 184;
@@ -54,7 +57,7 @@
     --c-hairline: 35 43 56;
     --c-ink: 241 245 249;
     --c-ink2: 148 163 184;
-    --c-ink3: 100 116 139;
+    --c-ink3: 138 154 176;
     --c-accent: 16 229 163;
     --c-accent-soft: 10 51 42;
     --c-accent-edge: 16 79 65;
@@ -62,7 +65,7 @@
     --c-route-soft: 12 41 64;
     --c-good: 52 211 153;
     --c-good-soft: 10 46 36;
-    --c-bad: 244 63 94;
+    --c-bad: 251 113 133;
     --c-bad-soft: 58 20 30;
     --c-warn: 245 158 11;
     --c-active: 26 36 52;
@@ -221,8 +224,18 @@
     @apply bg-inset text-[rgb(var(--c-ink3))];
     box-shadow: none;
   }
+  [data-theme='dark'] .btn-primary:disabled,
+  [data-theme='light'] .btn-primary:disabled {
+    color: rgb(var(--c-ink3));
+  }
   .btn-good {
     @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-btn bg-good px-6 text-[16px] font-semibold text-white;
+  }
+  [data-theme='dark'] .btn-good {
+    color: #04251b;
+  }
+  [data-theme='dark'] .btn-danger {
+    color: #2b0810;
   }
   .btn-quiet {
     @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded-btn border border-hairline bg-card px-5 text-[14px] font-semibold text-ink;
@@ -291,7 +304,8 @@
     @apply bg-accentSoft text-accent;
   }
 
-  /* landing nav */
+  /* landing nav — one control, two themes. Night: white pill on the dark hero.
+     Day: Deep Navy #0F172A pill with white text (17.9:1) on the light hero. */
   .nav-pill {
     background: var(--glass);
     border: 1px solid var(--glass-border);
@@ -305,16 +319,38 @@
     background: rgba(255, 255, 255, 0.1);
     border-color: rgba(255, 255, 255, 0.2);
   }
+  .nav-cta {
+    background: rgb(var(--c-accent));
+    color: #fff;
+  }
+  [data-theme='dark'] .nav-cta {
+    color: #04251b;
+  }
   .landing-nav-top .nav-cta {
     background: #fff;
     color: #08121c;
   }
-  [data-theme='dark'] .nav-cta,
-  .landing-nav-top .nav-cta { color: #04251b; }
-  [data-theme='light'] .nav-cta { color: #fff; }
-  .landing-nav-top .nav-tab-on { background: rgba(255,255,255,.22); color: #fff; }
-  .nav-cta {
-    background: rgb(var(--c-accent));
+  [data-theme='light'] .landing-nav-top {
+    color: #0f172a;
+  }
+  [data-theme='light'] .landing-nav-top .nav-pill {
+    background: rgba(255, 255, 255, 0.78);
+    border-color: rgba(15, 23, 42, 0.1);
+  }
+  [data-theme='light'] .nav-cta {
+    background: #0f172a;
+    color: #fff;
+  }
+  [data-theme='light'] .landing-nav-top .nav-cta {
+    background: #0f172a;
+    color: #fff;
+  }
+  .landing-nav-top .nav-tab-on {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  [data-theme='light'] .landing-nav-top .nav-tab-on {
+    background: #0f172a;
     color: #fff;
   }
   .nav-tab {
@@ -326,8 +362,15 @@
     background: rgb(var(--c-accent));
     color: #fff;
   }
+  [data-theme='dark'] .nav-tab-on {
+    color: #04251b;
+  }
   .landing-nav-top .nav-tab-on {
     background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  [data-theme='light'] .landing-nav-top .nav-tab-on {
+    background: #0f172a;
     color: #fff;
   }
   .nav-link {
@@ -335,6 +378,33 @@
   }
   .nav-link:hover {
     opacity: 1;
+  }
+
+  /* controls sitting on the hero: translucent white over dark, frosted white over light */
+  .on-hero-pill {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+  [data-theme='light'] .on-hero-pill {
+    border-color: rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.8);
+    color: #0f172a;
+  }
+  .on-hero-lang-on {
+    background: rgba(255, 255, 255, 0.25);
+    color: #fff;
+  }
+  [data-theme='light'] .on-hero-lang-on {
+    background: rgb(var(--c-accent));
+    color: #fff;
+  }
+  /* secondary label riding on an accent-coloured fill (dark text on mint / white on emerald) */
+  .on-accent-sub {
+    color: rgba(255, 255, 255, 0.92);
+  }
+  [data-theme='dark'] .on-accent-sub {
+    color: rgba(4, 37, 27, 0.82);
   }
 }
 
@@ -434,7 +504,16 @@ html.theme-wipe::view-transition-new(root) {
 [data-theme='dark'] .nav-pill {
   border-color: rgba(255, 255, 255, 0.08);
 }
-.nav-tab-on { background: rgb(var(--c-accent)); color: #fff; }
-[data-theme='dark'] .nav-tab-on { color: #04251b; }
 [data-theme='dark'] .btn-primary { color: #04251b; }
 [data-theme='light'] .btn-primary { color: #fff; }
+
+/* Accent-filled controls: white text on emerald by day, deep-ink text on Electric Mint at night.
+   Unlayered rules so they win over Tailwind's layered .text-white utility. */
+[data-theme='dark'] .bg-accent.text-white { color: #04251b; }
+[data-theme='light'] .bg-accent.text-white { color: #ffffff; }
+[data-theme='dark'] .bg-route.text-white { color: #06202e; }
+[data-theme='light'] .bg-route.text-white { color: #ffffff; }
+[data-theme='dark'] .bg-good.text-white { color: #04251b; }
+[data-theme='light'] .bg-good.text-white { color: #ffffff; }
+[data-theme='dark'] .bg-bad.text-white { color: #2b0810; }
+[data-theme='light'] .bg-bad.text-white { color: #ffffff; }

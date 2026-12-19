@@ -54,14 +54,28 @@ npx wrangler d1 migrations apply nightops-db --remote
 ### Live QA
 
 ```bash
-python3 scripts/qa_v2_live.py   # headless Chromium (CHROME_BIN) against the live site
+python3 scripts/qa_v2_live.py          # full v2 flow, writes qa-results-v2.json
+python3 scripts/audit_modes.py         # Day + Night audit of every screen × 1440/390
+python3 scripts/qa_realshift.py        # Sunday 21:00 real-shift path (paste → parse → HUD → merge tail)
+python3 scripts/test_tenant_isolation.py  # cross-tenant + per-worker isolation + PIPA + tail
+test
+python3 scripts/qa_trust_badge.py      # 미인증 company badge UI (both themes, 1440/390)
 ```
 
-Covers desktop **1440×900** and mobile **390×844**: Landing (KO/UZ, Day/Night, hero HUD tap, Bento floor focus, anchor alignment), Auth (Google/Kakao/Telegram sheet/Demo), Demo Worker HUD + live message banner, Done → Next, Floor-by-Floor 3D map + floor chips, Pillar Snap, route list, Car Memory search, Learn, offline queue → drain → D1 sync, Me tab theme, Demo Manager incremental merge, live message thread, cross-session manager→worker message via invite-code join. Asserts **zero page errors, zero console errors outside the offline window, zero horizontal overflow** and writes `qa-results-v2.json` + the screenshots in `downloads/`:
+`audit_modes.py` drives headless Chromium (CHROME_BIN) against the live site in **both Day Mode and Night Mode** at **1440×900** and **390×844**, scanning every screen (Landing, Auth, Today HUD, 3D Route, Cars, Learn, Me, Pillar Snap sheet, Manager Dispatch/Live/Buildings/Quality/Team) for WCAG AA text contrast (4.5:1 normal / 3:1 large), horizontal overflow, and console/page errors. It writes `audit-results.json`.
+
+`qa_realshift.py` runs the real-shift flow in both themes and both viewports: paste a multi-floor Zenith iMessage sample in Manager Dispatch → live parse preview (last-4 plates) → build route → Worker HUD (first car B5 A04 4483 기스주의, Done → Next 64–72px, plate-confirm hard stop) → mid-shift merge on the finished floor B5 → 복귀 · Qaytish tail flag. Writes `real-shift-results.json`.
+
+`test_tenant_isolation.py` creates Tenant A and Tenant B (distinct companies and buildings) plus a 3-person team (Manager C, Worker A, Worker B) via the Team invite code, and asserts every API route refuses cross-tenant reads/writes (403/404 or scoped result), per-worker orders/messages stay separate (only broadcast + own), PIPA plate truncation, and the drip-feed tail. Writes `tenant-isolation-results.json`.
+
+`qa_v2_live.py` covers desktop **1440×900** and mobile **390×844**: Landing (KO/UZ, Day/Night, hero HUD tap, Bento floor focus, anchor alignment), Auth (Google/Kakao/Telegram sheet/Demo), Demo Worker HUD + live message banner, Done → Next (+ 기스주의 plate-confirm), Floor-by-Floor 3D map + floor chips, Pillar Snap, route list, Car Memory search, Learn, offline queue → drain → D1 sync, Me tab theme, Demo Manager incremental merge, live message thread, cross-session manager→worker message via invite-code join. Asserts **zero page errors, zero console errors outside the offline window, zero horizontal overflow** and writes `qa-results-v2.json` + the screenshots in `downloads/`:
 
 - `downloads/nightops-v2-landing-desktop.png`
 - `downloads/nightops-v2-landing-390.png`
+- `downloads/nightops-v2-landing-day-desktop.png` (Day Mode)
+- `downloads/nightops-v2-landing-day-390.png` (Day Mode)
 - `downloads/nightops-v2-hud-390.png`
+- `downloads/nightops-v2-scratch-confirm.png`
 - `downloads/nightops-v2-3d-floor.png`
 - `downloads/nightops-v2-manager.png`
 
@@ -87,4 +101,10 @@ Covers desktop **1440×900** and mobile **390×844**: Landing (KO/UZ, Day/Night,
 
 ## Privacy
 
-Public-ready product: no personal data is hardcoded in code, seed data, screenshots or placeholders. Plates and vehicle notes are scoped per company + building; photos live in private R2 and are served only to a session of the owning company; demo tenants are isolated per session.
+Public-ready product: no personal data is hardcoded in code, seed data, screenshots or placeholders.
+
+- **PIPA posture (§14/§22):** plates are truncated to the **last 4 digits** at the parser (`plateLast4` / `normalizePlate`), re-sanitized in the Worker before every D1 write (`upsertJobFull`, vehicle saves, raw dispatch text), `raw_line` / `raw_dispatch_text` are redacted (`redactPlates`), and **Telegram push payloads never carry plate numbers** (`stripPlatesForPush`). Car Memory is keyed by last-4 only.
+- **Tenant isolation:** every API route and D1 query is scoped to the authenticated session's `(company_id, building_slug)`; cross-tenant ids return 404 or are ignored. Custom buildings are private to their creating company. Tested by `scripts/test_tenant_isolation.py`.
+- **Per-worker isolation inside a team:** `/api/state`, `/api/live`, `/api/team` and `/api/messages` show a worker only their own + unassigned (team-pool) jobs and only team-broadcast messages, direct messages addressed to them, and their own messages (`messages.from_session_id`, migration `0003_worker_isolation.sql`). A worker cannot mutate a colleague's assigned job.
+- **Company trust badge (§5):** picking a listed preset company without HQ verification creates a private `미인증 · Tasdiqlanmagan` team space; the badge is shown in the workspace header (and the onboarding step explains it). Own custom companies carry no badge.
+- Plates and vehicle notes are scoped per company + building; photos live in private R2 and are served only to a session of the owning company; demo tenants are isolated per session.

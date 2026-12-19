@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDispatch, SAMPLE_DISPATCH, SAMPLE_DISPATCH_2, normalizePlate, normalizePillar, extractFloors } from '../src/shared/parser';
+import { parseDispatch, SAMPLE_DISPATCH, SAMPLE_DISPATCH_2, normalizePlate, normalizePillar, extractFloors, plateLast4, redactPlates, stripPlatesForPush } from '../src/shared/parser';
 
 describe('dispatch parser — real Zenith examples', () => {
   it('parses the sample Zenith message into 5 car jobs with floor context and merged model hint', () => {
@@ -17,8 +17,8 @@ describe('dispatch parser — real Zenith examples', () => {
 
     const b19 = res.jobs.find((j) => j.pillar === 'B19')!;
     expect(b19.floor).toBe('B5');
-    expect(b19.plate).toBe('58로 7000');
-    expect(b19.plate_key).toBe('587000');
+    expect(b19.plate).toBe('7000');
+    expect(b19.plate_key).toBe('7000');
     expect(b19.tags).toContain('wax');
 
     const c23 = res.jobs.find((j) => j.pillar === 'C23')!;
@@ -63,8 +63,8 @@ describe('dispatch parser — real Zenith examples', () => {
     expect(b12.tags).toEqual(expect.arrayContaining(['all_glass', 'lower_body']));
 
     const f21 = res.jobs.find((j) => j.pillar === 'F21')!;
-    expect(f21.plate).toBe('12가 3456');
-    expect(f21.plate_key).toBe('123456');
+    expect(f21.plate).toBe('3456');
+    expect(f21.plate_key).toBe('3456');
     expect(f21.tags).toContain('scratch_caution');
 
     expect(res.jobs.find((j) => j.pillar === 'C08')!.tags).toContain('wheel');
@@ -103,11 +103,33 @@ describe('dispatch parser — real Zenith examples', () => {
   });
 
   it('normalizes plates and pillars, extracts floor tokens', () => {
-    expect(normalizePlate('58로 7000')).toEqual({ display: '58로 7000', key: '587000' });
+    expect(normalizePlate('58로 7000')).toEqual({ display: '7000', key: '7000' });
     expect(normalizePlate('4483')).toEqual({ display: '4483', key: '4483' });
     expect(normalizePillar('a', '4')).toBe('A04');
     const { floors } = extractFloors('5층 이거하고 1층 go', { '5층': 'B5', '1층': 'B1' });
     expect(floors).toEqual(['B5', 'B1']);
+  });
+
+  it('PIPA: truncates full plates to last-4 at parse time and never keeps the full plate in raw_line', () => {
+    const res = parseDispatch('5층 B19 58로 7000 Wax 세차\n4층 F21 12가 3456 기스 조심');
+    for (const j of res.jobs) {
+      expect(j.plate).toMatch(/^\d{4}$/);
+      expect(j.plate_key).toMatch(/^\d{4}$/);
+      expect(j.raw_line).not.toMatch(/58로\s?7000|12가\s?3456/);
+    }
+    expect(res.jobs.map((j) => j.plate)).toEqual(['7000', '3456']);
+    // raw_line keeps exactly one plate token per car (last-4 only)
+    expect(res.unresolved.join(' ')).not.toMatch(/58로\s?7000/);
+  });
+
+  it('PIPA: plateLast4 / redactPlates / stripPlatesForPush remove full plates and push suffixes', () => {
+    expect(plateLast4('58로 7000')).toBe('7000');
+    expect(plateLast4('123가 4567')).toBe('4567');
+    expect(plateLast4(4483)).toBe('4483');
+    expect(redactPlates('5층 12가 3456 기스주의')).toBe('5층 3456 기스주의');
+    const pushed = stripPlatesForPush('새 차량 5층 58로 7000 / A04 4483 도착');
+    expect(pushed).not.toMatch(/58로\s?7000|4483/);
+    expect(pushed).toContain('A04');
   });
 
   it('parses in under 300 ms', () => {

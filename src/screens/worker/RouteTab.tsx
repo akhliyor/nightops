@@ -4,7 +4,7 @@ import { useApp } from '../../lib/store';
 import { useCompass, useGeolocation } from '../../lib/hooks';
 import { Map3D } from '../../components/Map3D';
 import { Segmented, Sheet, TagPill } from '../../components/ui';
-import { optimizeRoute, pillarPosition, metersBetween, parsePillar } from '../../shared/route';
+import { optimizeRoute, pillarPosition, metersBetween, parsePillar, isReturnTailJob } from '../../shared/route';
 import { zonesByFloor } from '../../shared/catalog';
 import type { Job } from '../../shared/types';
 import { cls } from '../../lib/utils';
@@ -14,6 +14,7 @@ export function RouteTab() {
   const [view, setView] = useState<'map' | 'list'>('map');
   const [activeFloor, setActiveFloor] = useState<string | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [scratchConfirmFor, setScratchConfirmFor] = useState<Job | null>(null);
   const [snapOpen, setSnapOpen] = useState(false);
   const [snapFloor, setSnapFloor] = useState('B5');
   const [snapZone, setSnapZone] = useState('A');
@@ -89,6 +90,16 @@ export function RouteTab() {
 
   if (!building) return null;
 
+  const completeJob = async (jobId: string) => {
+    await jobEvent(jobId, { status: 'done', done_at: Date.now() });
+    showToast(t('today.done_toast'));
+  };
+  // Plate-confirm hard stop for 기스주의 cars (same guard as the Today HUD).
+  const requestDone = (job: Job) => {
+    if (job.tags.includes('scratch_caution')) { setScratchConfirmFor(job); return; }
+    void completeJob(job.id);
+  };
+
   const legend = [
     ['bg-ink3', t('route.legend_queued')],
     ['bg-accent', t('route.legend_next')],
@@ -163,6 +174,7 @@ export function RouteTab() {
                       <span className={cls('h-2.5 w-2.5 shrink-0 rounded-full', j.status === 'done' ? 'bg-good' : j.status === 'issue' ? 'bg-bad' : j.status === 'cant_find' ? 'bg-warn' : j.id === current?.id ? 'bg-accent' : 'bg-ink3')} />
                       <span className="num w-12 text-[13px] font-extrabold text-route">{j.pillar_code || '—'}</span>
                       <span className="num flex-1 truncate text-[17px] font-black">{j.plate || (j.needs_review ? '⚠' : '—')}</span>
+                      {isReturnTailJob(j) && <span className="chip chip-warn shrink-0 px-1.5 py-0 text-[9px] leading-[13px]" data-testid="tail-chip">↩ {t('route.tail_label')}</span>}
                       <span className="flex gap-1">
                         {j.tags.slice(0, 3).map((tg) => (
                           <span key={tg} className={cls('h-2 w-2 rounded-full', tg === 'scratch_caution' ? 'bg-bad' : tg === 'wax' ? 'bg-warn' : 'bg-route')} />
@@ -207,9 +219,12 @@ export function RouteTab() {
 
       {current && (
         <div className="card mb-3 p-4" data-testid="route-next-card">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <span className="t-micro text-ink3">{t('route.next_car')}</span>
-            <span className="num t-caption text-ink3">#{current.route_order}</span>
+            <span className="flex items-center gap-1.5">
+              {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip">↩ {t('route.tail_label')}</span>}
+              <span className="num t-caption text-ink3">#{current.route_order}</span>
+            </span>
           </div>
           <div className="flex items-center gap-3.5">
             <div className="relative grid h-[74px] w-[74px] shrink-0 place-items-center rounded-full border border-route/35 bg-routeSoft" data-testid="nav-arrow">
@@ -246,10 +261,11 @@ export function RouteTab() {
                 <RotateCcw size={14} /> {t('route.start_from_here')}
               </button>
             )}
-            <button className="btn-primary flex-1 !min-h-[48px] !w-auto text-[14px]" data-testid="route-done" onClick={async () => { await jobEvent(current.id, { status: 'done', done_at: Date.now() }); showToast(t('today.done_toast')); }}>
+            <button className="btn-primary flex-1 !min-h-[48px] !w-auto text-[14px]" data-testid="route-done" onClick={() => requestDone(current)}>
               <Check size={16} /> {t('today.done_next')}
             </button>
           </div>
+          {isReturnTailJob(current) && <div className="mt-2 text-[11.5px] font-semibold text-warn">{t('route.tail_hint')}</div>}
         </div>
       )}
 
@@ -286,6 +302,34 @@ export function RouteTab() {
         <button className="btn-primary" data-testid="snap-apply" onClick={applySnap}><Crosshair size={16} /> {t('route.snap_apply')}</button>
       </Sheet>
 
+      <Sheet open={!!scratchConfirmFor} onClose={() => setScratchConfirmFor(null)} title={t('today.scratch_confirm_title')}>
+        {scratchConfirmFor && (
+          <div data-testid="scratch-confirm-sheet">
+            <div className="num text-[46px] font-black leading-none text-bad" data-testid="scratch-confirm-plate">
+              {scratchConfirmFor.plate || scratchConfirmFor.pillar_code}
+            </div>
+            <p className="t-secondary pretty mt-2 text-ink2">
+              {t('today.scratch_confirm_body', { plate: scratchConfirmFor.plate || scratchConfirmFor.pillar_code })}
+            </p>
+            <div className="num mt-2 text-[14px] font-extrabold text-route">{scratchConfirmFor.floor_code} · {scratchConfirmFor.pillar_code}</div>
+            {scratchConfirmFor.tags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">{scratchConfirmFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}</div>
+            )}
+            <button
+              type="button"
+              className="btn-primary mt-4 min-h-[64px] text-[17px] font-extrabold"
+              data-testid="scratch-confirm-ok"
+              onClick={async () => { const j = scratchConfirmFor; setScratchConfirmFor(null); await completeJob(j.id); }}
+            >
+              <Check size={19} /> {t('today.scratch_confirm_ok')}
+            </button>
+            <button type="button" className="btn-quiet mt-2 w-full" data-testid="scratch-confirm-cancel" onClick={() => setScratchConfirmFor(null)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
+      </Sheet>
+
       <Sheet open={!!selectedJob} onClose={() => setSelectedJob(null)} title={selectedJob ? `${selectedJob.floor_code} · ${selectedJob.pillar_code}` : ''}>
         {selectedJob && (
           <div>
@@ -295,7 +339,7 @@ export function RouteTab() {
             {selectedJob.note_original && <div className="card-inset mb-3 p-3 text-[14px]" lang="ko">✎ {selectedJob.note_original}</div>}
             <div className="t-caption mb-3 text-ink3">#{selectedJob.route_order} · {selectedJob.status}{selectedJob.duration_sec ? ` · ${Math.round(selectedJob.duration_sec / 60)} ${t('common.min')}` : ''}</div>
             {selectedJob.status !== 'done' && (
-              <button className="btn-primary" onClick={async () => { const j = selectedJob; setSelectedJob(null); await jobEvent(j.id, { status: 'done', done_at: Date.now() }); showToast(t('today.done_toast')); }}>
+              <button className="btn-primary" onClick={() => { const j = selectedJob; setSelectedJob(null); requestDone(j); }}>
                 <Check size={16} /> {t('today.done_next')}
               </button>
             )}

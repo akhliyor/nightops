@@ -5,8 +5,8 @@
  * manager → worker live messaging + Telegram bot (worker/src/telegram.ts lives in this file).
  */
 import { BUILDING_CATALOG, COMPANY_PRESETS, getCatalogBuilding, makeCustomBuilding, zonesByFloor } from '../../src/shared/catalog';
-import { parseDispatch, SAMPLE_DISPATCH } from '../../src/shared/parser';
-import { optimizeRoute, mergeRemainingRoute } from '../../src/shared/route';
+import { parseDispatch, SAMPLE_DISPATCH, plateLast4, redactPlates, stripPlatesForPush } from '../../src/shared/parser';
+import { optimizeRoute, mergeRemainingRoute, RETURN_TAIL_SECTION } from '../../src/shared/route';
 import { glossaryTranslate, TAG_DEFS } from '../../src/shared/glossary';
 import type { BuildingMap, Job, Lang, ParsedJob, Shift, TagKey, Zone } from '../../src/shared/types';
 
@@ -118,14 +118,15 @@ function rowToBuilding(r: any): BuildingMap {
 function rowToJob(r: any): Job {
   return {
     id: r.id, shift_id: r.shift_id, company_id: r.company_id, building_id: r.building_slug,
-    floor_code: r.floor_code || '', pillar_code: r.pillar_code || '', plate: r.plate ?? null,
-    plate_key: r.plate_key ?? null, model_text: r.model_text ?? null,
+    floor_code: r.floor_code || '', pillar_code: r.pillar_code || '',
+    plate: r.plate != null ? plateLast4(String(r.plate)) : null,
+    plate_key: r.plate_key != null ? plateLast4(String(r.plate_key)) : null, model_text: r.model_text ?? null,
     tags: JSON.parse(r.tags_json || '[]') as TagKey[], note_original: r.note_original ?? null,
     note_translated: JSON.parse(r.note_translated_json || '{}'),
-    assigned_worker_id: r.assigned_worker_id ?? null, assigned_name: r.assigned_name ?? null,
+    assigned_worker_id: r.assigned_worker_id ?? null, assigned_session_id: r.assigned_worker_id ?? null, assigned_name: r.assigned_name ?? null,
     route_order: r.route_order ?? 0, route_section: r.route_section ?? undefined,
     walk_seconds_est: r.walk_seconds_est ?? undefined, status: r.status || 'queued',
-    source: r.source || 'dispatch_parse', raw_line: r.raw_line ?? null,
+    source: r.source || 'dispatch_parse', raw_line: r.raw_line ? redactPlates(r.raw_line) : null,
     needs_review: !!r.needs_review, confidence: r.confidence ?? undefined,
     started_at: r.started_at ?? null, done_at: r.done_at ?? null, duration_sec: r.duration_sec ?? null,
     skip_reason: r.skip_reason ?? null, issue_note: r.issue_note ?? null, manager_reply: r.manager_reply ?? null,
@@ -136,8 +137,9 @@ function rowToJob(r: any): Job {
 
 function rowToVehicle(r: any) {
   return {
-    id: r.id, company_id: r.company_id, building_id: r.building_slug, plate_key: r.plate_key,
-    plate_display: r.plate_display || r.plate_key, model: r.model || '', color: r.color || '',
+    id: r.id, company_id: r.company_id, building_id: r.building_slug,
+    plate_key: plateLast4(String(r.plate_key || '')),
+    plate_display: plateLast4(String(r.plate_display || r.plate_key || '')), model: r.model || '', color: r.color || '',
     size_class: r.size_class || undefined, notes: r.notes || '',
     scratch_notes: JSON.parse(r.scratch_notes_json || '[]'),
     last_floor_code: r.last_floor_code ?? null, last_pillar_code: r.last_pillar_code ?? null,
@@ -162,25 +164,30 @@ function rowToShift(r: any): Shift {
   return {
     id: r.id, company_id: r.company_id, building_id: r.building_slug, date: r.date,
     starts_at: r.starts_at, ends_at: r.ends_at, status: r.status,
-    raw_dispatch_text: r.raw_dispatch_text ?? null,
+    raw_dispatch_text: r.raw_dispatch_text ? redactPlates(r.raw_dispatch_text) : null,
     floor_order: r.floor_order_json ? JSON.parse(r.floor_order_json) : undefined,
     created_at: r.created_at,
   };
 }
 
 // ── domain helpers ────────────────────────────────────────────────────────────
-async function ensureBuilding(env: Env, slugOrName: { slug?: string; name?: string; levels?: number }): Promise<BuildingMap> {
+async function ensureBuilding(env: Env, slugOrName: { slug?: string; name?: string; levels?: number }, companyId: string | null = null): Promise<BuildingMap | null> {
   if (slugOrName.slug) {
     const existing = await env.DB.prepare('SELECT * FROM buildings WHERE slug = ?').bind(slugOrName.slug).first();
-    if (existing) return rowToBuilding(existing);
+    if (existing) {
+      // Tenant isolation: a custom building created by another company is invisible and un-linkable.
+      if (!existing.is_catalog && existing.created_by_company_id && companyId && existing.created_by_company_id !== companyId) return null;
+      return rowToBuilding(existing);
+    }
     const cat = getCatalogBuilding(slugOrName.slug);
     if (cat) { await insertBuilding(env, cat, null); return cat; }
+    return null;
   }
   const name = (slugOrName.name || 'Custom Building').trim().slice(0, 80);
   const levels = Math.min(7, Math.max(1, Number(slugOrName.levels) || 3));
   const slug = `custom-${uid('')}`.slice(0, 24);
   const b = makeCustomBuilding(name, levels, slug);
-  await insertBuilding(env, b, null);
+  await insertBuilding(env, b, companyId);
   return b;
 }
 
@@ -253,14 +260,30 @@ async function latestShiftFor(env: Env, companyId: string, buildingSlug: string)
     .bind(companyId, buildingSlug).first();
 }
 
-async function recentMessages(env: Env, companyId: string, shiftId: string | null, sessionId: string, limit = 60) {
+async function recentMessages(env: Env, companyId: string, shiftId: string | null, sessionId: string, limit = 60, buildingSlug: string | null = null, isManager = false) {
   if (!shiftId) return [];
+  // Per-worker isolation: managers see the whole shift thread; a worker sees only
+  // team broadcasts (no target), messages addressed to them, and their own messages.
+  const visibility = isManager
+    ? `1=1`
+    : `((to_session_id IS NULL AND from_role IN ('manager','system')) OR to_session_id = ? OR from_session_id = ?)`;
+  const params: any[] = [companyId, shiftId];
+  if (!isManager) params.push(sessionId, sessionId);
+  if (buildingSlug) params.push(buildingSlug);
+  params.push(limit);
   const r = await env.DB.prepare(
-    `SELECT * FROM messages WHERE company_id = ? AND shift_id = ?
-       AND (to_session_id IS NULL OR to_session_id = ? OR from_role = 'manager')
+    `SELECT * FROM messages WHERE company_id = ? AND shift_id = ? AND ${visibility}
+       ${buildingSlug ? 'AND building_slug = ?' : ''}
      ORDER BY created_at ASC LIMIT ?`,
-  ).bind(companyId, shiftId, sessionId, limit).all();
+  ).bind(...params).all();
   return (r.results || []).map(rowToMessage);
+}
+
+/** Managers (and demo sessions) see the whole shift; a worker sees own + unassigned (team pool) jobs only. */
+const seesAllJobs = (sess: any): boolean => sess.role === 'manager' || !!sess.demo;
+function visibleJobsFor<T extends { assigned_worker_id?: string | null }>(jobs: T[], sess: any): T[] {
+  if (seesAllJobs(sess)) return jobs;
+  return jobs.filter((j) => !j.assigned_worker_id || j.assigned_worker_id === sess.id);
 }
 
 async function buildState(env: Env, sess: any, request?: Request, url?: URL) {
@@ -276,8 +299,9 @@ async function buildState(env: Env, sess: any, request?: Request, url?: URL) {
   const shift: Shift | null = shiftRow ? rowToShift(shiftRow) : null;
   let jobs: Job[] = [];
   if (shiftRow) {
-    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? ORDER BY route_order ASC, created_at ASC').bind(shiftRow.id).all();
-    jobs = (jr.results || []).map(rowToJob);
+    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC, created_at ASC')
+      .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+    jobs = visibleJobsFor((jr.results || []).map(rowToJob), sess);
   }
   const vr = await env.DB.prepare(
     'SELECT * FROM vehicles WHERE company_id = ? AND building_slug = ? ORDER BY COALESCE(last_washed_at, updated_at, created_at) DESC LIMIT 500',
@@ -286,25 +310,31 @@ async function buildState(env: Env, sess: any, request?: Request, url?: URL) {
 
   let photos: any[] = [];
   if (shift) {
-    const pr = await env.DB.prepare('SELECT * FROM job_photos WHERE company_id = ? AND shift_id = ? ORDER BY uploaded_at DESC LIMIT 300')
-      .bind(sess.company_id, shift.id).all();
+    const pr = await env.DB.prepare('SELECT * FROM job_photos WHERE company_id = ? AND building_slug = ? AND shift_id = ? ORDER BY uploaded_at DESC LIMIT 300')
+      .bind(sess.company_id, sess.building_slug, shift.id).all();
     photos = (pr.results || []).map((p: any) => ({
       id: p.id, job_id: p.job_id, shift_id: p.shift_id, kind: p.kind, taken_at: p.taken_at,
       uploaded_at: p.uploaded_at, client_uuid: p.client_uuid,
     }));
   }
-  const messages = await recentMessages(env, sess.company_id, shift?.id ?? null, sess.id);
+  const messages = await recentMessages(env, sess.company_id, shift?.id ?? null, sess.id, 60, sess.building_slug, seesAllJobs(sess));
   const invite = await activeInviteCode(env, sess.company_id, sess.building_slug);
   return {
     session: {
       id: sess.id, token: sess.token, company_id: sess.company_id,
       company_name: companyRow?.name ?? '', company_name_ko: companyRow?.name_ko ?? '',
+      company_preset_key: companyRow?.preset_key ?? null,
+      company_unverified: !!companyRow?.is_preset,
       building_id: building?.slug ?? sess.building_slug, building_slug: sess.building_slug,
       role: sess.role, name: sess.name, lang: sess.lang, invite_code: invite, demo: !!sess.demo,
       user_id: sess.user_id ?? null, created_at: sess.created_at,
       telegram_linked: !!sess.telegram_chat_id,
     },
-    company: companyRow ? { id: companyRow.id, name: companyRow.name, name_ko: companyRow.name_ko } : null,
+    company: companyRow ? {
+      id: companyRow.id, name: companyRow.name, name_ko: companyRow.name_ko,
+      preset_key: companyRow.preset_key ?? null, is_preset: !!companyRow.is_preset,
+      verified: false, trust: companyRow.is_preset ? 'unverified' : 'own',
+    } : null,
     building, buildings, shift, jobs, vehicles, photos, messages,
     server_time: nowMs(),
   };
@@ -643,7 +673,8 @@ async function workerContextForChat(env: Env, chatId: string): Promise<{ sess: a
   const shift = await latestShiftFor(env, sess.company_id, sess.building_slug);
   let jobs: Job[] = [];
   if (shift) {
-    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? ORDER BY route_order ASC').bind(shift.id).all();
+    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+      .bind(shift.id, sess.company_id, sess.building_slug).all();
     jobs = (jr.results || []).map(rowToJob);
   }
   const building = await getBuilding(env, sess.building_slug);
@@ -691,15 +722,16 @@ async function sendTodayToChat(env: Env, chatId: string): Promise<void> {
   await telegramSend(env, chatId, text, kb);
 }
 
-async function markJobDone(env: Env, jobId: string): Promise<Job | null> {
-  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(jobId).first();
+async function markJobDone(env: Env, jobId: string, sess: { company_id: string; building_slug: string }): Promise<Job | null> {
+  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).first();
   if (!job) return null;
   if (job.status === 'done') return rowToJob(job);
   const now = nowMs();
   const started = job.started_at || now;
   const dur = Math.max(1, Math.round((now - started) / 1000));
-  await env.DB.prepare("UPDATE jobs SET status = 'done', started_at = ?, done_at = ?, duration_sec = ?, updated_at = ? WHERE id = ?")
-    .bind(started, now, dur, now, jobId).run();
+  await env.DB.prepare("UPDATE jobs SET status = 'done', started_at = ?, done_at = ?, duration_sec = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?")
+    .bind(started, now, dur, now, jobId, sess.company_id, sess.building_slug).run();
   await enrichVehicle(env, job, now);
   return rowToJob({ ...job, status: 'done', started_at: started, done_at: now, duration_sec: dur });
 }
@@ -738,7 +770,9 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
     await telegramApi(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: data.startsWith('done:') ? '✅ Bajarildi' : '' });
     if (data.startsWith('done:') && chatId) {
       const jobId = data.slice(5);
-      const job = await markJobDone(env, jobId);
+      // Tenant isolation: the callback may only complete a job inside this chat's own (company, building).
+      const ctx = await workerContextForChat(env, chatId);
+      const job = ctx ? await markJobDone(env, jobId, ctx.sess) : null;
       if (job) await telegramSend(env, chatId, `✅ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — bajarildi.`);
       await sendTodayToChat(env, chatId);
     } else if (data === 'today' && chatId) {
@@ -787,7 +821,7 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
     if (!ctx || !ctx.shift) { await telegramSend(env, chatId, "Topshiriq topilmadi."); return json({ ok: true }); }
     const next = nextJobOf(ctx.jobs);
     if (!next) { await telegramSend(env, chatId, 'Barcha mashinalar allaqachon bajarilgan ✅'); return json({ ok: true }); }
-    const job = await markJobDone(env, next.id);
+    const job = await markJobDone(env, next.id, ctx.sess);
     if (job) await telegramSend(env, chatId, `✅ <b>${escHtml(job.floor_code)} · ${escHtml(job.pillar_code)} ${escHtml(job.plate || '')}</b> — bajarildi.`);
     await sendTodayToChat(env, chatId);
     return json({ ok: true });
@@ -798,9 +832,9 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
   if (text && !text.startsWith('/')) {
     const ctx = await workerContextForChat(env, chatId);
     if (ctx && ctx.sess) {
-      await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
         .bind(uid('ms'), ctx.shift?.id ?? null, ctx.sess.company_id, ctx.sess.building_slug, null, 'worker', ctx.sess.name || fromName || 'Ishchi',
-          text.slice(0, 500), hasHangul(text) ? 'ko' : 'uz', '{}', 'chat', nowMs(), null, 0).run();
+          text.slice(0, 500), hasHangul(text) ? 'ko' : 'uz', '{}', 'chat', nowMs(), null, 0, ctx.sess.id).run();
       // Push to any manager chat linked? Managers read it in Live tab.
       await telegramSend(env, chatId, '📨 Xabaringiz menejerga yuborildi. /today — keyingi mashina.');
     } else {
@@ -850,7 +884,8 @@ async function handleOnboard(env: Env, request: Request): Promise<Response> {
   await env.DB.prepare('INSERT INTO companies (id, name, name_ko, preset_key, is_preset, plan, settings_json, created_at) VALUES (?,?,?,?,?,?,?,?)')
     .bind(coId, preset && !companyName ? preset.name : coName, coNameKo, presetKey || null, preset ? 1 : 0, 'pilot', '{}', nowMs()).run();
 
-  const building = await ensureBuilding(env, body.building || {});
+  const building = await ensureBuilding(env, body.building || {}, coId);
+  if (!building) return err('building not found', 404, 'building_not_found');
   await linkCompanyBuilding(env, coId, building.slug);
   await generateInviteCode(env, coId, building.slug, 'worker', building.slug.split('-').map((s) => s[0]).join('') || 'NOP');
 
@@ -864,7 +899,7 @@ async function handleOnboard(env: Env, request: Request): Promise<Response> {
 
 async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lang): Promise<Response> {
   const coId = uid('co_demo');
-  const building = await ensureBuilding(env, { slug: 'haeundae-zenith' });
+  const building = await ensureBuilding(env, { slug: 'haeundae-zenith' }, coId);
   if (!building) return err('catalog missing', 500);
   await env.DB.prepare('INSERT INTO companies (id, name, name_ko, preset_key, is_preset, plan, settings_json, created_at) VALUES (?,?,?,?,?,?,?,?)')
     .bind(coId, 'NightOps Demo Crew', 'NightOps 데모팀', 'demo', 0, 'pilot', '{}', nowMs()).run();
@@ -886,12 +921,12 @@ async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lan
   const startsAt = now - 35 * 60 * 1000;
   const endsAt = startsAt + 6 * 3600 * 1000;
   await env.DB.prepare('INSERT INTO shifts (id, company_id, building_slug, date, starts_at, ends_at, status, raw_dispatch_text, floor_order_json, shift_message, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(shiftId, coId, building.slug, todayKST(), startsAt, endsAt, 'dispatched', SAMPLE_DISPATCH, JSON.stringify(building.floor_order), '', now, now).run();
+    .bind(shiftId, coId, building.slug, todayKST(), startsAt, endsAt, 'dispatched', redactPlates(SAMPLE_DISPATCH), JSON.stringify(building.floor_order), '', now, now).run();
   await insertParsedJobs(env, coId, building, sess, shiftId, parsed.jobs, 'demo', { applyRoute: true });
 
   const demoVehicles = [
     { key: '4483', display: '4483', model: 'BMW 5', color: '검은색', notes: '엘리베이터 옆 · 뒤 범퍼 미세 기스', scratch: ['2026-12-10 뒤 범퍼 기스'], floor: 'B5', pillar: 'A04' },
-    { key: '587000', display: '58로 7000', model: 'Grandeur', color: '흰색', notes: '램프 입구 근처', scratch: [], floor: 'B5', pillar: 'B19' },
+    { key: '7000', display: '7000', model: 'Grandeur', color: '흰색', notes: '램프 입구 근처', scratch: [], floor: 'B5', pillar: 'B19' },
     { key: '3824', display: '3824', model: 'Kia K5', color: '회색', notes: '기둥 옆 · 공간 좁음', scratch: [], floor: 'B5', pillar: 'A04' },
   ];
   for (const v of demoVehicles) {
@@ -903,8 +938,8 @@ async function handleDemoOnboard(env: Env, role: string, name: string, lang: Lan
 
   // Demo: one manager message + one new-car drop already sitting in the inbox
   const seedMsg = async (kind: string, ko: string, uz: string, jobId: string | null) => {
-    await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(uid('ms'), shiftId, coId, building.slug, jobId, 'manager', '팀장님', ko, 'ko', JSON.stringify({ ko, uz }), kind, now - 60_000, sessId, 0).run();
+    await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(uid('ms'), shiftId, coId, building.slug, jobId, 'manager', '팀장님', ko, 'ko', JSON.stringify({ ko, uz }), kind, now - 60_000, sessId, 0, sessId).run();
   };
   await seedMsg('drop', '5층 D12 9090 기스주의 — 천천히 작업해 주세요', "5-qavat D12 9090 — tirnalish xavfi, sekin ishlang", null);
 
@@ -919,9 +954,12 @@ async function insertParsedJobs(
   const now = nowMs();
   let jobs: Job[] = parsed.map((p, idx) => ({
     id: uid('jb'), shift_id: shiftId, company_id: companyId, building_id: building.slug,
-    floor_code: p.floor, pillar_code: p.pillar, plate: p.plate, plate_key: p.plate_key,
+    floor_code: p.floor, pillar_code: p.pillar,
+    plate: p.plate != null ? plateLast4(p.plate) : null,
+    plate_key: p.plate_key != null ? plateLast4(p.plate_key) : null,
     model_text: p.model_text, tags: p.tags, note_original: p.note_original,
-    route_order: (opts.startAfter ?? 0) + idx + 1, status: 'queued', source: source as any, raw_line: p.raw_line,
+    route_order: (opts.startAfter ?? 0) + idx + 1, status: 'queued', source: source as any,
+    raw_line: p.raw_line ? redactPlates(p.raw_line) : p.raw_line,
     needs_review: p.needs_review, confidence: p.confidence,
     assigned_worker_id: opts.workerStartId ?? sess?.id ?? null, assigned_name: opts.workerStartId ? null : sess?.name ?? null,
     client_uuid: uid('cu'), created_at: now, updated_at: now,
@@ -943,6 +981,10 @@ async function insertParsedJobs(
 }
 
 async function upsertJobFull(env: Env, j: Job) {
+  // PIPA: plates are stored as last-4 only, and raw lines never keep a full plate.
+  const plate = j.plate != null && j.plate !== '' ? plateLast4(String(j.plate)) : null;
+  const plateKey = j.plate_key != null && j.plate_key !== '' ? plateLast4(String(j.plate_key)) : null;
+  const rawLine = j.raw_line ? redactPlates(j.raw_line) : null;
   await env.DB.prepare(
     `INSERT INTO jobs (id, shift_id, company_id, building_slug, floor_code, pillar_code, plate, plate_key, model_text,
       tags_json, note_original, note_translated_json, assigned_worker_id, assigned_name, route_order, route_section,
@@ -958,13 +1000,14 @@ async function upsertJobFull(env: Env, j: Job) {
        walk_seconds_est=excluded.walk_seconds_est,
        assigned_worker_id=COALESCE(jobs.assigned_worker_id, excluded.assigned_worker_id),
        assigned_name=COALESCE(jobs.assigned_name, excluded.assigned_name),
-       updated_at=excluded.updated_at`,
+       updated_at=excluded.updated_at
+     WHERE jobs.company_id = excluded.company_id AND jobs.building_slug = excluded.building_slug`,
   ).bind(
-    j.id, j.shift_id, j.company_id ?? '', j.building_id ?? '', j.floor_code, j.pillar_code, j.plate ?? null,
-    j.plate_key ?? null, j.model_text ?? null, JSON.stringify(j.tags || []), j.note_original ?? null,
+    j.id, j.shift_id, j.company_id ?? '', j.building_id ?? '', j.floor_code, j.pillar_code, plate,
+    plateKey, j.model_text ?? null, JSON.stringify(j.tags || []), j.note_original ?? null,
     JSON.stringify(j.note_translated || {}), j.assigned_worker_id ?? null, j.assigned_name ?? null,
     j.route_order, j.route_section ?? null, j.walk_seconds_est ?? 0, j.status || 'queued', j.source || 'dispatch_parse',
-    j.raw_line ?? null, j.needs_review ? 1 : 0, j.confidence ?? null, j.started_at ?? null, j.done_at ?? null,
+    rawLine, j.needs_review ? 1 : 0, j.confidence ?? null, j.started_at ?? null, j.done_at ?? null,
     j.duration_sec ?? null, j.skip_reason ?? null, j.issue_note ?? null, j.manager_reply ?? null,
     j.photo_count ?? 0, j.client_uuid ?? uid('cu'), j.created_at ?? nowMs(), j.updated_at ?? nowMs(),
   ).run();
@@ -1027,8 +1070,11 @@ async function handleSync(env: Env, request: Request, sess: any): Promise<Respon
 async function applyJobEvent(env: Env, sess: any, payload: any) {
   const jobId = payload.job_id;
   if (!jobId) return;
-  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ?').bind(jobId, sess.company_id).first();
+  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).first();
   if (!job) return;
+  // Zero out a worker's view of jobs assigned to a colleague (per-worker order isolation).
+  if (sess.role !== 'manager' && !sess.demo && job.assigned_worker_id && job.assigned_worker_id !== sess.id) return;
   const patch = payload.patch || {};
   const sets: string[] = [];
   const vals: any[] = [];
@@ -1040,14 +1086,15 @@ async function applyJobEvent(env: Env, sess: any, payload: any) {
   if (sets.length) {
     sets.push('updated_at = ?');
     vals.push(nowMs());
-    await env.DB.prepare(`UPDATE jobs SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, jobId).run();
+    await env.DB.prepare(`UPDATE jobs SET ${sets.join(', ')} WHERE id = ? AND company_id = ? AND building_slug = ?`)
+      .bind(...vals, jobId, sess.company_id, sess.building_slug).run();
   }
   if (patch.status === 'done') await enrichVehicle(env, job, patch.done_at ?? nowMs());
   const msg = payload.message;
   if (msg?.original_text) {
-    await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(uid('ms'), job.shift_id, sess.company_id, job.building_slug, jobId, sess.role, sess.name,
-        String(msg.original_text).slice(0, 500), msg.original_lang || 'ko', '{}', msg.kind || 'chat', nowMs()).run();
+        String(msg.original_text).slice(0, 500), msg.original_lang || 'ko', '{}', msg.kind || 'chat', nowMs(), sess.id).run();
   }
 }
 
@@ -1073,18 +1120,27 @@ async function applyShiftSave(env: Env, sess: any, payload: any) {
   if (!sh?.id) return;
   if (sh.company_id && sh.company_id !== sess.company_id) return;
   const companyId = sess.company_id;
-  const buildingSlug = sh.building_id || sess.building_slug;
+  // Tenant isolation: sync can only write into the session's own (company, building) scope.
+  const buildingSlug = sess.building_slug;
+  if (sh.building_id && sh.building_id !== buildingSlug) return;
   const existingShift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ?').bind(sh.id).first();
+  if (existingShift && (existingShift.company_id !== companyId || existingShift.building_slug !== buildingSlug)) return;
+  const rawText = sh.raw_dispatch_text ? redactPlates(String(sh.raw_dispatch_text)) : null;
   if (existingShift) {
-    await env.DB.prepare('UPDATE shifts SET status = ?, shift_message = COALESCE(?, shift_message), raw_dispatch_text = COALESCE(?, raw_dispatch_text), updated_at = ? WHERE id = ?')
-      .bind(sh.status ?? existingShift.status, payload.shift_message || null, sh.raw_dispatch_text ?? null, nowMs(), sh.id).run();
+    await env.DB.prepare('UPDATE shifts SET status = ?, shift_message = COALESCE(?, shift_message), raw_dispatch_text = COALESCE(?, raw_dispatch_text), updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(sh.status ?? existingShift.status, payload.shift_message || null, rawText, nowMs(), sh.id, companyId, buildingSlug).run();
   } else {
     await env.DB.prepare('INSERT INTO shifts (id, company_id, building_slug, date, starts_at, ends_at, status, raw_dispatch_text, floor_order_json, shift_message, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(sh.id, companyId, buildingSlug, sh.date || todayKST(), sh.starts_at ?? Date.now(), sh.ends_at ?? (Date.now() + 6 * 3600000),
-        sh.status || 'dispatched', sh.raw_dispatch_text ?? null, JSON.stringify(sh.floor_order || []), payload.shift_message || '', nowMs(), nowMs()).run();
+        sh.status || 'dispatched', rawText, JSON.stringify(sh.floor_order || []), payload.shift_message || '', nowMs(), nowMs()).run();
   }
   const jobs: Job[] = Array.isArray(payload.jobs) ? payload.jobs : [];
   for (const j of jobs) {
+    // Reject any job id already owned by a different tenant (ON CONFLICT guard in upsertJobFull too).
+    if (j.id) {
+      const owner = await env.DB.prepare('SELECT company_id, building_slug FROM jobs WHERE id = ?').bind(j.id).first();
+      if (owner && (owner.company_id !== companyId || owner.building_slug !== buildingSlug)) continue;
+    }
     j.company_id = companyId;
     j.building_id = buildingSlug;
     j.shift_id = sh.id;
@@ -1095,18 +1151,24 @@ async function applyShiftSave(env: Env, sess: any, payload: any) {
 async function applyJobUpsert(env: Env, sess: any, payload: any) {
   const j = payload.job;
   if (!j?.id || j.company_id !== sess.company_id) return;
+  if (j.building_id && j.building_id !== sess.building_slug) return;
+  const owner = await env.DB.prepare('SELECT company_id, building_slug FROM jobs WHERE id = ?').bind(j.id).first();
+  if (owner && (owner.company_id !== sess.company_id || owner.building_slug !== sess.building_slug)) return;
+  j.building_id = sess.building_slug;
   await upsertJobFull(env, j);
 }
 
 async function applyVehicleSave(env: Env, sess: any, payload: any) {
   const v = payload.vehicle;
   if (!v?.plate_key) return;
+  v.plate_key = plateLast4(String(v.plate_key));
+  v.plate_display = plateLast4(String(v.plate_display || v.plate_key));
   const existing = await env.DB.prepare('SELECT * FROM vehicles WHERE company_id = ? AND building_slug = ? AND plate_key = ?')
     .bind(sess.company_id, sess.building_slug, v.plate_key).first();
   if (existing) {
-    await env.DB.prepare('UPDATE vehicles SET plate_display = ?, model = ?, color = ?, notes = ?, scratch_notes_json = ?, updated_at = ? WHERE id = ?')
+    await env.DB.prepare('UPDATE vehicles SET plate_display = ?, model = ?, color = ?, notes = ?, scratch_notes_json = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
       .bind(v.plate_display || existing.plate_display, v.model ?? existing.model, v.color ?? existing.color,
-        v.notes ?? existing.notes, JSON.stringify(v.scratch_notes ?? JSON.parse(existing.scratch_notes_json || '[]')), nowMs(), existing.id).run();
+        v.notes ?? existing.notes, JSON.stringify(v.scratch_notes ?? JSON.parse(existing.scratch_notes_json || '[]')), nowMs(), existing.id, sess.company_id, sess.building_slug).run();
   } else {
     await env.DB.prepare(
       `INSERT INTO vehicles (id, company_id, building_slug, plate_key, plate_display, model, color, notes, scratch_notes_json, last_floor_code, last_pillar_code, last_washed_at, seen_count, client_uuid, created_at, updated_at)
@@ -1121,42 +1183,70 @@ async function applyVehicleSave(env: Env, sess: any, payload: any) {
 async function applyVehicleNote(env: Env, sess: any, payload: any) {
   const { vehicle_id, kind = 'note', text, created_at = nowMs() } = payload || {};
   if (!vehicle_id || !text) return;
-  const v = await env.DB.prepare('SELECT * FROM vehicles WHERE id = ? AND company_id = ?').bind(vehicle_id, sess.company_id).first();
+  const v = await env.DB.prepare('SELECT * FROM vehicles WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(vehicle_id, sess.company_id, sess.building_slug).first();
   if (!v) return;
   await env.DB.prepare('INSERT INTO vehicle_notes (id, vehicle_id, company_id, building_slug, kind, text, created_at) VALUES (?,?,?,?,?,?,?)')
     .bind(uid('vn'), vehicle_id, sess.company_id, sess.building_slug, kind, String(text).slice(0, 500), created_at).run();
   if (kind === 'scratch') {
     const arr = JSON.parse(v.scratch_notes_json || '[]');
     arr.push(`${new Date(created_at).toISOString().slice(0, 10)} ${text}`);
-    await env.DB.prepare('UPDATE vehicles SET scratch_notes_json = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(arr), nowMs(), vehicle_id).run();
+    await env.DB.prepare('UPDATE vehicles SET scratch_notes_json = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(JSON.stringify(arr), nowMs(), vehicle_id, sess.company_id, sess.building_slug).run();
   } else {
     const notes = v.notes ? `${v.notes} · ${text}` : String(text);
-    await env.DB.prepare('UPDATE vehicles SET notes = ?, updated_at = ? WHERE id = ?').bind(notes.slice(0, 1000), nowMs(), vehicle_id).run();
+    await env.DB.prepare('UPDATE vehicles SET notes = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(notes.slice(0, 1000), nowMs(), vehicle_id, sess.company_id, sess.building_slug).run();
   }
 }
 
 async function applyMessage(env: Env, sess: any, payload: any) {
   if (!payload?.original_text) return;
-  await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(uid('ms'), payload.shift_id ?? null, sess.company_id, sess.building_slug, payload.job_id ?? null,
-      sess.role, sess.name, String(payload.original_text).slice(0, 500), payload.original_lang || 'ko', '{}', payload.kind || 'chat', nowMs(), payload.to_session_id ?? null).run();
+  // Tenant isolation: a sync message may only reference this session's own shift / job / worker.
+  const shiftId = payload.shift_id ?? null;
+  if (shiftId) {
+    const sh = await env.DB.prepare('SELECT id FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(shiftId, sess.company_id, sess.building_slug).first();
+    if (!sh) return;
+  }
+  const jobId = payload.job_id ?? null;
+  if (jobId) {
+    const jb = await env.DB.prepare('SELECT id FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(jobId, sess.company_id, sess.building_slug).first();
+    if (!jb) return;
+  }
+  let toSessionId = payload.to_session_id ?? null;
+  if (toSessionId) {
+    const ts = await env.DB.prepare('SELECT id FROM sessions WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(toSessionId, sess.company_id, sess.building_slug).first();
+    if (!ts) toSessionId = null;
+  }
+  await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(uid('ms'), shiftId, sess.company_id, sess.building_slug, jobId,
+      sess.role, sess.name, String(payload.original_text).slice(0, 500), payload.original_lang || 'ko', '{}', payload.kind || 'chat', nowMs(), toSessionId, sess.id).run();
 }
 
 async function applyPhotoMeta(env: Env, sess: any, payload: any) {
   if (!payload?.id) return;
+  if (!payload.job_id) return;
+  const job = await env.DB.prepare('SELECT id, shift_id FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(payload.job_id, sess.company_id, sess.building_slug).first();
+  if (!job) return;
   await env.DB.prepare('INSERT OR IGNORE INTO job_photos (id, job_id, shift_id, company_id, building_slug, kind, r2_key, content_type, bytes, taken_at, uploaded_at, client_uuid, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(payload.id, payload.job_id, payload.shift_id ?? null, sess.company_id, sess.building_slug, payload.kind || 'before',
+    .bind(payload.id, payload.job_id, job.shift_id ?? null, sess.company_id, sess.building_slug, payload.kind || 'before',
       payload.r2_key || null, payload.content_type || null, payload.bytes || 0, payload.taken_at || nowMs(), nowMs(), payload.client_uuid || null, sess.id).run();
 }
 
 async function applyCalibration(env: Env, sess: any, payload: any) {
   if (sess.role !== 'manager' && !sess.demo) return;
-  const slug = payload.building_slug || sess.building_slug;
+  const slug = sess.building_slug;
   const floorCode = payload.floor_code;
   const zones: Zone[] = Array.isArray(payload.zones) ? payload.zones : [];
   if (!floorCode) return;
   const b = await env.DB.prepare('SELECT * FROM buildings WHERE slug = ?').bind(slug).first();
   if (!b) return;
+  // Custom buildings are private to their creating company — never let another tenant edit them.
+  if (!b.is_catalog && b.created_by_company_id && b.created_by_company_id !== sess.company_id) return;
   const floors = JSON.parse(b.floors_json || '[]');
   const next = floors.map((f: any) => (f.code === floorCode ? { ...f, zones } : f));
   await env.DB.prepare('UPDATE buildings SET floors_json = ? WHERE slug = ?').bind(JSON.stringify(next), slug).run();
@@ -1219,11 +1309,13 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
   const body: any = await request.json().catch(() => ({}));
   const text = String(body.text || '').trim();
   if (!text) return err('text required', 400, 'empty_text');
-  const shift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ?').bind(shiftId, sess.company_id).first();
+  const shift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(shiftId, sess.company_id, sess.building_slug).first();
   if (!shift) return err('shift not found', 404);
   const building = await getBuilding(env, shift.building_slug);
   if (!building) return err('building missing', 500);
-  const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? ORDER BY route_order ASC').bind(shiftId).all();
+  const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+    .bind(shiftId, sess.company_id, sess.building_slug).all();
   const existing: Job[] = (jr.results || []).map(rowToJob);
 
   const parsed = parseDispatch(text, {
@@ -1231,11 +1323,13 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
     zones: building.floors[0]?.zones.map((z) => z.code),
   });
 
-  const workerSessionId = body.worker_session_id ? String(body.worker_session_id) : null;
+  let workerSessionId: string | null = body.worker_session_id ? String(body.worker_session_id) : null;
   let workerName: string | null = null;
   if (workerSessionId) {
-    const ws = await env.DB.prepare('SELECT name FROM sessions WHERE id = ? AND company_id = ?').bind(workerSessionId, sess.company_id).first();
-    workerName = ws?.name ?? null;
+    const ws = await env.DB.prepare('SELECT name FROM sessions WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(workerSessionId, sess.company_id, sess.building_slug).first();
+    // Unknown / foreign worker session → drop the target so the car stays in the shared (unassigned) pool.
+    if (!ws) { workerSessionId = null; } else { workerName = ws.name ?? null; }
   }
 
   const keyOf = (j: { floor_code: string; pillar_code: string; plate_key: string | null }) => `${j.floor_code}|${j.pillar_code}|${j.plate_key || ''}`;
@@ -1246,9 +1340,12 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
   const maxOrder = existing.reduce((m, j) => Math.max(m, j.route_order || 0), 0);
   const added: Job[] = fresh.map((p, idx) => ({
     id: uid('jb'), shift_id: shiftId, company_id: sess.company_id, building_id: building.slug,
-    floor_code: p.floor, pillar_code: p.pillar, plate: p.plate, plate_key: p.plate_key,
+    floor_code: p.floor, pillar_code: p.pillar,
+    plate: p.plate != null ? plateLast4(p.plate) : null,
+    plate_key: p.plate_key != null ? plateLast4(p.plate_key) : null,
     model_text: p.model_text, tags: p.tags, note_original: p.note_original,
-    route_order: maxOrder + idx + 1, status: 'queued', source: 'dispatch_parse', raw_line: p.raw_line,
+    route_order: maxOrder + idx + 1, status: 'queued', source: 'dispatch_parse',
+    raw_line: p.raw_line ? redactPlates(p.raw_line) : p.raw_line,
     needs_review: p.needs_review, confidence: p.confidence,
     assigned_worker_id: workerSessionId, assigned_name: workerName,
     client_uuid: uid('cu'), created_at: now, updated_at: now,
@@ -1262,43 +1359,56 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
     building.floor_order ?? building.floors.map((f) => f.code).reverse(),
     zonesByFloor(building),
   );
+  const tailIds = new Set(merged.tail_ids);
   for (const r of merged.remaining) {
-    await env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ?')
-      .bind(r.route_order, r.route_section || null, r.walk_seconds_est ?? 0, now, r.id).run();
+    await env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(r.route_order, r.route_section || null, r.walk_seconds_est ?? 0, now, r.id, sess.company_id, sess.building_slug).run();
   }
 
   const jobForMsg = added[0]?.id ?? null;
   if (added.length > 0) {
-    const koSummary = added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}`.trim()).join(' · ');
-    const uzSummary = `${added.length} ta yangi mashina qo'shildi: ${koSummary}`;
+    const koSummary = added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}${tailIds.has(j.id) ? ` (${RETURN_TAIL_SECTION})` : ''}`.trim()).join(' · ');
+    const uzSummary = `${added.length} ta yangi mashina qo'shildi: ${added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}${tailIds.has(j.id) ? ' — Qaytish' : ''}`.trim()).join(' · ')}`;
     const targets = workerSessionId ? [workerSessionId] : [];
     if (!workerSessionId) {
       const ws = await env.DB.prepare("SELECT id FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'worker' ORDER BY created_at DESC LIMIT 5").bind(sess.company_id, shift.building_slug).all();
       for (const w of ws.results || []) targets.push(w.id);
     }
     const msgId = uid('ms');
-    await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(msgId, shiftId, sess.company_id, shift.building_slug, jobForMsg, 'manager', sess.name || '팀장님',
-        koSummary.slice(0, 500), 'ko', JSON.stringify({ ko: koSummary, uz: uzSummary }), 'new_car', now, workerSessionId, 0).run();
-    const tgText = `🚗 <b>Yangi mashina!</b>\n${escHtml(koSummary)}\n—————\n${escHtml(uzSummary)}`;
+        koSummary.slice(0, 500), 'ko', JSON.stringify({ ko: koSummary, uz: uzSummary }), 'new_car', now, workerSessionId, 0, sess.id).run();
+    // PIPA: Telegram push payloads never carry plate numbers — floor · pillar (+ tail flag) only.
+    const pushLines = added.map((j) => `${j.floor_code} · ${j.pillar_code}${tailIds.has(j.id) ? ' — Qaytish / 복귀' : ''}`);
+    const tgText = stripPlatesForPush(`🚗 <b>Yangi mashina!</b>\n${pushLines.join('\n')}\n—————\n${added.length} ta yangi mashina qo'shildi`);
     await pushTelegramToSessions(env, targets, tgText, jobForMsg);
   }
 
-  await env.DB.prepare('UPDATE shifts SET raw_dispatch_text = COALESCE(raw_dispatch_text, \'\') || ? , updated_at = ? WHERE id = ?')
-    .bind(`\n---\n${text}`, now, shiftId).run();
+  await env.DB.prepare('UPDATE shifts SET raw_dispatch_text = COALESCE(raw_dispatch_text, \'\') || ? , updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(`\n---\n${redactPlates(text)}`, now, shiftId, sess.company_id, sess.building_slug).run();
 
-  const updated = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? ORDER BY route_order ASC').bind(shiftId).all();
+  const updated = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+    .bind(shiftId, sess.company_id, sess.building_slug).all();
   return json({
     ok: true, added_count: added.length, added: added.map(rowToJob),
     unresolved: parsed.unresolved, jobs: (updated.results || []).map(rowToJob),
-    kept_done: existing.filter((j) => j.status === 'done').length, server_time: now,
+    kept_done: existing.filter((j) => j.status === 'done').length,
+    tail_ids: merged.tail_ids, tail_count: merged.tail_ids.length, server_time: now,
   });
 }
 
 // ── in-app messaging ──────────────────────────────────────────────────────────
 async function handleMessagesGet(env: Env, url: URL, sess: any): Promise<Response> {
-  const shiftId = url.searchParams.get('shift_id') || (await latestShiftFor(env, sess.company_id, sess.building_slug))?.id || null;
-  const messages = await recentMessages(env, sess.company_id, shiftId, sess.id, 100);
+  const askedShift = url.searchParams.get('shift_id');
+  let shiftId = askedShift;
+  if (askedShift) {
+    const sh = await env.DB.prepare('SELECT id FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(askedShift, sess.company_id, sess.building_slug).first();
+    if (!sh) return err('shift not found', 404);
+  } else {
+    shiftId = (await latestShiftFor(env, sess.company_id, sess.building_slug))?.id || null;
+  }
+  const messages = await recentMessages(env, sess.company_id, shiftId, sess.id, 100, sess.building_slug, seesAllJobs(sess));
   return json({ messages, shift_id: shiftId, server_time: nowMs() });
 }
 
@@ -1306,18 +1416,36 @@ async function handleMessagePost(env: Env, request: Request, sess: any): Promise
   const body: any = await request.json().catch(() => ({}));
   const text = String(body.text || '').trim().slice(0, 500);
   if (!text) return err('text required', 400);
-  const shiftId = body.shift_id || (await latestShiftFor(env, sess.company_id, sess.building_slug))?.id || null;
-  const jobId = body.job_id || null;
+  let shiftId: string | null;
+  if (body.shift_id) {
+    const sh = await env.DB.prepare('SELECT id FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(String(body.shift_id), sess.company_id, sess.building_slug).first();
+    if (!sh) return err('shift not found', 404);
+    shiftId = sh.id;
+  } else {
+    shiftId = (await latestShiftFor(env, sess.company_id, sess.building_slug))?.id || null;
+  }
+  const jobId = body.job_id ? String(body.job_id) : null;
+  if (jobId) {
+    const jb = await env.DB.prepare('SELECT id FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(jobId, sess.company_id, sess.building_slug).first();
+    if (!jb) return err('job not found', 404);
+  }
   const kind = String(body.kind || 'chat').slice(0, 20);
-  const toSessionId = body.to_session_id ? String(body.to_session_id) : null;
+  let toSessionId: string | null = body.to_session_id ? String(body.to_session_id) : null;
+  if (toSessionId) {
+    const ts = await env.DB.prepare('SELECT id FROM sessions WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(toSessionId, sess.company_id, sess.building_slug).first();
+    if (!ts) return err('recipient not found', 404);
+  }
   const originalLang = hasHangul(text) ? 'ko' : 'uz';
   const uz = originalLang === 'ko' ? (await translateOne(env, text, 'uz')).text : text;
   const translations: Record<string, string> = originalLang === 'ko' ? { ko: text, uz } : { ko: '', uz: text };
   const id = uid('ms');
   const now = nowMs();
-  await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, shiftId, sess.company_id, sess.building_slug, jobId, sess.role, sess.name || (sess.role === 'manager' ? '팀장님' : 'Ishchi'),
-      text, originalLang, JSON.stringify(translations), kind, now, toSessionId, 0).run();
+      text, originalLang, JSON.stringify(translations), kind, now, toSessionId, 0, sess.id).run();
 
   let pushed = 0;
   if (sess.role === 'manager' || sess.demo) {
@@ -1328,7 +1456,10 @@ async function handleMessagePost(env: Env, request: Request, sess: any): Promise
       for (const w of ws.results || []) targets.push(w.id);
     }
     const head = kind === 'new_car' ? '🚗 <b>Yangi mashina</b>' : '💬 <b>팀장님 xabari</b>';
-    const tg = `${head}\n${escHtml(originalLang === 'ko' ? text : (translations.ko || uz))}\n—————\n${escHtml(uz)}`;
+    // PIPA: strip any plate numbers (full or 4-digit suffix) before Telegram push.
+    const tgKo = stripPlatesForPush(originalLang === 'ko' ? text : (translations.ko || uz));
+    const tgUz = stripPlatesForPush(uz);
+    const tg = `${head}\n${escHtml(tgKo)}\n—————\n${escHtml(tgUz)}`;
     pushed = await pushTelegramToSessions(env, targets, tg, jobId);
   }
   return json({
@@ -1341,15 +1472,17 @@ async function handleMessagePost(env: Env, request: Request, sess: any): Promise
 async function handleLive(env: Env, url: URL, sess: any): Promise<Response> {
   const shiftId = url.searchParams.get('shift_id');
   let shiftRow: any;
-  if (shiftId) shiftRow = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ?').bind(shiftId, sess.company_id).first();
+  if (shiftId) shiftRow = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?').bind(shiftId, sess.company_id, sess.building_slug).first();
   else shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
   if (!shiftRow) return json({ shift: null, jobs: [], workers: [], alerts: [], messages: [], fetched_at: nowMs() });
-  const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? ORDER BY route_order ASC').bind(shiftRow.id).all();
-  const jobs: Job[] = (jr.results || []).map(rowToJob);
+  const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+    .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+  const jobs: Job[] = visibleJobsFor((jr.results || []).map(rowToJob), sess);
   const sr = await env.DB.prepare('SELECT id, name, role, lang, last_seen_at, demo, telegram_chat_id FROM sessions WHERE company_id = ? AND building_slug = ? ORDER BY created_at ASC')
     .bind(sess.company_id, sess.building_slug).all();
+  const sessionRows = seesAllJobs(sess) ? (sr.results || []) : (sr.results || []).filter((s: any) => s.id === sess.id);
   const now = nowMs();
-  const workers = (sr.results || []).map((s: any) => {
+  const workers = sessionRows.map((s: any) => {
     const mine = jobs.filter((j) => j.assigned_worker_id === s.id || (!j.assigned_worker_id && s.role === 'worker'));
     const done = mine.filter((j) => j.status === 'done');
     const doneDurs = done.map((j) => j.duration_sec || 0).filter((d) => d > 0);
@@ -1366,7 +1499,7 @@ async function handleLive(env: Env, url: URL, sess: any): Promise<Response> {
     };
   });
   const alerts = jobs.filter((j) => j.status === 'cant_find' || j.status === 'issue');
-  const messages = await recentMessages(env, sess.company_id, shiftRow.id, sess.id, 60);
+  const messages = await recentMessages(env, sess.company_id, shiftRow.id, sess.id, 60, sess.building_slug, seesAllJobs(sess));
   return json({ shift: rowToShift(shiftRow), jobs, workers, alerts, messages, fetched_at: now });
 }
 
@@ -1376,8 +1509,9 @@ async function handleTeam(env: Env, sess: any): Promise<Response> {
   const shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
   let jobs: Job[] = [];
   if (shiftRow) {
-    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? ORDER BY route_order ASC').bind(shiftRow.id).all();
-    jobs = (jr.results || []).map(rowToJob);
+    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+      .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+    jobs = visibleJobsFor((jr.results || []).map(rowToJob), sess);
   }
   const members = [];
   for (const s of sr.results || []) {
@@ -1404,16 +1538,18 @@ async function handlePhotoUpload(env: Env, request: Request, sess: any): Promise
   const size = file.size ?? 0;
   if (size > 6 * 1024 * 1024) return err('file too large', 413);
   const jobId = String(form.get('job_id') || '');
-  const shiftId = String(form.get('shift_id') || '') || null;
   const kind = String(form.get('kind') || 'before');
   const takenAt = Number(form.get('taken_at') || nowMs());
   const clientUuid = String(form.get('client_uuid') || uid('ph'));
-  const existing = await env.DB.prepare('SELECT * FROM job_photos WHERE client_uuid = ?').bind(clientUuid).first();
+  const existing = await env.DB.prepare('SELECT * FROM job_photos WHERE client_uuid = ? AND company_id = ? AND building_slug = ?')
+    .bind(clientUuid, sess.company_id, sess.building_slug).first();
   if (existing) {
     return json({ photo: { id: existing.id, job_id: existing.job_id, kind: existing.kind, taken_at: existing.taken_at, uploaded_at: existing.uploaded_at, client_uuid: existing.client_uuid } });
   }
-  const job = await env.DB.prepare('SELECT id, shift_id FROM jobs WHERE id = ? AND company_id = ?').bind(jobId, sess.company_id).first();
+  const job = await env.DB.prepare('SELECT id, shift_id FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).first();
   if (!job) return err('job not found', 404);
+  const shiftId = job.shift_id || null;
   const ct = file.type || 'image/jpeg';
   const ext = ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg';
   const id = uid('ph');
@@ -1421,9 +1557,10 @@ async function handlePhotoUpload(env: Env, request: Request, sess: any): Promise
   const bytes = await file.arrayBuffer();
   await env.PHOTOS.put(r2Key, bytes, { httpMetadata: { contentType: ct } });
   await env.DB.prepare('INSERT INTO job_photos (id, job_id, shift_id, company_id, building_slug, kind, r2_key, content_type, bytes, taken_at, uploaded_at, client_uuid, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, jobId, shiftId || job.shift_id, sess.company_id, sess.building_slug, kind, r2Key, ct, size, takenAt, nowMs(), clientUuid, sess.id).run();
-  await env.DB.prepare('UPDATE jobs SET photo_count = COALESCE(photo_count, 0) + 1 WHERE id = ?').bind(jobId).run();
-  return json({ photo: { id, job_id: jobId, shift_id: shiftId || job.shift_id, kind, taken_at: takenAt, uploaded_at: nowMs(), client_uuid: clientUuid } });
+    .bind(id, jobId, shiftId, sess.company_id, sess.building_slug, kind, r2Key, ct, size, takenAt, nowMs(), clientUuid, sess.id).run();
+  await env.DB.prepare('UPDATE jobs SET photo_count = COALESCE(photo_count, 0) + 1 WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).run();
+  return json({ photo: { id, job_id: jobId, shift_id: shiftId, kind, taken_at: takenAt, uploaded_at: nowMs(), client_uuid: clientUuid } });
 }
 
 async function handlePhotoFile(env: Env, photoId: string, url: URL): Promise<Response> {
@@ -1431,7 +1568,8 @@ async function handlePhotoFile(env: Env, photoId: string, url: URL): Promise<Res
   if (!token) return err('unauthorized', 401);
   const sess = await env.DB.prepare('SELECT * FROM sessions WHERE token = ?').bind(token).first();
   if (!sess) return err('unauthorized', 401);
-  const photo = await env.DB.prepare('SELECT * FROM job_photos WHERE id = ? AND company_id = ?').bind(photoId, sess.company_id).first();
+  const photo = await env.DB.prepare('SELECT * FROM job_photos WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(photoId, sess.company_id, sess.building_slug).first();
   if (!photo?.r2_key) return err('not found', 404);
   const obj = await env.PHOTOS.get(photo.r2_key);
   if (!obj) return err('not found', 404);
@@ -1445,7 +1583,8 @@ async function handleBuildingCreate(env: Env, request: Request, sess: any): Prom
   const name = String(body.name || '').trim().slice(0, 80);
   if (!name) return err('name required', 400);
   const levels = Math.min(7, Math.max(1, Number(body.levels) || 3));
-  const b = await ensureBuilding(env, { name, levels });
+  const b = await ensureBuilding(env, { name, levels }, sess.company_id);
+  if (!b) return err('building not available', 404);
   await linkCompanyBuilding(env, sess.company_id, b.slug);
   return json({ building: b, state: await buildState(env, sess) });
 }
@@ -1470,8 +1609,8 @@ async function handleInviteRotate(env: Env, sess: any): Promise<Response> {
 async function handleShiftClose(env: Env, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
   if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
-  await env.DB.prepare('UPDATE shifts SET status = ?, updated_at = ? WHERE id = ? AND company_id = ?')
-    .bind('closed', nowMs(), String(body.shift_id || ''), sess.company_id).run();
+  await env.DB.prepare('UPDATE shifts SET status = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind('closed', nowMs(), String(body.shift_id || ''), sess.company_id, sess.building_slug).run();
   return json({ ok: true });
 }
 
@@ -1479,12 +1618,14 @@ async function handleJobReply(env: Env, jobId: string, request: Request, sess: a
   const body: any = await request.json().catch(() => ({}));
   const reply = String(body.reply || '').trim().slice(0, 300);
   if (!reply) return err('reply required', 400);
-  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ?').bind(jobId, sess.company_id).first();
+  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).first();
   if (!job) return err('job not found', 404);
-  await env.DB.prepare('UPDATE jobs SET manager_reply = ?, updated_at = ? WHERE id = ?').bind(reply, nowMs(), jobId).run();
+  await env.DB.prepare('UPDATE jobs SET manager_reply = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(reply, nowMs(), jobId, sess.company_id, sess.building_slug).run();
   const uz = hasHangul(reply) ? (await translateOne(env, reply, 'uz')).text : reply;
-  await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(uid('ms'), job.shift_id, sess.company_id, job.building_slug, jobId, sess.role, sess.name, reply, hasHangul(reply) ? 'ko' : 'uz', JSON.stringify({ ko: hasHangul(reply) ? reply : '', uz }), 'reply', nowMs(), job.assigned_worker_id ?? null).run();
+  await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(uid('ms'), job.shift_id, sess.company_id, job.building_slug, jobId, sess.role, sess.name, reply, hasHangul(reply) ? 'ko' : 'uz', JSON.stringify({ ko: hasHangul(reply) ? reply : '', uz }), 'reply', nowMs(), job.assigned_worker_id ?? null, sess.id).run();
   return json({ ok: true });
 }
 

@@ -6,6 +6,7 @@ import type { ChatMessage, Job, Vehicle } from '../../shared/types';
 import { Empty, Sheet, TagPill } from '../../components/ui';
 import { CarEditor } from '../../components/CarEditor';
 import { ParsePanel } from '../../components/ParsePanel';
+import { isReturnTailJob } from '../../shared/route';
 import { cls, fmtClock, fmtDateLocale, minutes } from '../../lib/utils';
 
 export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
@@ -14,6 +15,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const now = useNow(15000);
   const [skipFor, setSkipFor] = useState<Job | null>(null);
   const [issueFor, setIssueFor] = useState<Job | null>(null);
+  const [scratchConfirmFor, setScratchConfirmFor] = useState<Job | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [carEdit, setCarEdit] = useState<{ open: boolean; vehicle: Partial<Vehicle> | null; plate: string }>({ open: false, vehicle: null, plate: '' });
   const [undo, setUndo] = useState<{ jobId: string } | null>(null);
@@ -75,11 +77,20 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
     undoTimer.current = window.setTimeout(() => setUndo(null), 5000);
   };
 
+  const completeJob = async (jobId: string) => {
+    await jobEvent(jobId, { status: 'done', done_at: Date.now() });
+    showToast(t('today.done_toast'));
+    showUndoBar(jobId);
+  };
+
   const markDone = async () => {
     if (!current) return;
-    await jobEvent(current.id, { status: 'done', done_at: Date.now() });
-    showToast(t('today.done_toast'));
-    showUndoBar(current.id);
+    // §6.2 plate-confirm hard stop: 기스주의 cars need a 1-tap plate-suffix confirmation before Done.
+    if (current.tags.includes('scratch_caution')) {
+      setScratchConfirmFor(current);
+      return;
+    }
+    await completeJob(current.id);
   };
 
   const markNotFound = async () => {
@@ -205,7 +216,14 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           {current.tags.length > 0 && (
             <div className="relative mt-3 flex flex-wrap gap-1.5">
               {current.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}
+              {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip">↩ {t('route.tail_label')}</span>}
             </div>
+          )}
+          {current.tags.length === 0 && isReturnTailJob(current) && (
+            <div className="relative mt-3"><span className="chip chip-warn" data-testid="tail-chip">↩ {t('route.tail_label')}</span></div>
+          )}
+          {isReturnTailJob(current) && (
+            <div className="relative mt-1.5 text-[11.5px] font-semibold text-warn">{t('route.tail_hint')}</div>
           )}
 
           {current.note_original && (
@@ -330,6 +348,35 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           <button className="btn-quiet justify-start text-[15px]" onClick={() => doIssue('cantwork')}><CircleAlert size={16} /> {t('today.issue_cantwork')}</button>
           <button className="btn-quiet justify-start text-[15px]" onClick={() => doIssue('photo')}><Camera size={16} /> {t('today.issue_photo')}</button>
         </div>
+      </Sheet>
+
+      {/* §6.2 기스주의 plate-confirm hard stop — one thumb, one tap, wrong car never washed at 2 AM */}
+      <Sheet open={!!scratchConfirmFor} onClose={() => setScratchConfirmFor(null)} title={t('today.scratch_confirm_title')}>
+        {scratchConfirmFor && (
+          <div data-testid="scratch-confirm-sheet">
+            <div className="num text-[46px] font-black leading-none text-bad" data-testid="scratch-confirm-plate">
+              {scratchConfirmFor.plate || scratchConfirmFor.pillar_code}
+            </div>
+            <p className="t-secondary pretty mt-2 text-ink2">
+              {t('today.scratch_confirm_body', { plate: scratchConfirmFor.plate || scratchConfirmFor.pillar_code })}
+            </p>
+            <div className="num mt-2 text-[14px] font-extrabold text-route">{scratchConfirmFor.floor_code} · {scratchConfirmFor.pillar_code}</div>
+            {scratchConfirmFor.tags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">{scratchConfirmFor.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} />)}</div>
+            )}
+            <button
+              type="button"
+              className="btn-primary mt-4 min-h-[64px] text-[17px] font-extrabold"
+              data-testid="scratch-confirm-ok"
+              onClick={async () => { const j = scratchConfirmFor; setScratchConfirmFor(null); await completeJob(j.id); }}
+            >
+              <Check size={19} /> {t('today.scratch_confirm_ok')}
+            </button>
+            <button type="button" className="btn-quiet mt-2 w-full" data-testid="scratch-confirm-cancel" onClick={() => setScratchConfirmFor(null)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
       </Sheet>
 
       <CarEditor open={carEdit.open} onClose={() => setCarEdit({ open: false, vehicle: null, plate: '' })} vehicle={carEdit.vehicle} defaultPlate={carEdit.plate} />

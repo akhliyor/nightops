@@ -1,0 +1,534 @@
+{
+ "checks": [
+  {
+   "name": "1440-light: real multi-floor Zenith paste parses into 4 cars",
+   "ok": true,
+   "detail": "4 ta jobs=4"
+  },
+  {
+   "name": "1440-light: parse preview shows last-4 plate only (7000, no 58로 7000)",
+   "ok": true,
+   "detail": "#01 | B5 | A04 | 4483 | Ishonch 98% | ⚠ | 기스주의 | · Tirnalish xavfi | ✎ Mashinani tahrirlash | Asl qator | Oʻchirish | #02 | B5 | B19 | 7000 "
+  },
+  {
+   "name": "1440-light: parse preview scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-light: worker HUD first car is B5 A04 4483 기스주의 (route B5→B3→B1)",
+   "ok": true,
+   "detail": "B5 · A04 / 4483"
+  },
+  {
+   "name": "1440-light: HUD shows 0 / 4 progress",
+   "ok": true,
+   "detail": "0 / 4"
+  },
+  {
+   "name": "1440-light: Done → Next primary target is 64–72px tall (§3.5)",
+   "ok": true,
+   "detail": "64"
+  },
+  {
+   "name": "1440-light: worker HUD scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-light: 기스주의 car gates Done behind plate-confirm sheet (4483 mashina ekanligini tasdiqlang)",
+   "ok": true,
+   "detail": "sheet=1 plate=4483"
+  },
+  {
+   "name": "1440-light: confirm sheet shows the 1-tap plate-suffix text",
+   "ok": true,
+   "detail": "4483  4483 mashina ekanligini tasdiqlang. Tirnalish xavfi bor mashina — boshqa mashinaga tegmaslik uchun raqamni tekshir"
+  },
+  {
+   "name": "1440-light: confirm sheet scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-light: confirm → Done advances to 1 / 4",
+   "ok": true,
+   "detail": "0 / 4 -> 1 / 4"
+  },
+  {
+   "name": "1440-light: next car auto-advances to the next B5 car (7000)",
+   "ok": true,
+   "detail": "7000"
+  },
+  {
+   "name": "1440-light: wax car completes without hard stop → 2 / 4, next is B3 C08 9027",
+   "ok": true,
+   "detail": "2 / 4 / 9027"
+  },
+  {
+   "name": "1440-light: mid-shift merge appends the new car 9090",
+   "ok": true,
+   "detail": "1 ta mashina qoʻshildi"
+  },
+  {
+   "name": "1440-light: merge result scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-light: API — completed B5 cars stay done (walked cars untouched)",
+   "ok": true,
+   "detail": "('done', 1)"
+  },
+  {
+   "name": "1440-light: API — new 9090 on finished floor B5 flagged 복귀 · Qaytish tail",
+   "ok": true,
+   "detail": "('복귀 · Qaytish', 5)"
+  },
+  {
+   "name": "1440-light: PIPA — shift raw text never stores the full plate 58로 7000",
+   "ok": true,
+   "detail": "5층 -> 이거하고 1층 go | 2층 | 3층 | 4층 | 5층 A04 4483 기스주의 | 5층 B19 7000 Wax 세차 | 3층 C08 9027 휠 집중 | 1층 C07 "
+  },
+  {
+   "name": "1440-light: worker Route list shows 복귀 · Qaytish tail chip",
+   "ok": true,
+   "detail": "chips=1"
+  },
+  {
+   "name": "1440-light: route list scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-light: zero console/page errors across real-shift flow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "1440-dark: real multi-floor Zenith paste parses into 4 cars",
+   "ok": true,
+   "detail": "4 ta jobs=4"
+  },
+  {
+   "name": "1440-dark: parse preview shows last-4 plate only (7000, no 58로 7000)",
+   "ok": true,
+   "detail": "#01 | B5 | A04 | 4483 | Ishonch 98% | ⚠ | 기스주의 | · Tirnalish xavfi | ✎ Mashinani tahrirlash | Asl qator | Oʻchirish | #02 | B5 | B19 | 7000 "
+  },
+  {
+   "name": "1440-dark: parse preview scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-dark: worker HUD first car is B5 A04 4483 기스주의 (route B5→B3→B1)",
+   "ok": true,
+   "detail": "B5 · A04 / 4483"
+  },
+  {
+   "name": "1440-dark: HUD shows 0 / 4 progress",
+   "ok": true,
+   "detail": "0 / 4"
+  },
+  {
+   "name": "1440-dark: Done → Next primary target is 64–72px tall (§3.5)",
+   "ok": true,
+   "detail": "64"
+  },
+  {
+   "name": "1440-dark: worker HUD scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-dark: 기스주의 car gates Done behind plate-confirm sheet (4483 mashina ekanligini tasdiqlang)",
+   "ok": true,
+   "detail": "sheet=1 plate=4483"
+  },
+  {
+   "name": "1440-dark: confirm sheet shows the 1-tap plate-suffix text",
+   "ok": true,
+   "detail": "4483  4483 mashina ekanligini tasdiqlang. Tirnalish xavfi bor mashina — boshqa mashinaga tegmaslik uchun raqamni tekshir"
+  },
+  {
+   "name": "1440-dark: confirm sheet scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-dark: confirm → Done advances to 1 / 4",
+   "ok": true,
+   "detail": "0 / 4 -> 1 / 4"
+  },
+  {
+   "name": "1440-dark: next car auto-advances to the next B5 car (7000)",
+   "ok": true,
+   "detail": "7000"
+  },
+  {
+   "name": "1440-dark: wax car completes without hard stop → 2 / 4, next is B3 C08 9027",
+   "ok": true,
+   "detail": "2 / 4 / 9027"
+  },
+  {
+   "name": "1440-dark: mid-shift merge appends the new car 9090",
+   "ok": true,
+   "detail": "1 ta mashina qoʻshildi"
+  },
+  {
+   "name": "1440-dark: merge result scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-dark: API — completed B5 cars stay done (walked cars untouched)",
+   "ok": true,
+   "detail": "('done', 1)"
+  },
+  {
+   "name": "1440-dark: API — new 9090 on finished floor B5 flagged 복귀 · Qaytish tail",
+   "ok": true,
+   "detail": "('복귀 · Qaytish', 5)"
+  },
+  {
+   "name": "1440-dark: PIPA — shift raw text never stores the full plate 58로 7000",
+   "ok": true,
+   "detail": "5층 -> 이거하고 1층 go | 2층 | 3층 | 4층 | 5층 A04 4483 기스주의 | 5층 B19 7000 Wax 세차 | 3층 C08 9027 휠 집중 | 1층 C07 "
+  },
+  {
+   "name": "1440-dark: worker Route list shows 복귀 · Qaytish tail chip",
+   "ok": true,
+   "detail": "chips=1"
+  },
+  {
+   "name": "1440-dark: route list scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "1440-dark: zero console/page errors across real-shift flow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "390-light: real multi-floor Zenith paste parses into 4 cars",
+   "ok": true,
+   "detail": "4 ta jobs=4"
+  },
+  {
+   "name": "390-light: parse preview shows last-4 plate only (7000, no 58로 7000)",
+   "ok": true,
+   "detail": "#01 | B5 | A04 | 4483 | Ishonch 98% | ⚠ | 기스주의 | · Tirnalish xavfi | ✎ Mashinani tahrirlash | Asl qator | Oʻchirish | #02 | B5 | B19 | 7000 "
+  },
+  {
+   "name": "390-light: parse preview scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-light: worker HUD first car is B5 A04 4483 기스주의 (route B5→B3→B1)",
+   "ok": true,
+   "detail": "B5 · A04 / 4483"
+  },
+  {
+   "name": "390-light: HUD shows 0 / 4 progress",
+   "ok": true,
+   "detail": "0 / 4"
+  },
+  {
+   "name": "390-light: Done → Next primary target is 64–72px tall (§3.5)",
+   "ok": true,
+   "detail": "64"
+  },
+  {
+   "name": "390-light: worker HUD scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-light: 기스주의 car gates Done behind plate-confirm sheet (4483 mashina ekanligini tasdiqlang)",
+   "ok": true,
+   "detail": "sheet=1 plate=4483"
+  },
+  {
+   "name": "390-light: confirm sheet shows the 1-tap plate-suffix text",
+   "ok": true,
+   "detail": "4483  4483 mashina ekanligini tasdiqlang. Tirnalish xavfi bor mashina — boshqa mashinaga tegmaslik uchun raqamni tekshir"
+  },
+  {
+   "name": "390-light: confirm sheet scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-light: confirm → Done advances to 1 / 4",
+   "ok": true,
+   "detail": "0 / 4 -> 1 / 4"
+  },
+  {
+   "name": "390-light: next car auto-advances to the next B5 car (7000)",
+   "ok": true,
+   "detail": "7000"
+  },
+  {
+   "name": "390-light: wax car completes without hard stop → 2 / 4, next is B3 C08 9027",
+   "ok": true,
+   "detail": "2 / 4 / 9027"
+  },
+  {
+   "name": "390-light: mid-shift merge appends the new car 9090",
+   "ok": true,
+   "detail": "1 ta mashina qoʻshildi"
+  },
+  {
+   "name": "390-light: merge result scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-light: API — completed B5 cars stay done (walked cars untouched)",
+   "ok": true,
+   "detail": "('done', 1)"
+  },
+  {
+   "name": "390-light: API — new 9090 on finished floor B5 flagged 복귀 · Qaytish tail",
+   "ok": true,
+   "detail": "('복귀 · Qaytish', 5)"
+  },
+  {
+   "name": "390-light: PIPA — shift raw text never stores the full plate 58로 7000",
+   "ok": true,
+   "detail": "5층 -> 이거하고 1층 go | 2층 | 3층 | 4층 | 5층 A04 4483 기스주의 | 5층 B19 7000 Wax 세차 | 3층 C08 9027 휠 집중 | 1층 C07 "
+  },
+  {
+   "name": "390-light: worker Route list shows 복귀 · Qaytish tail chip",
+   "ok": true,
+   "detail": "chips=1"
+  },
+  {
+   "name": "390-light: route list scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-light: zero console/page errors across real-shift flow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "390-dark: real multi-floor Zenith paste parses into 4 cars",
+   "ok": true,
+   "detail": "4 ta jobs=4"
+  },
+  {
+   "name": "390-dark: parse preview shows last-4 plate only (7000, no 58로 7000)",
+   "ok": true,
+   "detail": "#01 | B5 | A04 | 4483 | Ishonch 98% | ⚠ | 기스주의 | · Tirnalish xavfi | ✎ Mashinani tahrirlash | Asl qator | Oʻchirish | #02 | B5 | B19 | 7000 "
+  },
+  {
+   "name": "390-dark: parse preview scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-dark: worker HUD first car is B5 A04 4483 기스주의 (route B5→B3→B1)",
+   "ok": true,
+   "detail": "B5 · A04 / 4483"
+  },
+  {
+   "name": "390-dark: HUD shows 0 / 4 progress",
+   "ok": true,
+   "detail": "0 / 4"
+  },
+  {
+   "name": "390-dark: Done → Next primary target is 64–72px tall (§3.5)",
+   "ok": true,
+   "detail": "64"
+  },
+  {
+   "name": "390-dark: worker HUD scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-dark: 기스주의 car gates Done behind plate-confirm sheet (4483 mashina ekanligini tasdiqlang)",
+   "ok": true,
+   "detail": "sheet=1 plate=4483"
+  },
+  {
+   "name": "390-dark: confirm sheet shows the 1-tap plate-suffix text",
+   "ok": true,
+   "detail": "4483  4483 mashina ekanligini tasdiqlang. Tirnalish xavfi bor mashina — boshqa mashinaga tegmaslik uchun raqamni tekshir"
+  },
+  {
+   "name": "390-dark: confirm sheet scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-dark: confirm → Done advances to 1 / 4",
+   "ok": true,
+   "detail": "0 / 4 -> 1 / 4"
+  },
+  {
+   "name": "390-dark: next car auto-advances to the next B5 car (7000)",
+   "ok": true,
+   "detail": "7000"
+  },
+  {
+   "name": "390-dark: wax car completes without hard stop → 2 / 4, next is B3 C08 9027",
+   "ok": true,
+   "detail": "2 / 4 / 9027"
+  },
+  {
+   "name": "390-dark: mid-shift merge appends the new car 9090",
+   "ok": true,
+   "detail": "1 ta mashina qoʻshildi"
+  },
+  {
+   "name": "390-dark: merge result scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-dark: API — completed B5 cars stay done (walked cars untouched)",
+   "ok": true,
+   "detail": "('done', 1)"
+  },
+  {
+   "name": "390-dark: API — new 9090 on finished floor B5 flagged 복귀 · Qaytish tail",
+   "ok": true,
+   "detail": "('복귀 · Qaytish', 5)"
+  },
+  {
+   "name": "390-dark: PIPA — shift raw text never stores the full plate 58로 7000",
+   "ok": true,
+   "detail": "5층 -> 이거하고 1층 go | 2층 | 3층 | 4층 | 5층 A04 4483 기스주의 | 5층 B19 7000 Wax 세차 | 3층 C08 9027 휠 집중 | 1층 C07 "
+  },
+  {
+   "name": "390-dark: worker Route list shows 복귀 · Qaytish tail chip",
+   "ok": true,
+   "detail": "chips=1"
+  },
+  {
+   "name": "390-dark: route list scan (AA contrast, no overflow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "390-dark: zero console/page errors across real-shift flow",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "contrast": [
+  {
+   "label": "1440-light parse-preview",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-light worker-hud",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-light scratch-confirm",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-light dispatch-merged",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-light route-list",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-dark parse-preview",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-dark worker-hud",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-dark scratch-confirm",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-dark dispatch-merged",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "1440-dark route-list",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-light parse-preview",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-light worker-hud",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-light scratch-confirm",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-light dispatch-merged",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-light route-list",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-dark parse-preview",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-dark worker-hud",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-dark scratch-confirm",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-dark dispatch-merged",
+   "fail_count": 0,
+   "issues": []
+  },
+  {
+   "label": "390-dark route-list",
+   "fail_count": 0,
+   "issues": []
+  }
+ ],
+ "errors": [],
+ "url": "https://nightops.useclasspilot.com",
+ "summary": {
+  "passed": 84,
+  "total": 84,
+  "contrast_failures": 0,
+  "errors": 0
+ }
+}

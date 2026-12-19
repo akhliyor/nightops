@@ -5,6 +5,7 @@ import type {
 import { translate as i18nTranslate, type MessageKey } from '../i18n/messages';
 import { glossaryTranslate } from '../shared/glossary';
 import { optimizeRoute } from '../shared/route';
+import { redactPlates, plateLast4 } from '../shared/parser';
 import { zonesByFloor } from '../shared/catalog';
 import { getDB, kvGet, kvSet, kvDel, getOps, getPendingPhotos, putPendingPhoto, deletePendingPhoto, type PendingPhotoRecord } from './db';
 import { createOp, enqueueOp, drainOps } from './queue';
@@ -22,7 +23,7 @@ export interface WorkerPos {
   gps?: { lat: number; lng: number; accuracy?: number };
 }
 
-export interface CompanyInfo { id: string; name: string; name_ko?: string | null }
+export interface CompanyInfo { id: string; name: string; name_ko?: string | null; preset_key?: string | null; is_preset?: boolean; verified?: boolean; trust?: 'verified' | 'unverified' | 'own' }
 
 interface AppContextValue {
   ready: boolean;
@@ -59,7 +60,7 @@ interface AppContextValue {
   refresh: (silent?: boolean) => Promise<void>;
   syncNow: () => Promise<void>;
   saveDispatch: (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string) => Promise<string>;
-  mergeDispatch: (shiftId: string, text: string, workerSessionId?: string | null) => Promise<{ added_count: number; unresolved: string[] }>;
+  mergeDispatch: (shiftId: string, text: string, workerSessionId?: string | null) => Promise<{ added_count: number; unresolved: string[]; tail_count?: number }>;
   sendMessage: (text: string, opts?: { to_session_id?: string | null; job_id?: string | null; kind?: string }) => Promise<ChatMessage | null>;
   jobEvent: (jobId: string, patch: Partial<Job>, opts?: { message?: { kind: string; original_text: string; original_lang?: string } }) => Promise<void>;
   undoDone: (jobId: string) => Promise<void>;
@@ -504,6 +505,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const b = stateRef.current.building;
     const s = sessionRef.current;
     if (!b || !s) throw new Error('no session');
+    const safeRawText = redactPlates(rawText);
     const now = Date.now();
     const d = new Date();
     const startsAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 21, 0, 0).getTime();
@@ -520,7 +522,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (policy !== 'text') newJobs = applyRoute(newJobs, b, policy, stateRef.current.workerPos);
     const newShift: Shift = {
       id: shiftId, company_id: s.company_id, building_id: b.slug, date: fmtDateISO(d),
-      starts_at: startsAt, ends_at: endsAt, status: 'dispatched', raw_dispatch_text: rawText,
+      starts_at: startsAt, ends_at: endsAt, status: 'dispatched', raw_dispatch_text: safeRawText,
       floor_order: b.floor_order, created_at: now,
     };
     setShift(newShift);
@@ -530,7 +532,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return shiftId;
   }, [persistSnap, queueOp]);
 
-  const mergeDispatch = useCallback(async (shiftId: string, text: string, workerSessionId?: string | null): Promise<{ added_count: number; unresolved: string[] }> => {
+  const mergeDispatch = useCallback(async (shiftId: string, text: string, workerSessionId?: string | null): Promise<{ added_count: number; unresolved: string[]; tail_count?: number }> => {
     const s = sessionRef.current;
     if (!s) throw new Error('no session');
     const res = await mergeApi(s.token, shiftId, { text, worker_session_id: workerSessionId ?? null });
@@ -541,7 +543,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     // pull fresh state so messages + vehicles are in step
     try { const data = await stateApi(s.token); applyServerState(data, { keepRole: true }); } catch { /* local merge already applied */ }
-    return { added_count: Number(res?.added_count ?? 0), unresolved: res?.unresolved ?? [] };
+    return { added_count: Number(res?.added_count ?? 0), unresolved: res?.unresolved ?? [], tail_count: Number(res?.tail_count ?? 0) };
   }, [applyServerState, persistSnap]);
 
   const sendMessage = useCallback(async (text: string, opts?: { to_session_id?: string | null; job_id?: string | null; kind?: string }): Promise<ChatMessage | null> => {
@@ -631,12 +633,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const saveVehicle = useCallback(async (input: Partial<Vehicle> & { plate_display: string; plate_key?: string }): Promise<Vehicle> => {
     const now = Date.now();
-    const key = input.plate_key || input.plate_display.replace(/[^0-9]/g, '');
+    const key = plateLast4(input.plate_key || input.plate_display);
     const existing = stateRef.current.vehicles.find((v) => (input.id && v.id === input.id) || (!input.id && v.plate_key === key));
     const v: Vehicle = {
       id: existing?.id ?? input.id ?? uid('vh'),
       company_id: sessionRef.current?.company_id, building_id: stateRef.current.building?.slug,
-      plate_key: key, plate_display: input.plate_display.trim(),
+      plate_key: key, plate_display: plateLast4(input.plate_display.trim() || key),
       model: input.model ?? existing?.model ?? '', color: input.color ?? existing?.color ?? '',
       notes: input.notes ?? existing?.notes ?? '', scratch_notes: input.scratch_notes ?? existing?.scratch_notes ?? [],
       last_floor_code: input.last_floor_code ?? existing?.last_floor_code ?? null,

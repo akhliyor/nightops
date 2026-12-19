@@ -8,6 +8,10 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "test": "NODE_OPTIONS=\"--require ./tests/dns-fix.cjs\" vitest run",
+    "test:isolation": "python3 scripts/test_tenant_isolation.py",
+    "qa:audit": "python3 scripts/audit_modes.py",
+    "qa:realshift": "python3 scripts/qa_realshift.py",
+    "qa:trust": "python3 scripts/qa_trust_badge.py",
     "typecheck": "tsc -b --force",
     "deploy": "npm run build && wrangler deploy",
     "migrate": "wrangler d1 migrations apply nightops-db --remote"

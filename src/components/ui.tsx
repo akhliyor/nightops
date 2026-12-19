@@ -50,7 +50,7 @@ export function TagPill({ tag, lang, size = 'sm' }: { tag: TagKey; lang: Lang; s
     >
       <span aria-hidden>{def.icon}</span>
       <span className="font-bold" lang="ko">{def.ko}</span>
-      {lang === 'uz' && def.uz !== def.ko ? <span className="opacity-85">· {def.uz}</span> : null}
+      {lang === 'uz' && def.uz !== def.ko ? <span>· {def.uz}</span> : null}
     </span>
   );
 }
@@ -89,7 +89,7 @@ export function ThemeToggle({ className, tone = 'auto' }: { className?: string; 
       onClick={(e) => toggle({ x: e.clientX, y: e.clientY })}
       className={cls(
         'tap grid h-9 w-9 shrink-0 place-items-center rounded-full',
-        tone === 'light' ? 'border border-white/25 bg-white/10 text-white' : 'nav-pill text-ink',
+        tone === 'light' ? 'on-hero-pill' : 'nav-pill text-ink',
         className,
       )}
     >
@@ -107,7 +107,7 @@ export function LangPill({ tone = 'auto', onChange }: { tone?: 'auto' | 'light';
       role="group"
       aria-label="Til / 언어"
       data-testid="lang-pill"
-      className={cls('flex h-9 shrink-0 items-center rounded-full p-0.5', tone === 'light' ? 'border border-white/25 bg-white/10 text-white' : 'nav-pill')}
+      className={cls('flex h-9 shrink-0 items-center rounded-full p-0.5', tone === 'light' ? 'on-hero-pill' : 'nav-pill')}
     >
       {(['ko', 'uz'] as Lang[]).map((l) => (
         <button
@@ -118,8 +118,7 @@ export function LangPill({ tone = 'auto', onChange }: { tone?: 'auto' | 'light';
           onClick={() => { setLang(l); onChange?.(); }}
           className={cls(
             'tap h-8 rounded-full px-2.5 text-[11.5px] font-bold transition',
-            lang === l && 'bg-accent text-white',
-            tone === 'light' && lang === l && 'bg-white/25',
+            lang === l && (tone === 'light' ? 'on-hero-lang-on' : 'bg-accent text-white'),
             lang !== l && 'opacity-70',
           )}
         >
@@ -146,7 +145,7 @@ export function LangSwitch({ onChange }: { onChange?: () => void }) {
           )}
         >
           <span>{l === 'ko' ? '한국어' : "O'zbekcha"}</span>
-          <span className="text-[11px] font-bold opacity-70">{l.toUpperCase()}</span>
+          <span className={cls('text-[11px] font-bold', lang === l ? '' : 'opacity-70')}>{l.toUpperCase()}</span>
         </button>
       ))}
     </div>
