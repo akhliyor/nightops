@@ -6,3 +6,5 @@ dist
 tsconfig.tsbuildinfo
 scripts/__pycache__
 __pycache__
+tmp-report-check
+tmp-hw

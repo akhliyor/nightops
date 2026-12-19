@@ -9,6 +9,10 @@ import { parseDispatch, SAMPLE_DISPATCH, plateLast4, redactPlates, stripPlatesFo
 import { optimizeRoute, mergeRemainingRoute, RETURN_TAIL_SECTION } from '../../src/shared/route';
 import { glossaryTranslate, TAG_DEFS } from '../../src/shared/glossary';
 import type { BuildingMap, Job, Lang, ParsedJob, Shift, TagKey, Zone } from '../../src/shared/types';
+import { runAiChat, type AiContext, type AiAction } from './ai';
+import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, type ExtractedCar } from './extract';
+import { reportXlsx, reportHwpx, reportHtml, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportPayrollRow, type ReportDayRow, type ReportJobRow } from './reports';
+import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/holidays';
 
 interface Env {
   DB: D1Database;
@@ -31,7 +35,7 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '2.0.0';
+const VERSION = '3.0.0';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -334,6 +338,8 @@ async function buildState(env: Env, sess: any, request?: Request, url?: URL) {
       id: companyRow.id, name: companyRow.name, name_ko: companyRow.name_ko,
       preset_key: companyRow.preset_key ?? null, is_preset: !!companyRow.is_preset,
       verified: false, trust: companyRow.is_preset ? 'unverified' : 'own',
+      referral_bonus_slots: Number(companyRow.referral_bonus_slots || 0),
+      max_workers: 5 + Number(companyRow.referral_bonus_slots || 0),
     } : null,
     building, buildings, shift, jobs, vehicles, photos, messages,
     server_time: nowMs(),
@@ -376,25 +382,92 @@ async function openLoginSession(env: Env, userId: string): Promise<string> {
   return token;
 }
 
-async function upsertUserBy(env: Env, provider: 'google' | 'kakao' | 'telegram', externalId: string, name: string, email?: string): Promise<any> {
-  const col = provider === 'google' ? 'google_id' : provider === 'kakao' ? 'kakao_id' : 'telegram_id';
-  const existing = await env.DB.prepare(`SELECT * FROM users WHERE ${col} = ?1`).bind(externalId).first();
-  if (existing) return existing;
-  let byEmail: any = null;
-  if (email) byEmail = await env.DB.prepare('SELECT * FROM users WHERE email = ?1').bind(email).first();
-  if (byEmail) {
-    await env.DB.prepare(`UPDATE users SET ${col} = ?1 WHERE id = ?2`).bind(externalId, byEmail.id).run();
-    return byEmail;
+/* ── v3: unified single-account identity linking ─────────────────────────────
+ * One `users` row can own Google + KakaoTalk + Telegram identities in `user_identities`.
+ * A returning OAuth login auto-links by provider id, legacy users column, or a VERIFIED email.
+ * A signed-in user can link another provider into the SAME account via /api/auth/link/start. */
+type Provider = 'google' | 'kakao' | 'telegram';
+const PROVIDER_COL: Record<Provider, string> = { google: 'google_id', kakao: 'kakao_id', telegram: 'telegram_id' };
+const FAKE_EMAIL_SUFFIX = '@login.nightops.app';
+const isFakeEmail = (e: unknown) => !e || String(e).includes(FAKE_EMAIL_SUFFIX);
+
+async function identitiesForUser(env: Env, userId: string): Promise<any[]> {
+  const r = await env.DB.prepare('SELECT provider, provider_user_id, email, display_name, created_at FROM user_identities WHERE user_id = ?1 ORDER BY created_at ASC').bind(userId).all();
+  return (r.results || []).map((x: any) => ({ provider: x.provider, provider_user_id: x.provider_user_id, email: x.email || null, display_name: x.display_name || null, created_at: x.created_at }));
+}
+
+async function ensureIdentity(env: Env, userId: string, provider: Provider, providerUserId: string, email: string | null | undefined, displayName: string | null | undefined, createdAt = nowMs()): Promise<void> {
+  const existing = await env.DB.prepare('SELECT id, user_id FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2').bind(provider, providerUserId).first();
+  if (existing) {
+    await env.DB.prepare('UPDATE user_identities SET email = COALESCE(?1, email), display_name = COALESCE(?2, display_name) WHERE id = ?3')
+      .bind(email || null, displayName || null, existing.id).run();
+    return;
   }
+  await env.DB.prepare('INSERT OR IGNORE INTO user_identities (id, user_id, provider, provider_user_id, email, display_name, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)')
+    .bind(uid('uid'), userId, provider, providerUserId, email || null, displayName || null, createdAt).run();
+}
+
+async function findUserByIdentity(env: Env, provider: Provider, externalId: string): Promise<any | null> {
+  const ident = await env.DB.prepare('SELECT user_id FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2').bind(provider, externalId).first();
+  if (ident?.user_id) return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(ident.user_id).first();
+  const legacy = await env.DB.prepare(`SELECT * FROM users WHERE ${PROVIDER_COL[provider]} = ?1`).bind(externalId).first();
+  if (legacy) {
+    await ensureIdentity(env, legacy.id, provider, externalId, legacy.email, legacy.name, legacy.created_at || nowMs());
+    return legacy;
+  }
+  return null;
+}
+
+async function upsertUserBy(env: Env, provider: Provider, externalId: string, name: string, email?: string, opts: { verifiedEmail?: boolean; linkUserId?: string } = {}): Promise<any> {
+  const cleanName = (name || '').trim().slice(0, 40) || (provider === 'telegram' ? 'Telegram foydalanuvchi' : provider === 'kakao' ? 'Kakao foydalanuvchi' : 'NightOps user');
+  const cleanEmail = email ? String(email).trim().toLowerCase() : '';
+  const col = PROVIDER_COL[provider];
+
+  // 1) Explicit link from an already signed-in user → attach this provider to THAT user.
+  if (opts.linkUserId) {
+    const target = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(opts.linkUserId).first();
+    if (!target) return null;
+    const owned = await env.DB.prepare('SELECT user_id FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2').bind(provider, externalId).first();
+    if (owned && owned.user_id !== target.id) return null; // belongs to a different account
+    await ensureIdentity(env, target.id, provider, externalId, cleanEmail || null, cleanName);
+    const patchCol = target[col] ? '' : `, ${col} = ?2`;
+    if (patchCol) await env.DB.prepare(`UPDATE users SET ${col} = ?2 WHERE id = ?1 AND (${col} IS NULL OR ${col} = '')`).bind(target.id, externalId).run();
+    if (isFakeEmail(target.email) && cleanEmail) {
+      await env.DB.prepare('UPDATE users SET email = ?2 WHERE id = ?1 AND (email LIKE ?3 OR email IS NULL)').bind(target.id, cleanEmail, `%${FAKE_EMAIL_SUFFIX}`).run();
+    }
+    return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(target.id).first();
+  }
+
+  // 2) Returning provider identity (or legacy users column) → same user.
+  const known = await findUserByIdentity(env, provider, externalId);
+  if (known) {
+    await ensureIdentity(env, known.id, provider, externalId, cleanEmail || known.email, cleanName, known.created_at || nowMs());
+    if (!known[col]) await env.DB.prepare(`UPDATE users SET ${col} = ?2 WHERE id = ?1`).bind(known.id, externalId).run();
+    if (isFakeEmail(known.email) && cleanEmail) await env.DB.prepare('UPDATE users SET email = ?2 WHERE id = ?1').bind(known.id, cleanEmail).run();
+    return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(known.id).first();
+  }
+
+  // 3) Auto-link by VERIFIED email (Google verified email / Kakao verified email) → one person, one account.
+  if (cleanEmail && opts.verifiedEmail) {
+    const byIdentityEmail = await env.DB.prepare('SELECT u.* FROM user_identities i JOIN users u ON u.id = i.user_id WHERE lower(i.email) = ?1 ORDER BY u.created_at ASC LIMIT 1').bind(cleanEmail).first();
+    const byUserEmail = byIdentityEmail || await env.DB.prepare('SELECT * FROM users WHERE lower(email) = ?1 LIMIT 1').bind(cleanEmail).first();
+    if (byUserEmail) {
+      await ensureIdentity(env, byUserEmail.id, provider, externalId, cleanEmail, cleanName, nowMs());
+      if (!byUserEmail[col]) await env.DB.prepare(`UPDATE users SET ${col} = ?2 WHERE id = ?1`).bind(byUserEmail.id, externalId).run();
+      return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(byUserEmail.id).first();
+    }
+  }
+
+  // 4) Brand-new account.
   const id = uid('us');
-  const finalEmail = email || `${provider}_${externalId}@login.nightops.app`;
-  const clean = (name || '').trim().slice(0, 40) || (provider === 'telegram' ? 'Telegram foydalanuvchi' : provider === 'kakao' ? 'Kakao foydalanuvchi' : 'NightOps user');
+  const finalEmail = cleanEmail || `${provider}_${externalId}${FAKE_EMAIL_SUFFIX}`;
   await env.DB.prepare('INSERT INTO users (id, email, name, via, google_id, kakao_id, telegram_id, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)')
-    .bind(id, finalEmail, clean, provider,
+    .bind(id, finalEmail, cleanName, provider,
       provider === 'google' ? externalId : null,
       provider === 'kakao' ? externalId : null,
       provider === 'telegram' ? externalId : null,
       nowMs()).run();
+  await ensureIdentity(env, id, provider, externalId, cleanEmail || null, cleanName, nowMs());
   return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(id).first();
 }
 
@@ -403,7 +476,26 @@ async function latestOpsSessionForUser(env: Env, userId: string): Promise<any | 
 }
 
 function publicUser(u: any) {
-  return { id: u.id, name: u.name || '', email: String(u.email || '').includes('@login.nightops.app') ? '' : u.email || '', via: u.via || '' };
+  return { id: u.id, name: u.name || '', email: isFakeEmail(u.email) ? '' : u.email || '', via: u.via || '' };
+}
+
+async function publicUserWithIdentities(env: Env, u: any) {
+  return { ...publicUser(u), identities: await identitiesForUser(env, u.id).catch(() => []) };
+}
+
+/** Read the optional link nonce from OAuth state (third segment) and validate it. */
+async function resolveLinkUserId(env: Env, state: string | null, provider: Provider): Promise<string | null> {
+  const parts = String(state || '').split('.');
+  if (parts.length < 3 || !parts[2]) return null;
+  try {
+    const nonce = unb64url(parts[2]);
+    const row = await env.DB.prepare('SELECT * FROM identity_link_codes WHERE nonce = ?1').bind(nonce).first();
+    if (!row) return null;
+    if (row.provider !== provider) return null;
+    if (Number(row.created_at) < nowMs() - 10 * 60_000) return null;
+    await env.DB.prepare('DELETE FROM identity_link_codes WHERE nonce = ?1').bind(nonce).run();
+    return String(row.user_id);
+  } catch { return null; }
 }
 
 function stateCookie(state: string, request: Request): string {
@@ -442,12 +534,52 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     });
   }
 
+  /* ── v3: link another provider into the signed-in account ── */
+  if (path === '/api/auth/identities' && request.method === 'GET') {
+    const user = await authUser(env, request);
+    if (!user) return err('unauthorized', 401, 'no_user');
+    const identities = await identitiesForUser(env, user.id);
+    return json({ ok: true, identities, providers: { google: googleConfigured(env), kakao: kakaoConfigured(env), telegram: Boolean(env.TELEGRAM_BOT_TOKEN) } });
+  }
+
+  if (path === '/api/auth/link/start' && request.method === 'POST') {
+    const user = await authUser(env, request);
+    if (!user) return err('unauthorized', 401, 'no_user');
+    const body: any = await request.json().catch(() => ({}));
+    const provider = String(body.provider || '').toLowerCase() as Provider;
+    if (!['google', 'kakao', 'telegram'].includes(provider)) return err('unsupported provider', 400, 'bad_provider');
+    const identities = await identitiesForUser(env, user.id);
+    if (identities.some((i) => i.provider === provider)) return json({ ok: true, provider, already_linked: true });
+    const from = appBase(env, request);
+    if (provider === 'google' || provider === 'kakao') {
+      if (provider === 'google' && !googleConfigured(env)) return err('Google sign-in is not configured on this server.', 503, 'google_not_configured');
+      if (provider === 'kakao' && !kakaoConfigured(env)) return err('Kakao sign-in is not configured on this server.', 503, 'kakao_not_configured');
+      const linkNonce = randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+      await env.DB.prepare('DELETE FROM identity_link_codes WHERE created_at < ?1').bind(nowMs() - 15 * 60_000).run().catch(() => undefined);
+      await env.DB.prepare('INSERT INTO identity_link_codes (nonce, user_id, provider, created_at) VALUES (?1,?2,?3,?4)').bind(linkNonce, user.id, provider, nowMs()).run();
+      return json({ ok: true, provider, url: `${from}/api/auth/${provider}?from=${encodeURIComponent(from)}&link=${encodeURIComponent(linkNonce)}`, link_nonce: linkNonce });
+    }
+    // Telegram: create a login code bound to this user; /start login_<code> in the bot links it.
+    if (!env.TELEGRAM_BOT_TOKEN) return err('Telegram bot is not configured on this server.', 503, 'telegram_not_configured');
+    await env.DB.prepare('DELETE FROM telegram_login_codes WHERE created_at < ?1').bind(nowMs() - TELEGRAM_LOGIN_TTL_MS).run().catch(() => undefined);
+    const code = `login_${randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}`;
+    await env.DB.prepare('INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at, link_user_id) VALUES (?1,?2,NULL,NULL,?3,?4)')
+      .bind(code, 'pending', nowMs(), user.id).run();
+    return json({ ok: true, provider, code, deepLink: `https://t.me/${telegramBotUsername(env)}?start=${code}`, botUsername: telegramBotUsername(env), expiresInMs: TELEGRAM_LOGIN_TTL_MS });
+  }
+
   /* ── Google OAuth 2.0 ── */
   if (path === '/api/auth/google' && request.method === 'GET') {
     if (!googleConfigured(env)) return err('Google sign-in is not configured on this server.', 503, 'google_not_configured');
     const from = originOfState(`x.${b64url(url.searchParams.get('from') || '')}`) || appBase(env, request);
     const nonce = crypto.randomUUID().replace(/-/g, '');
-    const state = `${nonce}.${b64url(from)}`;
+    let linkSuffix = '';
+    const linkNonce = url.searchParams.get('link') || '';
+    if (linkNonce) {
+      const lr = await env.DB.prepare('SELECT * FROM identity_link_codes WHERE nonce = ?1 AND provider = ?2').bind(linkNonce, 'google').first().catch(() => null);
+      if (lr && Number(lr.created_at) > nowMs() - 15 * 60_000) linkSuffix = `.${b64url(linkNonce)}`;
+    }
+    const state = `${nonce}.${b64url(from)}${linkSuffix}`;
     const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     u.searchParams.set('client_id', env.GOOGLE_CLIENT_ID!);
     u.searchParams.set('redirect_uri', googleRedirectUri(env, request));
@@ -483,7 +615,11 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       const claims = JSON.parse(dec.decode(Uint8Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
       if (claims.aud !== env.GOOGLE_CLIENT_ID) throw new Error('bad_aud');
       const name = String(claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || '').trim();
-      const user = await upsertUserBy(env, 'google', String(claims.sub), name, String(claims.email || '').toLowerCase());
+      const linkUserId = await resolveLinkUserId(env, state, 'google');
+      const verifiedEmail = claims.email_verified === true || claims.email_verified === 'true';
+      const user = await upsertUserBy(env, 'google', String(claims.sub), name, String(claims.email || '').toLowerCase(), { verifiedEmail, linkUserId: linkUserId || undefined });
+      if (!user) return redirect(new URL('/?linked=conflict', appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
+      if (linkUserId) return redirect(new URL(`/?linked=google`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
       const token = await openLoginSession(env, user.id);
       return redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
     } catch {
@@ -496,12 +632,18 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     if (!kakaoConfigured(env)) return err('Kakao sign-in is not configured on this server.', 503, 'kakao_not_configured');
     const from = originOfState(`x.${b64url(url.searchParams.get('from') || '')}`) || appBase(env, request);
     const nonce = crypto.randomUUID().replace(/-/g, '');
-    const state = `${nonce}.${b64url(from)}`;
+    let linkSuffix = '';
+    const linkNonce = url.searchParams.get('link') || '';
+    if (linkNonce) {
+      const lr = await env.DB.prepare('SELECT * FROM identity_link_codes WHERE nonce = ?1 AND provider = ?2').bind(linkNonce, 'kakao').first().catch(() => null);
+      if (lr && Number(lr.created_at) > nowMs() - 15 * 60_000) linkSuffix = `.${b64url(linkNonce)}`;
+    }
+    const state = `${nonce}.${b64url(from)}${linkSuffix}`;
     const u = new URL('https://kauth.kakao.com/oauth/authorize');
     u.searchParams.set('client_id', kakaoClientId(env));
     u.searchParams.set('redirect_uri', kakaoRedirectUri(env, request));
     u.searchParams.set('response_type', 'code');
-    u.searchParams.set('scope', 'profile_nickname profile_image');
+    u.searchParams.set('scope', 'profile_nickname profile_image account_email');
     u.searchParams.set('state', state);
     return redirect(u.toString(), { 'Set-Cookie': stateCookie(state, request) });
   }
@@ -536,7 +678,12 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       if (!id) throw new Error('kakao_no_id');
       const prof = p.kakao_account?.profile ?? p.properties ?? {};
       const name = String(prof.nickname ?? p.properties?.nickname ?? '').trim();
-      const user = await upsertUserBy(env, 'kakao', id, name);
+      const kEmail = String(p.kakao_account?.email || '').trim().toLowerCase();
+      const kVerified = p.kakao_account?.is_email_verified === true || p.kakao_account?.is_email_valid === true;
+      const linkUserId = await resolveLinkUserId(env, state, 'kakao');
+      const user = await upsertUserBy(env, 'kakao', id, name, kEmail || undefined, { verifiedEmail: kVerified && !!kEmail, linkUserId: linkUserId || undefined });
+      if (!user) return redirect(new URL('/?linked=conflict', appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
+      if (linkUserId) return redirect(new URL(`/?linked=kakao`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
       const token = await openLoginSession(env, user.id);
       return redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString(), { 'Set-Cookie': clearStateCookie() });
     } catch {
@@ -549,9 +696,10 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: false, code: 'telegram_not_configured', message: 'Telegram sign-in is not configured on this server.' });
     await env.DB.prepare('DELETE FROM telegram_login_codes WHERE created_at < ?1').bind(nowMs() - TELEGRAM_LOGIN_TTL_MS).run().catch(() => undefined);
     const code = `login_${randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)}`;
-    await env.DB.prepare('INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at) VALUES (?1,?2,NULL,NULL,?3)')
-      .bind(code, 'pending', nowMs()).run();
-    return json({ ok: true, code, deepLink: `https://t.me/${telegramBotUsername(env)}?start=${code}`, botUsername: telegramBotUsername(env), expiresInMs: TELEGRAM_LOGIN_TTL_MS });
+    const linkUser = await authUser(env, request).catch(() => null);
+    await env.DB.prepare('INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at, link_user_id) VALUES (?1,?2,NULL,NULL,?3,?4)')
+      .bind(code, 'pending', nowMs(), linkUser?.id ?? null).run();
+    return json({ ok: true, code, link: Boolean(linkUser), deepLink: `https://t.me/${telegramBotUsername(env)}?start=${code}`, botUsername: telegramBotUsername(env), expiresInMs: TELEGRAM_LOGIN_TTL_MS });
   }
 
   if (path === '/api/auth/telegram-poll' && request.method === 'GET') {
@@ -562,7 +710,7 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     if (!user) return json({ ok: true, status: 'expired' });
     const ops = await latestOpsSessionForUser(env, user.id);
     return json({
-      ok: true, status: 'done', token: taken.token, user: publicUser(user),
+      ok: true, status: 'done', token: taken.token || undefined, linked: !taken.token, user: await publicUserWithIdentities(env, user),
       state: ops ? await buildState(env, ops) : null,
     });
   }
@@ -572,7 +720,7 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const user = await authUser(env, request);
     if (!user) return err('unauthorized', 401, 'no_user');
     const ops = await latestOpsSessionForUser(env, user.id);
-    return json({ ok: true, user: publicUser(user), state: ops ? await buildState(env, ops) : null });
+    return json({ ok: true, user: await publicUserWithIdentities(env, user), state: ops ? await buildState(env, ops) : null });
   }
 
   if (path === '/api/auth/logout' && request.method === 'POST') {
@@ -648,11 +796,28 @@ async function completeTelegramLogin(env: Env, code: string, message: any): Prom
   const from = message?.from ?? {};
   const tgId = from?.id !== undefined ? String(from.id) : '';
   if (!chatId || !tgId) return false;
-  const row = await env.DB.prepare('SELECT status, created_at FROM telegram_login_codes WHERE code = ?1').bind(code).first().catch(() => null);
+  const row = await env.DB.prepare('SELECT status, created_at, link_user_id FROM telegram_login_codes WHERE code = ?1').bind(code).first().catch(() => null);
   if (!row || String(row.status) !== 'pending') return false;
   if (Number(row.created_at) < nowMs() - TELEGRAM_LOGIN_TTL_MS) return false;
   const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || from.username || '';
-  const user = await upsertUserBy(env, 'telegram', tgId, name);
+  const linkUserId = row.link_user_id ? String(row.link_user_id) : '';
+  let user: any;
+  if (linkUserId) {
+    // v3 link flow: attach Telegram to the already signed-in NightOps account (no new account, no new browser token).
+    user = await upsertUserBy(env, 'telegram', tgId, name, undefined, { linkUserId });
+    if (!user) return false;
+    await env.DB.prepare('UPDATE users SET telegram_chat_id = ?1 WHERE id = ?2').bind(chatId, user.id).run();
+    await env.DB.prepare("UPDATE telegram_login_codes SET status = 'done', user_id = ?2, session_token = ?3 WHERE code = ?1 AND status = 'pending'")
+      .bind(code, user.id, '').run();
+    const opsLink = await latestOpsSessionForUser(env, user.id);
+    if (opsLink) await env.DB.prepare('UPDATE sessions SET telegram_chat_id = COALESCE(telegram_chat_id, ?1) WHERE id = ?2').bind(chatId, opsLink.id).run();
+    const appUrlLink = env.APP_BASE_URL || CANONICAL_ORIGIN;
+    await telegramSend(env, chatId, '✅ <b>NightOps</b> — Telegram hisobingizga ulandi. Endi shu bitta akkaunt orqali:\n/today — keyingi mashina\n/done — bajarildi\n/cars 4483 — mashina xotirasi', {
+      inline_keyboard: [[{ text: '🚀 NightOps ni ochish', url: appUrlLink }]],
+    });
+    return true;
+  }
+  user = await upsertUserBy(env, 'telegram', tgId, name);
   await env.DB.prepare('UPDATE users SET telegram_chat_id = ?1 WHERE id = ?2').bind(chatId, user.id).run();
   const token = await openLoginSession(env, user.id);
   await env.DB.prepare("UPDATE telegram_login_codes SET status = 'done', user_id = ?2, session_token = ?3 WHERE code = ?1 AND status = 'pending'")
@@ -1013,6 +1178,17 @@ async function upsertJobFull(env: Env, j: Job) {
   ).run();
 }
 
+async function handleManagerInvite(env: Env, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  let row = await env.DB.prepare("SELECT code FROM invite_codes WHERE company_id = ? AND building_slug = ? AND role = 'manager' AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1")
+    .bind(sess.company_id, sess.building_slug).first();
+  let code = row?.code as string | undefined;
+  if (!code) code = await generateInviteCode(env, sess.company_id, sess.building_slug, 'manager', 'MGR');
+  const base = (env.APP_BASE_URL || CANONICAL_ORIGIN).replace(/\/$/, '');
+  const co = await env.DB.prepare('SELECT referral_bonus_slots FROM companies WHERE id = ?').bind(sess.company_id).first();
+  return json({ ok: true, code, link: `${base}/?invite=${encodeURIComponent(code)}`, bonus_slots: Number(co?.referral_bonus_slots || 0), max_workers: 5 + Number(co?.referral_bonus_slots || 0) });
+}
+
 async function handleJoin(env: Env, request: Request): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
   const code = String(body.code || '').trim().toUpperCase();
@@ -1021,6 +1197,24 @@ async function handleJoin(env: Env, request: Request): Promise<Response> {
   if (!code) return err('code required', 400, 'invalid_code');
   const inv = await env.DB.prepare('SELECT * FROM invite_codes WHERE code = ? AND revoked_at IS NULL').bind(code).first();
   if (!inv) return err('Invite code not found', 404, 'invalid_code');
+  // v3: 5 free worker slots per team + referral bonus slots (up to +3).
+  const coRow = await env.DB.prepare('SELECT referral_bonus_slots FROM companies WHERE id = ?').bind(inv.company_id).first();
+  const maxWorkers = 5 + Number(coRow?.referral_bonus_slots || 0);
+  const wcRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'worker' AND demo = 0")
+    .bind(inv.company_id, inv.building_slug).first();
+  if ((inv.role || 'worker') === 'worker' && Number(wcRow?.c || 0) >= maxWorkers) {
+    return json({ error: `Worker slot limit reached (${maxWorkers}). Share the NightOps referral link for +3 bonus slots.`, code: 'slot_limit', max_workers: maxWorkers, bonus_slots: maxWorkers - 5 }, 403);
+  }
+  // v3 affiliate: inviting a Manager from another building unlocks +3 worker slots for the inviter's team.
+  let bonusGranted = false;
+  if (inv.role === 'manager') {
+    const mgrCount = await env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'manager' AND demo = 0")
+      .bind(inv.company_id, inv.building_slug).first();
+    if (Number(mgrCount?.c || 0) >= 1 && Number(coRow?.referral_bonus_slots || 0) < 3) {
+      await env.DB.prepare('UPDATE companies SET referral_bonus_slots = 3 WHERE id = ?').bind(inv.company_id).run();
+      bonusGranted = true;
+    }
+  }
   const sessId = uid('se');
   const token = uid('tk') + uid('');
   await env.DB.prepare('INSERT INTO sessions (id, token, company_id, building_slug, role, name, lang, demo, last_seen_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
@@ -1166,17 +1360,17 @@ async function applyVehicleSave(env: Env, sess: any, payload: any) {
   const existing = await env.DB.prepare('SELECT * FROM vehicles WHERE company_id = ? AND building_slug = ? AND plate_key = ?')
     .bind(sess.company_id, sess.building_slug, v.plate_key).first();
   if (existing) {
-    await env.DB.prepare('UPDATE vehicles SET plate_display = ?, model = ?, color = ?, notes = ?, scratch_notes_json = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
-      .bind(v.plate_display || existing.plate_display, v.model ?? existing.model, v.color ?? existing.color,
+    await env.DB.prepare('UPDATE vehicles SET plate_display = ?, model = ?, color = ?, size_class = COALESCE(?, size_class), notes = ?, scratch_notes_json = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(v.plate_display || existing.plate_display, v.model ?? existing.model, v.color ?? existing.color, v.size_class ?? null,
         v.notes ?? existing.notes, JSON.stringify(v.scratch_notes ?? JSON.parse(existing.scratch_notes_json || '[]')), nowMs(), existing.id, sess.company_id, sess.building_slug).run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO vehicles (id, company_id, building_slug, plate_key, plate_display, model, color, notes, scratch_notes_json, last_floor_code, last_pillar_code, last_washed_at, seen_count, client_uuid, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO vehicles (id, company_id, building_slug, plate_key, plate_display, model, color, notes, scratch_notes_json, last_floor_code, last_pillar_code, last_washed_at, seen_count, client_uuid, created_at, updated_at, size_class)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     ).bind(v.id || uid('vh'), sess.company_id, sess.building_slug, v.plate_key, v.plate_display || v.plate_key,
       v.model || '', v.color || '', v.notes || '', JSON.stringify(v.scratch_notes || []),
       v.last_floor_code ?? null, v.last_pillar_code ?? null, v.last_washed_at ?? null, v.seen_count ?? 0,
-      v.client_uuid ?? null, v.created_at ?? nowMs(), nowMs()).run();
+      v.client_uuid ?? null, v.created_at ?? nowMs(), nowMs(), v.size_class ?? null).run();
   }
 }
 
@@ -1503,9 +1697,188 @@ async function handleLive(env: Env, url: URL, sess: any): Promise<Response> {
   return json({ shift: rowToShift(shiftRow), jobs, workers, alerts, messages, fetched_at: now });
 }
 
+/* ── v3: team KPIs, 30-day history, attendance, payroll, referral slots ─────── */
+function kstDateMinus(days: number, from = todayKST()): string {
+  const d = new Date(`${from}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function kstWeekStart(from: string): string {
+  const d = new Date(`${from}T00:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+  d.setUTCDate(d.getUTCDate() - dow);
+  return d.toISOString().slice(0, 10);
+}
+
+function parseSettings(companyRow: any): { payroll: { monthly_rate: number; daily_rate: number } } {
+  let s: any = {};
+  try { s = JSON.parse(companyRow?.settings_json || '{}'); } catch { s = {}; }
+  const p = s.payroll || {};
+  const monthly = Math.max(0, Number(p.monthly_rate) || 0);
+  const daily = Math.max(0, Number(p.daily_rate) || 0) || (monthly > 0 ? Math.round(monthly / 26) : 0);
+  return { payroll: { monthly_rate: monthly, daily_rate: daily } };
+}
+
+function workerRowFromJobs(s: any, jobs: Job[]): ReportWorkerRow {
+  const mine = jobs.filter((j) => j.assigned_worker_id === s.id);
+  const done = mine.filter((j) => j.status === 'done');
+  const durs = done.map((j) => j.duration_sec || 0).filter((d) => d > 0);
+  const issues = mine.filter((j) => j.status === 'issue').length;
+  const doneTotal = done.length + issues;
+  return {
+    session_id: s.id, name: s.name || 'Crew', role: s.role,
+    done: done.length, total: mine.length,
+    skipped: mine.filter((j) => j.status === 'skipped').length,
+    issues, cant_find: mine.filter((j) => j.status === 'cant_find').length,
+    avg_sec: durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : null,
+    wash_seconds: durs.reduce((a, b) => a + b, 0),
+    issue_rate: doneTotal > 0 ? Number(((issues / doneTotal) * 100).toFixed(1)) : 0,
+  };
+}
+
+function floorRowsFromJobs(jobs: Job[]): ReportFloorRow[] {
+  const byFloor = new Map<string, Job[]>();
+  for (const j of jobs) { const k = j.floor_code || '—'; if (!byFloor.has(k)) byFloor.set(k, []); byFloor.get(k)!.push(j); }
+  return [...byFloor.entries()].map(([floor, list]) => {
+    const done = list.filter((j) => j.status === 'done');
+    const durs = done.map((j) => j.duration_sec || 0).filter((d) => d > 0);
+    return {
+      floor, total: list.length, done: done.length,
+      remaining: list.filter((j) => j.status === 'queued' || j.status === 'in_progress' || j.status === 'cant_find').length,
+      avg_sec: durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : null,
+    };
+  }).sort((a, b) => a.floor.localeCompare(b.floor));
+}
+
+async function history30For(env: Env, sess: any) {
+  const today = todayKST();
+  const cutoff = kstDateMinus(29, today);
+  const cutoffMs = nowMs() - 31 * 86400_000;
+  const r = await env.DB.prepare(
+    `SELECT s.date AS sdate, s.id AS shift_id, j.id AS job_id, j.floor_code, j.pillar_code, j.plate_key, j.model_text,
+            j.status, j.duration_sec, j.assigned_worker_id, j.assigned_name
+       FROM shifts s JOIN jobs j ON j.shift_id = s.id AND j.company_id = s.company_id AND j.building_slug = s.building_slug
+      WHERE s.company_id = ? AND s.building_slug = ? AND (s.date >= ? OR s.created_at >= ?)
+      ORDER BY s.date ASC, j.route_order ASC`,
+  ).bind(sess.company_id, sess.building_slug, cutoff, cutoffMs).all();
+  const rows: any[] = r.results || [];
+  const isWorker = !seesAllJobs(sess);
+  const scoped = isWorker ? rows.filter((x) => !x.assigned_worker_id || x.assigned_worker_id === sess.id) : rows;
+
+  const dayMap = new Map<string, { total: number; done: number; durSum: number; durN: number; issues: number; workers: Record<string, { done: number; durSum: number; durN: number; issues: number }> }>();
+  const plateMap = new Map<string, { model: string; dates: Set<string>; floorCounts: Record<string, number>; pillarCounts: Record<string, number>; last_floor: string; last_pillar: string }>();
+  const workerTotals = new Map<string, { name: string; nights: Set<string>; cars: number; durSum: number; durN: number; issues: number; weekly: Map<string, { cars: number; durSum: number; durN: number }> }>();
+
+  for (const x of scoped) {
+    const date = x.sdate || today;
+    const wid = x.assigned_worker_id || 'unassigned';
+    const wname = x.assigned_name || '미배정';
+    if (!dayMap.has(date)) dayMap.set(date, { total: 0, done: 0, durSum: 0, durN: 0, issues: 0, workers: {} });
+    const d = dayMap.get(date)!;
+    d.total++;
+    if (!d.workers[wid]) d.workers[wid] = { done: 0, durSum: 0, durN: 0, issues: 0 };
+    const dw = d.workers[wid];
+    if (x.status === 'done') {
+      d.done++; dw.done++;
+      const dur = x.duration_sec || 0;
+      if (dur > 0) { d.durSum += dur; d.durN++; dw.durSum += dur; dw.durN++; }
+    }
+    if (x.status === 'issue') { d.issues++; dw.issues++; }
+
+    if (x.status === 'done' || x.status === 'in_progress' || x.status === 'queued') {
+      // only assigned workers count toward per-worker 30-day KPIs
+      if (x.assigned_worker_id) {
+        if (!workerTotals.has(wid)) workerTotals.set(wid, { name: wname, nights: new Set(), cars: 0, durSum: 0, durN: 0, issues: 0, weekly: new Map() });
+        const wt = workerTotals.get(wid)!;
+        wt.nights.add(date);
+        if (x.status === 'done') {
+          wt.cars++; const dur = x.duration_sec || 0;
+          if (dur > 0) { wt.durSum += dur; wt.durN++; }
+          // week bucket (Monday-based week start)
+          const dt = new Date(`${date}T00:00:00Z`);
+          const dow = (dt.getUTCDay() + 6) % 7;
+          dt.setUTCDate(dt.getUTCDate() - dow);
+          const wk = dt.toISOString().slice(0, 10);
+          if (!wt.weekly.has(wk)) wt.weekly.set(wk, { cars: 0, durSum: 0, durN: 0 });
+          const wb = wt.weekly.get(wk)!; wb.cars++; if (dur > 0) { wb.durSum += dur; wb.durN++; }
+        }
+        if (x.status === 'issue') wt.issues++;
+      }
+    }
+
+    if (x.plate_key) {
+      const pk = String(x.plate_key);
+      if (!plateMap.has(pk)) plateMap.set(pk, { model: x.model_text || '', dates: new Set(), floorCounts: {}, pillarCounts: {}, last_floor: x.floor_code || '', last_pillar: x.pillar_code || '' });
+      const pm = plateMap.get(pk)!;
+      pm.dates.add(date);
+      pm.floorCounts[x.floor_code || ''] = (pm.floorCounts[x.floor_code || ''] || 0) + 1;
+      pm.pillarCounts[x.pillar_code || ''] = (pm.pillarCounts[x.pillar_code || ''] || 0) + 1;
+      pm.last_floor = x.floor_code || pm.last_floor; pm.last_pillar = x.pillar_code || pm.last_pillar;
+      if (!pm.model && x.model_text) pm.model = x.model_text;
+    }
+  }
+
+  const topKey = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const days = [...dayMap.entries()].map(([date, d]) => ({
+    date, total: d.total, done: d.done,
+    avg_sec: d.durN ? Math.round(d.durSum / d.durN) : null,
+    issues: d.issues,
+    workers: Object.fromEntries(Object.entries(d.workers).map(([id, w]) => [id, { done: w.done, avg_sec: w.durN ? Math.round(w.durSum / w.durN) : null, issues: w.issues }])),
+  })).sort((a, b) => a.date.localeCompare(b.date));
+
+  const worker_totals = [...workerTotals.entries()].map(([id, w]) => ({
+    id, name: w.name, nights: w.nights.size, cars: w.cars,
+    avg_sec: w.durN ? Math.round(w.durSum / w.durN) : null,
+    issues: w.issues,
+    issue_rate: w.cars + w.issues > 0 ? Number(((w.issues / (w.cars + w.issues)) * 100).toFixed(1)) : 0,
+    weekly: [...w.weekly.entries()].map(([week_start, b]) => ({ week_start, cars: b.cars, avg_sec: b.durN ? Math.round(b.durSum / b.durN) : null })).sort((a, b) => a.week_start.localeCompare(b.week_start)),
+  }));
+
+  const rotation = [...plateMap.entries()].map(([plate_key, p]) => {
+    const dates = [...p.dates].sort();
+    const spanDays = dates.length >= 2 ? Math.round((new Date(`${dates[dates.length - 1]}T00:00:00Z`).getTime() - new Date(`${dates[0]}T00:00:00Z`).getTime()) / 86400_000) : 0;
+    return {
+      plate_key, model: p.model, dates_seen: dates.slice(-8), times_seen: dates.length,
+      last_floor: p.last_floor, last_pillar: p.last_pillar,
+      typical_floor: topKey(p.floorCounts), typical_pillar: topKey(p.pillarCounts),
+      weekly_repeat: dates.length >= 2 && spanDays >= 5,
+    };
+  }).sort((a, b) => b.times_seen - a.times_seen);
+
+  return { days, worker_totals, rotation };
+}
+
+interface AttendanceDbRow { session_id: string; name: string; date: string; status: 'present' | 'sick' | 'absent' | string; note: string | null; updated_at?: number }
+async function attendanceFor(env: Env, sess: any, month: string): Promise<AttendanceDbRow[]> {
+  const r = await env.DB.prepare('SELECT session_id, worker_name, date, status, note, updated_at FROM worker_attendance WHERE company_id = ? AND building_slug = ? AND date LIKE ? ORDER BY date ASC')
+    .bind(sess.company_id, sess.building_slug, `${month}-%`).all();
+  return (r.results || []).map((x: any): AttendanceDbRow => ({ session_id: x.session_id, name: x.worker_name || 'Crew', date: x.date, status: x.status, note: x.note || null, updated_at: x.updated_at }));
+}
+
+function payrollRows(workers: Array<{ id: string; name: string }>, attendance: Array<{ session_id: string; date: string; status: string }>, month: string, settings: { monthly_rate: number; daily_rate: number }): ReportPayrollRow[] {
+  return workers.map((w) => {
+    const rows = attendance.filter((a) => a.session_id === w.id && a.date.startsWith(month));
+    const present = rows.filter((a) => a.status === 'present').length;
+    const sick = rows.filter((a) => a.status === 'sick').length;
+    const absent = rows.filter((a) => a.status === 'absent').length;
+    const daily = settings.daily_rate;
+    const base = settings.monthly_rate > 0 ? settings.monthly_rate : daily * (present + sick + absent);
+    const deduction = (sick + absent) * daily;
+    return {
+      session_id: w.id, name: w.name, present_days: present, sick_days: sick, absent_days: absent,
+      monthly_rate: settings.monthly_rate, daily_rate: daily, deduction, net: Math.max(0, base - deduction),
+    };
+  });
+}
+
 async function handleTeam(env: Env, sess: any): Promise<Response> {
+  const companyRow = await env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(sess.company_id).first();
+  const settings = parseSettings(companyRow);
+  const bonusSlots = Number(companyRow?.referral_bonus_slots || 0);
   const sr = await env.DB.prepare('SELECT id, name, role, lang, last_seen_at, created_at, demo FROM sessions WHERE company_id = ? AND building_slug = ? ORDER BY created_at ASC')
     .bind(sess.company_id, sess.building_slug).all();
+  const sessionRows: any[] = sr.results || [];
   const shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
   let jobs: Job[] = [];
   if (shiftRow) {
@@ -1513,21 +1886,104 @@ async function handleTeam(env: Env, sess: any): Promise<Response> {
       .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
     jobs = visibleJobsFor((jr.results || []).map(rowToJob), sess);
   }
-  const members = [];
-  for (const s of sr.results || []) {
-    const mine = jobs.filter((j) => j.assigned_worker_id === s.id);
-    const done = mine.filter((j) => j.status === 'done');
-    const durs = done.map((j) => j.duration_sec || 0).filter((d) => d > 0);
-    members.push({
+  const today = todayKST();
+  const month = today.slice(0, 7);
+  const attendanceAll = await attendanceFor(env, sess, month);
+  const attendance_today = attendanceAll.filter((a) => a.date === today);
+  const history30 = await history30For(env, sess);
+
+  const members = sessionRows.map((s) => {
+    const wr = workerRowFromJobs(s, jobs);
+    const att = attendance_today.find((a) => a.session_id === s.id);
+    return {
       id: s.id, name: s.name || 'Crew', role: s.role, lang: s.lang, last_seen_at: s.last_seen_at,
-      done: done.length, total: mine.length,
-      skipped: mine.filter((j) => j.status === 'skipped').length,
-      issues: mine.filter((j) => j.status === 'issue').length,
-      avg_sec: durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : null,
-      wash_seconds: durs.reduce((a, b) => a + b, 0),
-    });
+      done: wr.done, total: wr.total, skipped: wr.skipped, issues: wr.issues, cant_find: wr.cant_find,
+      avg_sec: wr.avg_sec, wash_seconds: wr.wash_seconds, issue_rate: wr.issue_rate,
+      attendance: att ? att.status : 'none',
+      history30: history30.worker_totals.find((h: any) => h.id === s.id) || null,
+    };
+  });
+  const workers = sessionRows.filter((s) => s.role === 'worker');
+  const workerCount = workers.length;
+  const payroll = payrollRows(workers.map((w) => ({ id: w.id, name: w.name || 'Crew' })), attendanceAll, month, settings.payroll);
+  const historyDays = history30.days.filter((d: any) => d.date.startsWith(month));
+  const monthTotals = {
+    days: historyDays.length,
+    cars: historyDays.reduce((a: number, d: any) => a + d.total, 0),
+    done: historyDays.reduce((a: number, d: any) => a + d.done, 0),
+    avg_sec: (() => { const ds = historyDays.map((d: any) => d.avg_sec).filter(Boolean) as number[]; return ds.length ? Math.round(ds.reduce((a, b) => a + b, 0) / ds.length) : null; })(),
+    hours: Number((historyDays.reduce((a: number, d: any) => a + (d.avg_sec || 0) * d.done, 0) / 3600).toFixed(1)),
+  };
+  const holidays = upcomingHolidays(today, 3).map((h: any) => ({ ...h, weekday: new Date(`${h.date}T00:00:00Z`).getUTCDay() }));
+  const referralCode = String(sess.company_id || '').slice(-8).toUpperCase();
+  return json({
+    members, shift: shiftRow ? rowToShift(shiftRow) : null, jobs,
+    payroll_settings: settings.payroll,
+    attendance: { today: attendance_today, month: attendanceAll },
+    history30: { days: history30.days, worker_totals: history30.worker_totals, rotation: history30.rotation.slice(0, 40) },
+    month: { month, days: historyDays, totals: monthTotals },
+    referral: {
+      bonus_slots: bonusSlots, max_workers: 5 + bonusSlots, worker_count: workerCount,
+      free_slots: 5, referral_code: referralCode,
+      referral_link: `${env.APP_BASE_URL || CANONICAL_ORIGIN}/?ref=${encodeURIComponent(referralCode)}`,
+    },
+    holidays,
+    server_time: nowMs(),
+  });
+}
+
+async function handleAttendance(env: Env, request: Request, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  const body: any = await request.json().catch(() => ({}));
+  const sessionId = String(body.session_id || body.worker_session_id || '');
+  const date = String(body.date || todayKST()).slice(0, 10);
+  const status = String(body.status || '');
+  if (!sessionId) return err('session_id required', 400);
+  if (!['present', 'sick', 'absent'].includes(status)) return err('status must be present | sick | absent', 400);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err('date must be YYYY-MM-DD', 400);
+  const worker = await env.DB.prepare('SELECT id, name FROM sessions WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(sessionId, sess.company_id, sess.building_slug).first();
+  if (!worker) return err('worker not found', 404);
+  const now = nowMs();
+  const existing = await env.DB.prepare('SELECT id FROM worker_attendance WHERE company_id = ? AND building_slug = ? AND session_id = ? AND date = ?')
+    .bind(sess.company_id, sess.building_slug, sessionId, date).first();
+  if (existing) {
+    await env.DB.prepare('UPDATE worker_attendance SET status = ?, note = ?, recorded_by = ?, updated_at = ? WHERE id = ?')
+      .bind(status, body.note ? String(body.note).slice(0, 200) : null, sess.id, now, existing.id).run();
+  } else {
+    await env.DB.prepare('INSERT INTO worker_attendance (id, company_id, building_slug, session_id, worker_name, date, status, note, recorded_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(uid('at'), sess.company_id, sess.building_slug, sessionId, worker.name || 'Crew', date, status, body.note ? String(body.note).slice(0, 200) : null, sess.id, now, now).run();
   }
-  return json({ members, shift: shiftRow ? rowToShift(shiftRow) : null, jobs });
+  const month = date.slice(0, 7);
+  return json({ ok: true, attendance: await attendanceFor(env, sess, month) });
+}
+
+async function handleTeamSettings(env: Env, request: Request, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  const body: any = await request.json().catch(() => ({}));
+  const companyRow = await env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(sess.company_id).first();
+  let settingsJson: any = {};
+  try { settingsJson = JSON.parse(companyRow?.settings_json || '{}'); } catch { settingsJson = {}; }
+  const prev = parseSettings(companyRow).payroll;
+  const monthly = body.monthly_rate !== undefined ? Math.max(0, Math.round(Number(body.monthly_rate) || 0)) : prev.monthly_rate;
+  const dailyInput = body.daily_rate !== undefined ? Math.max(0, Math.round(Number(body.daily_rate) || 0)) : 0;
+  const daily = dailyInput || prev.daily_rate || (monthly > 0 ? Math.round(monthly / 26) : 0);
+  settingsJson.payroll = { monthly_rate: monthly, daily_rate: daily };
+  await env.DB.prepare('UPDATE companies SET settings_json = ? WHERE id = ?').bind(JSON.stringify(settingsJson), sess.company_id).run();
+  return json({ ok: true, payroll_settings: settingsJson.payroll });
+}
+
+async function handleShareBonus(env: Env, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  const companyRow = await env.DB.prepare('SELECT referral_bonus_slots FROM companies WHERE id = ?').bind(sess.company_id).first();
+  const current = Number(companyRow?.referral_bonus_slots || 0);
+  const next = Math.max(current, 3);
+  if (next !== current) {
+    await env.DB.prepare('UPDATE companies SET referral_bonus_slots = ? WHERE id = ?').bind(next, sess.company_id).run();
+  }
+  const wc = await env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'worker' AND demo = 0")
+    .bind(sess.company_id, sess.building_slug).first();
+  return json({ ok: true, newly_granted: next > current, bonus_slots: next, max_workers: 5 + next, worker_count: Number(wc?.c || 0), referral_code: String(sess.company_id || '').slice(-8).toUpperCase() });
 }
 
 // ── photos (R2) ───────────────────────────────────────────────────────────────
@@ -1639,6 +2095,389 @@ async function handleTelegramLink(env: Env, sess: any): Promise<Response> {
   return json({ ok: true, deepLink: `https://t.me/${telegramBotUsername(env)}?start=link_${token}`, botUsername: telegramBotUsername(env), linked: !!sess.telegram_chat_id });
 }
 
+// ── v3: reports (.xlsx / .hwpx / printable HTML) ────────────────────────────
+function jobToReportRow(j: Job, nameById: Map<string, string>): ReportJobRow {
+  return {
+    floor_code: j.floor_code, pillar_code: j.pillar_code, plate: j.plate, model: j.model_text || '',
+    tags: j.tags || [], status: j.status,
+    worker: j.assigned_name || (j.assigned_worker_id ? (nameById.get(j.assigned_worker_id) || '') : ''),
+    started_at: j.started_at ?? null, done_at: j.done_at ?? null, duration_sec: j.duration_sec ?? null,
+  };
+}
+
+function monthDaysFromJobs(rows: Array<{ date: string; job: Job }>): ReportDayRow[] {
+  const map = new Map<string, { total: number; done: number; durSum: number; durN: number }>();
+  for (const { date, job } of rows) {
+    if (!map.has(date)) map.set(date, { total: 0, done: 0, durSum: 0, durN: 0 });
+    const d = map.get(date)!;
+    d.total++;
+    if (job.status === 'done') {
+      d.done++;
+      if ((job.duration_sec || 0) > 0) { d.durSum += job.duration_sec!; d.durN++; }
+    }
+  }
+  return [...map.entries()].map(([date, d]) => ({
+    date, total: d.total, done: d.done,
+    avg_sec: d.durN ? Math.round(d.durSum / d.durN) : null,
+    hours: Number((((d.durN ? d.durSum / d.durN : 0) * d.done) / 3600).toFixed(1)),
+  })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+async function buildReportBundle(env: Env, sess: any, kind: 'daily' | 'weekly' | 'monthly', period: string | null): Promise<ReportBundle | null> {
+  const today = todayKST();
+  let date: string;
+  let month: string;
+  let weekEnd = today;
+  if (kind === 'daily') {
+    date = /^\d{4}-\d{2}-\d{2}$/.test(period || '') ? period! : today;
+    month = date.slice(0, 7);
+  } else if (kind === 'weekly') {
+    date = kstWeekStart(/^\d{4}-\d{2}-\d{2}$/.test(period || '') ? period! : today);
+    weekEnd = kstDateMinus(-6, date);
+    month = date.slice(0, 7);
+  } else {
+    month = /^\d{4}-\d{2}$/.test(period || '') ? period! : today.slice(0, 7);
+    date = today.startsWith(month) ? today : `${month}-01`;
+  }
+  const companyRow = await env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(sess.company_id).first();
+  const building = await getBuilding(env, sess.building_slug);
+  if (!building) return null;
+  const settings = parseSettings(companyRow);
+  const sr = await env.DB.prepare('SELECT id, name, role FROM sessions WHERE company_id = ? AND building_slug = ? ORDER BY created_at ASC')
+    .bind(sess.company_id, sess.building_slug).all();
+  const sessionRows: any[] = sr.results || [];
+  const nameById = new Map<string, string>(sessionRows.map((s: any) => [s.id, s.name || 'Crew']));
+
+  // Daily jobs: the shift for the requested date (fallback: latest shift)
+  let shiftRow = await env.DB.prepare('SELECT * FROM shifts WHERE company_id = ? AND building_slug = ? AND date = ? ORDER BY created_at DESC LIMIT 1')
+    .bind(sess.company_id, sess.building_slug, date).first();
+  if (!shiftRow) shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
+  let dailyJobs: Job[] = [];
+  if (shiftRow) {
+    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+      .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+    dailyJobs = visibleJobsFor((jr.results || []).map(rowToJob), sess);
+  }
+
+  // Monthly jobs across all shifts whose date is in the month
+  const mr = await env.DB.prepare(
+    `SELECT s.date AS sdate, j.* FROM shifts s JOIN jobs j ON j.shift_id = s.id AND j.company_id = s.company_id AND j.building_slug = s.building_slug
+      WHERE s.company_id = ? AND s.building_slug = ? AND s.date LIKE ? ORDER BY s.date ASC, j.route_order ASC LIMIT 800`,
+  ).bind(sess.company_id, sess.building_slug, `${month}-%`).all();
+  const monthPairs: Array<{ date: string; job: Job }> = (mr.results || [])[0] ? (mr.results as any[]).map((r: any) => ({ date: r.sdate || date, job: rowToJob(r) })) : [];
+  let monthJobs = monthPairs.map((p) => p.job);
+  if (!seesAllJobs(sess)) monthJobs = visibleJobsFor(monthJobs, sess);
+  // Make sure today's daily jobs are part of the month numbers
+  if (dailyJobs.length && shiftRow && (shiftRow.date || date).startsWith(month) && !monthJobs.length) {
+    const sd = shiftRow.date || date;
+    monthPairs.push(...dailyJobs.map((j) => ({ date: sd, job: j })));
+    monthJobs = dailyJobs;
+  }
+
+  // Weekly jobs: all shifts whose date is in the Mon–Sun week
+  let weekPairs: Array<{ date: string; job: Job }> = [];
+  if (kind === 'weekly') {
+    const wr = await env.DB.prepare(
+      `SELECT s.date AS sdate, j.* FROM shifts s JOIN jobs j ON j.shift_id = s.id AND j.company_id = s.company_id AND j.building_slug = s.building_slug
+        WHERE s.company_id = ? AND s.building_slug = ? AND s.date >= ? AND s.date <= ? ORDER BY s.date ASC, j.route_order ASC LIMIT 500`,
+    ).bind(sess.company_id, sess.building_slug, date, weekEnd).all();
+    let wkJobs = (wr.results || []).map((r: any) => rowToJob(r));
+    const wkRows: Array<{ date: string; job: Job }> = (wr.results || []).map((r: any) => ({ date: r.sdate || date, job: rowToJob(r) }));
+    if (!seesAllJobs(sess)) {
+      const allowed = new Set(visibleJobsFor<Job>(wkJobs, sess).map((j) => j.id));
+      weekPairs = wkRows.filter((p) => allowed.has(p.job.id));
+    } else {
+      weekPairs = wkRows;
+    }
+    void wkJobs;
+  }
+  const targetPairs: Array<{ date: string; job: Job }> = kind === 'weekly'
+    ? weekPairs
+    : kind === 'monthly'
+      ? monthPairs
+      : dailyJobs.map((j) => ({ date: shiftRow?.date || date, job: j }));
+  const targetJobs: Job[] = targetPairs.map((p) => p.job);
+
+  const attendanceAll = await attendanceFor(env, sess, month);
+  const attDate = kind === 'monthly' ? date : kind === 'weekly' ? weekEnd : date;
+  const attendance_today: ReportAttendanceRow[] = sessionRows.filter((s) => s.role === 'worker').map((s) => {
+    const rec = attendanceAll.find((a) => a.session_id === s.id && a.date === attDate);
+    return { session_id: s.id, name: s.name || 'Crew', date: attDate, status: (rec?.status || 'none') as any, note: rec?.note || null };
+  });
+  const attendance_month: ReportAttendanceRow[] = attendanceAll.map((a) => ({ session_id: a.session_id, name: a.name, date: a.date, status: a.status as any, note: a.note }));
+  const workerSessions = sessionRows.filter((s) => s.role === 'worker');
+  const payroll = payrollRows(workerSessions.map((w) => ({ id: w.id, name: w.name || 'Crew' })), attendanceAll, month, settings.payroll);
+
+  const workers_today = sessionRows.map((s) => workerRowFromJobs(s, targetJobs));
+  const workers_month = sessionRows.map((s) => workerRowFromJobs(s, kind === 'daily' ? monthJobs : targetJobs));
+  const monthDays = monthDaysFromJobs(kind === 'daily' ? monthPairs : targetPairs);
+  const monthTotals = {
+    days: monthDays.length,
+    cars: monthDays.reduce((a, d) => a + d.total, 0),
+    done: monthDays.reduce((a, d) => a + d.done, 0),
+    avg_sec: (() => { const ds = monthDays.map((d) => d.avg_sec).filter(Boolean) as number[]; return ds.length ? Math.round(ds.reduce((a, b) => a + b, 0) / ds.length) : null; })(),
+    hours: Number(monthDays.reduce((a, d) => a + d.hours, 0).toFixed(1)),
+  };
+
+  const upcoming = upcomingHolidays(date, 2);
+  let holiday_note: string | null = null;
+  const offToday = nightOffFor(date);
+  if (offToday) holiday_note = `${offToday.name_ko}(${offToday.date}) 전날 — 오늘 밤(${offToday.night_off_date}) 야간 휴무`;
+  else if (upcoming.length) holiday_note = `${upcoming[0].date} ${upcoming[0].name_ko} → ${upcoming[0].night_off_date} 야간 휴무`;
+
+  const reportJobs = targetJobs.slice(0, 800);
+  return {
+    kind, date, month,
+    company_name: companyRow?.name || '', company_name_ko: companyRow?.name_ko || companyRow?.name || '',
+    building_name: building.name_ko ? `${building.name_ko}` : building.name,
+    generated_at: nowMs(),
+    shift: shiftRow ? { date: shiftRow.date || date, status: shiftRow.status, starts_at: shiftRow.starts_at || 0, ends_at: shiftRow.ends_at || 0 } : null,
+    jobs: reportJobs.map((j) => jobToReportRow(j, nameById)),
+    workers_today, workers_month,
+    floors_today: floorRowsFromJobs(targetJobs), floors_month: floorRowsFromJobs(kind === 'daily' ? monthJobs : targetJobs),
+    attendance_today, attendance_month, payroll,
+    month_days: monthDays, month_jobs_count: targetJobs.length, month_totals: monthTotals,
+    payroll_settings: settings.payroll, holiday_note,
+  };
+}
+
+async function handleReport(env: Env, kind: 'daily' | 'weekly' | 'monthly', ext: string, url: URL, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  const period = kind === 'daily' ? url.searchParams.get('date') : kind === 'weekly' ? url.searchParams.get('week') : url.searchParams.get('month');
+  const bundle = await buildReportBundle(env, sess, kind, period);
+  if (!bundle) return err('report data not available', 404);
+  const base = kind === 'daily' ? `NightOps_Report_${bundle.date}` : kind === 'weekly' ? `NightOps_Weekly_${bundle.date}` : `NightOps_Monthly_${bundle.month}`;
+  const headers: Record<string, string> = { ...cors(), 'cache-control': 'no-store' };
+  if (ext === 'xlsx') {
+    const bytes = reportXlsx(bundle);
+    return new Response(bytes as any, { headers: { ...headers, 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="${base}.xlsx"` } });
+  }
+  if (ext === 'hwpx') {
+    const bytes = reportHwpx(bundle);
+    return new Response(bytes as any, { headers: { ...headers, 'content-type': 'application/hwp+zip', 'content-disposition': `attachment; filename="${base}.hwpx"` } });
+  }
+  if (ext === 'html') {
+    return new Response(reportHtml(bundle), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+  }
+  return err('unknown report format', 400);
+}
+
+// ── v3: NightOps AI chat (strictly tenant-isolated context, 30-day memory) ───
+async function applyReroute(env: Env, sess: any, floor: string, pillar: string): Promise<{ applied: boolean; moved: number; reason?: string }> {
+  const shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
+  if (!shiftRow) return { applied: false, moved: 0, reason: 'no_shift' };
+  const building = await getBuilding(env, sess.building_slug);
+  if (!building) return { applied: false, moved: 0, reason: 'no_building' };
+  const validFloor = building.floors.some((f: any) => f.code === floor);
+  if (!validFloor || !/^[A-F]\d{1,2}$/.test(pillar)) return { applied: false, moved: 0, reason: 'invalid_target' };
+  const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+    .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+  const all: Job[] = (jr.results || []).map(rowToJob);
+  const visible = visibleJobsFor(all, sess);
+  const queued = visible.filter((j) => j.status === 'queued');
+  if (!queued.length) return { applied: false, moved: 0, reason: 'no_remaining' };
+  const rest = all.filter((j) => j.status !== 'queued');
+  const maxOrder = rest.reduce((m, j) => Math.max(m, j.route_order || 0), 0);
+  const res = optimizeRoute({
+    jobs: queued,
+    floorOrder: building.floor_order ?? building.floors.map((f) => f.code).reverse(),
+    zonesByFloor: zonesByFloor(building), serpentine: true,
+    workerStart: { floor_code: floor, pillar_code: pillar }, startFromMyFloor: true,
+  });
+  const now = nowMs();
+  for (let i = 0; i < res.ordered.length; i++) {
+    const o = res.ordered[i];
+    await env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(maxOrder + i + 1, o.route_section || null, o.walk_seconds_est ?? 0, now, o.job.id, sess.company_id, sess.building_slug).run();
+  }
+  return { applied: true, moved: res.ordered.length };
+}
+
+async function handleAiChat(env: Env, request: Request, sess: any): Promise<Response> {
+  const body: any = await request.json().catch(() => ({}));
+  const message = String(body.message || '').trim().slice(0, 800);
+  if (!message) return err('message required', 400, 'empty_message');
+  const lang: Lang = body.lang === 'ko' ? 'ko' : 'uz';
+  const role: 'worker' | 'manager' = body.role === 'manager' ? 'manager' : 'worker';
+
+  const companyRow = await env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(sess.company_id).first();
+  const building = await getBuilding(env, sess.building_slug);
+  const sr = await env.DB.prepare('SELECT id, name, role, last_seen_at FROM sessions WHERE company_id = ? AND building_slug = ? ORDER BY created_at ASC')
+    .bind(sess.company_id, sess.building_slug).all();
+  const sessionRows: any[] = sr.results || [];
+  const nameById = new Map<string, string>(sessionRows.map((s: any) => [s.id, s.name || 'Crew']));
+
+  const shiftRow = await latestShiftFor(env, sess.company_id, sess.building_slug);
+  let jobs: Job[] = [];
+  if (shiftRow) {
+    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+      .bind(shiftRow.id, sess.company_id, sess.building_slug).all();
+    jobs = visibleJobsFor((jr.results || []).map(rowToJob), sess);
+  }
+  const vr = await env.DB.prepare('SELECT * FROM vehicles WHERE company_id = ? AND building_slug = ? ORDER BY COALESCE(last_washed_at, updated_at, created_at) DESC LIMIT 200')
+    .bind(sess.company_id, sess.building_slug).all();
+  const vehicles: any[] = (vr.results || []).map(rowToVehicle);
+  const msgs: any[] = await recentMessages(env, sess.company_id, shiftRow?.id || null, sess.id, 20, sess.building_slug, seesAllJobs(sess));
+  const history30 = await history30For(env, sess);
+  const now = nowMs();
+
+  const aiJobs = jobs.map((j) => ({
+    id: j.id, floor_code: j.floor_code, pillar_code: j.pillar_code, plate: j.plate, model: j.model_text,
+    tags: j.tags, status: j.status,
+    worker_name: j.assigned_name || (j.assigned_worker_id ? nameById.get(j.assigned_worker_id) || null : null),
+    route_order: j.route_order, started_at: j.started_at ?? null, done_at: j.done_at ?? null, duration_sec: j.duration_sec ?? null,
+    route_section: j.route_section ?? null,
+  }));
+  const current = aiJobs.find((j) => j.status === 'in_progress') || aiJobs.find((j) => j.status === 'queued') || null;
+
+  let team: AiContext['team'] = null;
+  if (role === 'manager') {
+    team = sessionRows.map((s: any) => {
+      const wr = workerRowFromJobs(s, jobs);
+      const cur = jobs.find((j) => j.assigned_worker_id === s.id && j.status === 'in_progress');
+      return {
+        session_id: s.id, name: s.name || 'Crew', role: s.role, done: wr.done, total: wr.total,
+        issues: wr.issues, cant_find: wr.cant_find, skipped: wr.skipped, avg_sec: wr.avg_sec,
+        current: cur ? `${cur.floor_code} · ${cur.pillar_code} ${cur.plate || ''}`.trim() : null,
+        online: s.last_seen_at ? now - s.last_seen_at < 5 * 60_000 : false,
+      };
+    });
+  }
+
+  const days = history30.days;
+  const totalCars30 = days.reduce((a: number, d: any) => a + d.done, 0);
+  const avg30vals = days.map((d: any) => d.avg_sec).filter(Boolean) as number[];
+  const avg30 = avg30vals.length ? Math.round(avg30vals.reduce((a, b) => a + b, 0) / avg30vals.length) : null;
+  const repeatCount = history30.rotation.filter((r: any) => r.weekly_repeat).length;
+  const lastWeek = days.find((d: any) => {
+    const diff = Math.round((new Date(`${todayKST()}T00:00:00Z`).getTime() - new Date(`${d.date}T00:00:00Z`).getTime()) / 86400_000);
+    return diff >= 5 && diff <= 9;
+  });
+  const history_summary = [
+    `Last 30 days: ${days.length} shifts, ${totalCars30} cars done, avg ${avg30 ? (avg30 / 60).toFixed(1) : '—'} min/car.`,
+    lastWeek ? `Same weekday last week (${lastWeek.date}): ${lastWeek.done}/${lastWeek.total} cars, avg ${lastWeek.avg_sec ? (lastWeek.avg_sec / 60).toFixed(1) : '—'} min/car.` : '',
+    `Weekly-rotation repeated plates: ${repeatCount}; top repeated: ${history30.rotation.filter((r: any) => r.weekly_repeat).slice(0, 6).map((r: any) => `${r.plate_key}(${r.model || '?'} ${r.typical_floor || r.last_floor} ${r.typical_pillar || r.last_pillar})`).join(', ') || 'none'}.`,
+    history30.worker_totals.length ? `Worker 30d totals: ${history30.worker_totals.map((w: any) => `${w.name}: ${w.cars} cars / ${w.nights} nights, avg ${w.avg_sec ? (w.avg_sec / 60).toFixed(1) : '—'}m, issues ${w.issues}`).join('; ')}.` : '',
+  ].filter(Boolean).join(' ');
+
+  const informed = [...sessionRows].sort((a: any, b: any) => (b.last_seen_at || 0) - (a.last_seen_at || 0));
+  void informed;
+  const upcoming = upcomingHolidays(todayKST(), 1);
+  const offToday = nightOffFor(todayKST());
+  const holidays_note = offToday
+    ? `Tonight (${offToday.night_off_date}) is OFF — ${offToday.name_ko} is ${offToday.date}.`
+    : upcoming.length ? `Next Korean holiday: ${upcoming[0].date} ${upcoming[0].name_ko} → night off ${upcoming[0].night_off_date}.` : null;
+
+  const ctx: AiContext = {
+    role, name: sess.name || 'Crew', company: companyRow?.name_ko || companyRow?.name || '',
+    building: building?.name_ko || building?.name || sess.building_slug,
+    today: todayKST(), now, shift: shiftRow ? { id: shiftRow.id, date: shiftRow.date || todayKST(), status: shiftRow.status, starts_at: shiftRow.starts_at || 0 } : null,
+    jobs: aiJobs, current_job: current,
+    vehicles: vehicles.map((v) => ({ plate_key: v.plate_key, model: v.model || '', color: v.color || '', size_class: v.size_class || null, notes: v.notes || '', scratch_notes: v.scratch_notes || [], last_floor_code: v.last_floor_code, last_pillar_code: v.last_pillar_code, seen_count: v.seen_count || 0 })),
+    messages: msgs.map((m) => ({ from_role: m.from_role, from_name: m.from_name, text: m.original_text, uz: m.translations?.uz, created_at: m.created_at })),
+    team,
+    history30: { days, worker_totals: history30.worker_totals, rotation: history30.rotation },
+    history_summary, holidays_note,
+  };
+
+  const result = await runAiChat(env, ctx, message, lang);
+  let actionOut: any = null;
+  if (result.action && result.action.type === 'reroute') {
+    const applied = await applyReroute(env, sess, result.action.floor, result.action.pillar);
+    actionOut = { ...result.action, applied: applied.applied, moved: applied.moved, reason: applied.reason || null };
+    if (!applied.applied && !result.fallback) {
+      // leave reply as-is; action.applied=false tells the client to show the reason
+    }
+  }
+
+  // Persist chat turns for continuity (scoped to session)
+  try {
+    await env.DB.prepare('INSERT INTO ai_messages (id, company_id, building_slug, session_id, role, content, created_at) VALUES (?,?,?,?,?,?,?)')
+      .bind(uid('ai'), sess.company_id, sess.building_slug, sess.id, 'user', message, now).run();
+    await env.DB.prepare('INSERT INTO ai_messages (id, company_id, building_slug, session_id, role, content, created_at) VALUES (?,?,?,?,?,?,?)')
+      .bind(uid('ai'), sess.company_id, sess.building_slug, sess.id, 'assistant', result.reply.slice(0, 4000), nowMs()).run();
+  } catch { /* non-fatal */ }
+
+  return json({
+    ok: true, reply: result.reply, action: actionOut, model: result.model, fallback: !!result.fallback,
+    context: { jobs: aiJobs.length, done: aiJobs.filter((j) => j.status === 'done').length, history_days: days.length, rotation_plates: history30.rotation.length },
+    server_time: nowMs(),
+  });
+}
+
+// ── v3: AI file / photo car-list extraction ────────────────────────────────
+async function handleAiExtract(env: Env, request: Request, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
+  const form: any = await request.formData().catch(() => null);
+  const file = form?.get?.('file') as any;
+  if (!file || typeof file === 'string') return err('file required', 400, 'no_file');
+  if ((file.size ?? 0) > 8 * 1024 * 1024) return err('file too large', 413, 'too_large');
+  const name = String(file.name || 'upload');
+  const type = String(file.type || '');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const ko = String(form?.get?.('lang') || sess.lang) === 'ko';
+  const td = new TextDecoder();
+  let cars: ExtractedCar[] = [];
+  let source = 'text';
+  let preview = '';
+  let message = '';
+
+  if (ext === 'xlsx' || type.includes('spreadsheetml')) {
+    source = 'xlsx';
+    try {
+      const rows = await extractXlsxRows(bytes);
+      preview = rows.slice(0, 6).map((r) => r.join(' | ')).join('\n');
+      cars = parseCarsFromRows(rows);
+      if (!cars.length) message = ko ? 'Excel에서 차량 목록을 찾지 못했습니다. 헤더에 층·기둥·번호가 있는지 확인해 주세요.' : "Excel'dan mashinalar topilmadi. Ustunlarda qavat·ustun·raqam borligini tekshiring.";
+    } catch {
+      message = ko ? 'Excel 파일을 열지 못했습니다. CSV나 텍스트로 다시 시도해 주세요.' : "Excel faylni ochib bo'lmadi. CSV yoki matn bilan urinib ko'ring.";
+    }
+  } else if (ext === 'csv' || type.includes('csv')) {
+    source = 'csv';
+    const text = td.decode(bytes);
+    const r = parseCsvText(text);
+    preview = r.rows.slice(0, 6).map((x) => x.join(' | ')).join('\n');
+    cars = r.cars;
+    if (!cars.length) message = ko ? 'CSV에서 차량 목록을 찾지 못했습니다.' : "CSV'dan mashinalar topilmadi.";
+  } else if (ext === 'txt' || type.startsWith('text/')) {
+    source = 'txt';
+    const text = td.decode(bytes);
+    preview = text.slice(0, 300);
+    cars = parseCarsFromText(text);
+    if (!cars.length) message = ko ? '텍스트에서 차량 목록을 찾지 못했습니다.' : "Matndan mashinalar topilmadi.";
+  } else if (ext === 'pdf' || type.includes('pdf')) {
+    source = 'pdf';
+    const text = extractPdfText(bytes);
+    if (text) {
+      preview = text.slice(0, 300);
+      cars = parseCarsFromText(text);
+    }
+    if (!cars.length) message = ko ? 'PDF에서 차량 목록을 읽지 못했습니다. 사진이나 CSV/Excel로 올려주세요.' : "PDF'dan mashinalar ro'yxatini o'qib bo'lmadi. Rasm yoki CSV/Excel yuklang.";
+  } else if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'heic'].includes(ext)) {
+    source = 'image';
+    const transcript = await visionTranscribe(env, bytes, type || 'image/jpeg', ko ? 'ko' : 'uz');
+    if (transcript) {
+      preview = transcript.slice(0, 400);
+      cars = parseCarsFromText(transcript);
+      if (!cars.length) cars = parseCarsFromText(transcript.replace(/[,;|]/g, ' '));
+    }
+    if (!cars.length) {
+      message = transcript
+        ? (ko ? `사진에서 차량 형식을 찾지 못했습니다: ${transcript.slice(0, 140)}` : `Rasmda mashina formati topilmadi: ${transcript.slice(0, 140)}`)
+        : (ko ? '사진에서 차량 목록을 읽지 못했습니다. 더 선명한 사진을 올려주세요.' : "Rasmdan ro'yxatni o'qib bo'lmadi. Aniqroq rasm yuklang.");
+    }
+  } else {
+    const text = td.decode(bytes);
+    cars = parseCarsFromText(text);
+    if (!cars.length) message = ko ? '지원하지 않는 형식입니다. PNG·JPG·XLSX·CSV·PDF·TXT를 올려주세요.' : "Qo'llab-quvvatlanmaydigan format. PNG·JPG·XLSX·CSV·PDF·TXT yuklang.";
+  }
+
+  // PIPA: never echo full plates back
+  cars = cars.map((c) => ({ ...c, plate: c.plate ? c.plate.replace(/[^0-9]/g, '').slice(-4) : null }));
+  return json({ ok: true, source, cars, preview, message, server_time: nowMs() });
+}
+
 // ── main fetch ────────────────────────────────────────────────────────────────
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -1678,10 +2517,18 @@ export default {
       if (path === '/api/translate' && request.method === 'POST') return await handleTranslate(env, request);
       if (path === '/api/live' && request.method === 'GET') return await handleLive(env, url, sess);
       if (path === '/api/team' && request.method === 'GET') return await handleTeam(env, sess);
+      if (path === '/api/attendance' && request.method === 'POST') return await handleAttendance(env, request, sess);
+      if (path === '/api/team/settings' && request.method === 'POST') return await handleTeamSettings(env, request, sess);
+      if (path === '/api/team/share-bonus' && request.method === 'POST') return await handleShareBonus(env, sess);
+      if (path === '/api/ai/chat' && request.method === 'POST') return await handleAiChat(env, request, sess);
+      if (path === '/api/ai/extract' && request.method === 'POST') return await handleAiExtract(env, request, sess);
+      const reportMatch = path.match(/^\/api\/reports\/(daily|weekly|monthly)\.(xlsx|hwpx|html)$/);
+      if (reportMatch && request.method === 'GET') return await handleReport(env, reportMatch[1] as any, reportMatch[2], url, sess);
       if (path === '/api/photos' && request.method === 'POST') return await handlePhotoUpload(env, request, sess);
       if (path === '/api/buildings' && request.method === 'POST') return await handleBuildingCreate(env, request, sess);
       if (path === '/api/session/building' && request.method === 'POST') return await handleSessionBuilding(env, request, sess);
       if (path === '/api/invites/rotate' && request.method === 'POST') return await handleInviteRotate(env, sess);
+      if (path === '/api/invites/manager' && request.method === 'POST') return await handleManagerInvite(env, sess);
       if (path === '/api/shift/close' && request.method === 'POST') return await handleShiftClose(env, request, sess);
       if (path === '/api/messages' && request.method === 'GET') return await handleMessagesGet(env, url, sess);
       if (path === '/api/messages' && request.method === 'POST') return await handleMessagePost(env, request, sess);

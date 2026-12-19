@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { SAMPLE_DISPATCH, SAMPLE_DISPATCH_2, parseDispatch, normalizePlate } from '../shared/parser';
-import { TAG_DEFS } from '../shared/glossary';
+import { TAG_DEFS, matchTags } from '../shared/glossary';
+import { teamApi } from '../lib/api';
+import { WorkerPickChip } from './WorkerBadge';
 import type { ParsedJob, TagKey } from '../shared/types';
 import { Sheet, TagPill } from './ui';
 import { cls, uid } from '../lib/utils';
@@ -12,10 +14,27 @@ interface Props {
 }
 
 const ALL_TAGS = Object.keys(TAG_DEFS) as TagKey[];
+const KO_CHIPS: Array<{ label: string; tag: TagKey }> = [
+  { label: '기스주의', tag: 'scratch_caution' }, { label: 'Wax 세차', tag: 'wax' }, { label: '전체유리', tag: 'all_glass' },
+  { label: '하단 신경', tag: 'lower_body' }, { label: '휠 집중', tag: 'wheel' }, { label: '스티커', tag: 'sticker' }, { label: '실내 포함', tag: 'interior' },
+];
 
 export function ParsePanel({ onSaved, autoSample = false }: Props) {
-  const { t, building, lang, saveDispatch, showToast } = useApp();
+  const { t, building, lang, session, saveDispatch, showToast } = useApp();
+  const [workers, setWorkers] = useState<Array<{ id: string; name: string; role: string }>>([]);
+  const [assigneeId, setAssigneeId] = useState('');
   const [raw, setRaw] = useState('');
+
+  useEffect(() => {
+    if (!session || session.token === 'local') return;
+    (async () => {
+      try {
+        const data = await teamApi(session.token);
+        const list = (data?.members || []).filter((m: any) => m.role === 'worker' || (data?.members || []).length === 1);
+        setWorkers(list.map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
+      } catch { /* ignore */ }
+    })();
+  }, [session]);
   const [source, setSource] = useState<'sample1' | 'sample2' | ''>('');
   const [jobs, setJobs] = useState<ParsedJob[]>([]);
   const [unresolved, setUnresolved] = useState<string[]>([]);
@@ -79,7 +98,8 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
     if (!jobs.length || saving) return;
     setSaving(true);
     try {
-      const id = await saveDispatch(raw, jobs, policy, shiftMessage.trim() || undefined);
+      const assignee = assigneeId ? (workers.find((w) => w.id === assigneeId) || null) : null;
+      const id = await saveDispatch(raw, jobs, policy, shiftMessage.trim() || undefined, assignee);
       showToast(t('disp.saved_toast'));
       onSaved(id);
     } catch (e: any) {
@@ -188,6 +208,20 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 >{label}</button>
               ))}
             </div>
+            {workers.length > 0 && (
+              <div className="mb-4" data-testid="dispatch-assign">
+                <label className="label block mb-1.5">{t('team.assign')}</label>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" data-testid="dispatch-assign-none" onClick={() => setAssigneeId('')} className={cls('tap inline-flex min-h-[38px] items-center rounded-full border px-3 text-[12px] font-extrabold', !assigneeId ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                    {t('team.assign_unassigned')}
+                  </button>
+                  {workers.map((w) => (
+                    <WorkerPickChip key={w.id} name={w.name} seed={w.id} selected={assigneeId === w.id} onClick={() => setAssigneeId(w.id)} testid={`dispatch-assign-${w.id}`} />
+                  ))}
+                </div>
+                <p className="t-caption mt-1.5 text-ink3">{t('disp.reassign_note')}</p>
+              </div>
+            )}
             <label className="label block mb-1.5">{t('disp.shift_message')}</label>
             <input className="field mb-4" placeholder={t('disp.shift_message_ph')} value={shiftMessage} onChange={(e) => setShiftMessage(e.target.value)} />
             <button className="btn-primary w-full !min-h-[56px] text-base" data-testid="dispatch-save" onClick={submit} disabled={saving || jobs.length === 0}>
@@ -246,6 +280,22 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
             <div>
               <label className="label block mb-1">{t('disp.note')}</label>
               <input className="field" value={editing.note_original ?? ''} onChange={(e) => updateJob(editing.temp_id, { note_original: e.target.value || null })} />
+              <div className="mt-2 flex flex-wrap gap-1.5" data-testid="ko-instruction-chips">
+                {KO_CHIPS.map((c) => (
+                  <button
+                    key={c.label}
+                    type="button"
+                    data-testid={`ko-chip-${c.tag}`}
+                    onClick={() => {
+                      const note = editing.note_original || '';
+                      const nextNote = note.includes(c.label) ? note : (note ? `${note} · ${c.label}` : c.label);
+                      const auto = matchTags(nextNote);
+                      updateJob(editing.temp_id, { note_original: nextNote, tags: Array.from(new Set([...editing.tags, ...auto, c.tag])) });
+                    }}
+                    className="rounded-full border border-hairline bg-inset px-3 py-1.5 text-[12px] font-bold text-ink2"
+                  >{c.label}</button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="label block mb-1.5">{t('disp.tags')}</label>

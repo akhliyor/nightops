@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, LogOut, MessageCircle, Moon, RefreshCw, Send, Sun, UserRound } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { LangSwitch, Sheet } from '../../components/ui';
+import { LinkedAccounts } from '../../components/LinkedAccounts';
 import { telegramLinkApi } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
 import { copyText, displayCompanyName, displaySessionName, fmtClock, minutes } from '../../lib/utils';
@@ -86,6 +87,8 @@ export function MeTab() {
         <LangSwitch />
       </div>
 
+      <LinkedAccounts />
+
       {/* telegram link */}
       <div className="card mb-3 p-4">
         <div className="flex items-start justify-between gap-3">
@@ -141,7 +144,7 @@ export function MeTab() {
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v2.0.0</span>
+        <span>NightOps v3.0.0</span>
         <button className="font-semibold underline underline-offset-2" data-testid="me-leave" onClick={() => setLeaveOpen(true)}>{t('me.leave')}</button>
       </div>
 

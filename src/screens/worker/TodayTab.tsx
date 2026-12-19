@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Flag, Image as ImageIcon, MapPin, MessageSquare, Pencil, RotateCcw, SkipForward, Sparkles, TriangleAlert } from 'lucide-react';
+import { Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Flag, Image as ImageIcon, MapPin, MessageSquare, Pencil, RotateCcw, SkipForward, Sparkles, Timer, TriangleAlert } from 'lucide-react';
+import { POPULAR_MODELS, SIZE_CLASSES, fmtEstimate, fmtTimer, inferSizeClass, jobTargetSec, sizeClassDef, workloadEstimateSec, type SizeClass } from '../../shared/workload';
 import { useApp } from '../../lib/store';
 import { useNow, useTranslated } from '../../lib/hooks';
 import type { ChatMessage, Job, Vehicle } from '../../shared/types';
@@ -11,8 +12,9 @@ import { cls, fmtClock, fmtDateLocale, minutes } from '../../lib/utils';
 
 export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const app = useApp();
-  const { t, lang, building, shift, jobs, vehicles, photos, pendingPhotos, messages, jobEvent, undoDone, addPhoto, showToast, session } = app;
+  const { t, lang, building, buildings, switchBuilding, shift, jobs, vehicles, photos, pendingPhotos, messages, jobEvent, undoDone, addPhoto, saveVehicle, showToast, session } = app;
   const now = useNow(15000);
+  const liveNow = useNow(1000);
   const [skipFor, setSkipFor] = useState<Job | null>(null);
   const [issueFor, setIssueFor] = useState<Job | null>(null);
   const [scratchConfirmFor, setScratchConfirmFor] = useState<Job | null>(null);
@@ -61,6 +63,13 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
 
   const memory = current ? findMemory(current, vehicles) : null;
   const noteTr = useTranslated(current?.note_original);
+  const currentSize: SizeClass = (memory?.size_class && ['small', 'sedan', 'suv'].includes(memory.size_class)
+    ? memory.size_class as SizeClass
+    : inferSizeClass(memory?.model || current?.model_text || '')) as SizeClass;
+  const currentTargetSec = current ? jobTargetSec(current, vehicles) : 0;
+  const elapsedSec = current?.started_at ? Math.max(0, Math.floor((liveNow - current.started_at) / 1000)) : 0;
+  const timerPct = currentTargetSec > 0 ? Math.min(1.25, elapsedSec / currentTargetSec) : 0;
+  const workload = useMemo(() => workloadEstimateSec(jobs, vehicles), [jobs, vehicles, now]);
   const replyTr = useTranslated(current?.manager_reply);
   const next = current ? ordered.find((j) => j.id !== current.id && j.status === 'queued') : null;
   const cantFind = ordered.filter((j) => j.status === 'cant_find');
@@ -175,7 +184,29 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           <span className="chip bg-inset text-ink2">{t('today.par', { n: 13.8 })}</span>
           {eta ? <span className="chip bg-routeSoft text-route"><CheckCircle2 size={12} /> {t('today.eta', { t: fmtClock(eta) })}</span> : null}
         </div>
+        <div className="mt-2.5 flex items-center gap-2 rounded-[14px] border border-hairline bg-inset px-3 py-2" data-testid="workload-estimate" data-seconds={workload.seconds}>
+          <Timer size={15} className="shrink-0 text-accent" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[12.5px] font-extrabold leading-tight">{t('today.workload', { est: fmtEstimate(workload.seconds, lang) })}</div>
+            <div className="t-caption text-ink2">{t('today.workload_sub', { n: workload.remaining })}</div>
+          </div>
+        </div>
       </div>
+
+      {/* multi-building quick switch — one night across 2–3 complexes */}
+      {buildings.length > 1 && (
+        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" data-testid="building-quick-switch">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-ink3"><Building2 size={12} /> {t('bld.quick_switch')}</span>
+          {buildings.map((b) => {
+            const on = b.slug === building?.slug;
+            return (
+              <button key={b.slug} type="button" data-testid={`building-chip-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-extrabold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                {b.name_ko || b.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {current ? (
         <div className="hero relative overflow-hidden p-5" data-testid="today-hud">
@@ -249,10 +280,92 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
             <div className="relative mt-3 text-[12.5px] font-semibold text-warn">⏳ {t('today.waiting_reply')}</div>
           ) : null}
 
-          <div className="relative mt-3.5 flex items-center gap-2 text-[11.5px] text-ink2">
-            <span>⏱ {current.started_at ? t('today.started', { t: fmtClock(current.started_at) }) : t('today.not_started')}</span>
-            <span>·</span>
-            <span>📷 {photos.filter((p) => p.job_id === current.id).length + pendingPhotos.filter((p) => p.job_id === current.id).length}</span>
+          {/* live per-car timer (compared against target time for its size) */}
+          <div className="relative mt-3 rounded-[16px] border border-hairline bg-card/80 p-3" data-testid="today-timer" data-elapsed={elapsedSec} data-target={currentTargetSec}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="t-micro text-ink3">{t('today.timer')}</span>
+                <span className={cls('num text-[26px] font-black leading-none tabular tracking-[-0.02em]', timerPct >= 1 ? 'text-bad' : timerPct >= 0.8 ? 'text-warn' : 'text-accent')}>{current.started_at ? fmtTimer(elapsedSec) : '00:00'}</span>
+              </div>
+              <div className="text-right">
+                <div className="t-caption font-bold text-ink2">{t('today.target', { t: fmtTimer(currentTargetSec) })}</div>
+                <div className="t-caption text-ink3">{sizeClassDef(currentSize)[lang === 'ko' ? 'ko' : 'uz']} · {sizeClassDef(currentSize).range}</div>
+              </div>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-inset">
+              <div className={cls('h-full rounded-full transition-all', timerPct >= 1 ? 'bg-bad' : timerPct >= 0.8 ? 'bg-warn' : 'bg-accent')} style={{ width: `${Math.min(100, timerPct * 100)}%` }} />
+            </div>
+            {timerPct >= 1 && <div className="mt-1.5 text-[11.5px] font-bold text-bad">⏱ {t('today.overtime')} · +{fmtTimer(elapsedSec - currentTargetSec)}</div>}
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink2">
+              <span>📷 {photos.filter((p) => p.job_id === current.id).length + pendingPhotos.filter((p) => p.job_id === current.id).length}</span>
+              <span className="ml-auto" />
+            </div>
+          </div>
+
+          {/* 1-tap vehicle size & model chips → Car Memory + workload estimate */}
+          <div className="relative mt-2.5 rounded-[16px] border border-hairline bg-card/80 p-3" data-testid="today-size-block">
+            <div className="t-micro mb-1.5 text-ink3">{t('today.size_title')}</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {SIZE_CLASSES.map((s) => {
+                const on = currentSize === s.key;
+                return (
+                  <button
+                    key={s.key}
+                    type="button"
+                    data-testid={`today-size-${s.key}`}
+                    aria-pressed={on}
+                    onClick={async () => {
+                      const key = memory?.plate_key || current.plate_key || (current.plate || '').replace(/[^0-9]/g, '');
+                      if (!key) return;
+                      await saveVehicle({
+                        ...(memory?.id ? { id: memory.id } : {}),
+                        plate_display: memory?.plate_display || current.plate || key,
+                        plate_key: key,
+                        model: memory?.model || current.model_text || '',
+                        color: memory?.color || '',
+                        notes: memory?.notes || '',
+                        size_class: s.key,
+                      });
+                      showToast(t('today.size_saved'));
+                    }}
+                    className={cls('tap rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-extrabold leading-tight', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
+                  >
+                    <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
+                    <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="t-micro mb-1.5 mt-2.5 text-ink3">{t('today.popular_models')}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {POPULAR_MODELS.map((m, i) => {
+                const on = (memory?.model || current.model_text || '') === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    data-testid={`today-model-${i}`}
+                    onClick={async () => {
+                      const key = memory?.plate_key || current.plate_key || (current.plate || '').replace(/[^0-9]/g, '');
+                      if (!key) return;
+                      await saveVehicle({
+                        ...(memory?.id ? { id: memory.id } : {}),
+                        plate_display: memory?.plate_display || current.plate || key,
+                        plate_key: key,
+                        model: m,
+                        color: memory?.color || '',
+                        notes: memory?.notes || '',
+                        size_class: memory?.size_class || inferSizeClass(m),
+                      });
+                      showToast(t('today.size_saved'));
+                    }}
+                    className={cls('rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold', on ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-inset text-ink2')}
+                  >
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="relative mt-4 flex gap-2">

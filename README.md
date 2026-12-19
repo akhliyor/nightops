@@ -108,3 +108,26 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 - **Per-worker isolation inside a team:** `/api/state`, `/api/live`, `/api/team` and `/api/messages` show a worker only their own + unassigned (team-pool) jobs and only team-broadcast messages, direct messages addressed to them, and their own messages (`messages.from_session_id`, migration `0003_worker_isolation.sql`). A worker cannot mutate a colleague's assigned job.
 - **Company trust badge (§5):** picking a listed preset company without HQ verification creates a private `미인증 · Tasdiqlanmagan` team space; the badge is shown in the workspace header (and the onboarding step explains it). Own custom companies carry no badge.
 - Plates and vehicle notes are scoped per company + building; photos live in private R2 and are served only to a session of the owning company; demo tenants are isolated per session.
+
+---
+
+## NightOps v3 — AI, Reports, Linking & KPIs
+
+**v3.0.0** (live at https://nightops.useclasspilot.com) adds:
+
+| Upgrade | What ships |
+|---|---|
+| **Manager Settings & 1-tap Logout** | Gear button in the manager header opens a Settings sheet (account, Day/Night, KO/UZ, Linked Accounts, 1-tap Logout) — plus a 1-tap Logout button in `TeamTab`. No role switch needed. |
+| **Merge placeholder fix** | Removed the literal `\n` typo in the Uzbek merge placeholder. |
+| **Unified single-account linking** | `user_identities` (Google + KakaoTalk + Telegram on ONE `users` row), verified-email auto-link, `/api/auth/identities`, `/api/auth/link/start` (OAuth link state nonce / Telegram 1-tap link), Linked Accounts UI in MeTab + Manager Settings. |
+| **Real HQ reports** | `GET /api/reports/{daily,weekly,monthly}.{xlsx,hwpx,html}` — pure-TS OOXML `.xlsx` (multi-sheet: summary, cars, floors, worker KPIs, attendance, salary deduction, weekly/monthly), real Hancom `.hwpx` package (mimetype + META-INF + header.xml + section0.xml, validated with rhwp), printable PDF report via `@media print` + autoprint. Daily / Weekly / Monthly selector in TeamTab. |
+| **Manager benefits** | Named worker allocation with colored initial badges in Dispatch/Merge/Live; Worker KPI table (`cars/night`, `avg min/car`, issue rate) + 30-day weekly-rotation trend bars; attendance (`출근 / 병가 / 결근`) + monthly/daily salary settings + automatic sick-day deduction; Korean 2026–2027 holiday calendar highlighting **2026-12-25 성탄절 → 2026-12-24 Thursday night off**; 5 free worker slots + share/manager-invite **+3 bonus slots** (`referral_bonus_slots`, `/api/team/share-bonus`, `/api/invites/manager`). |
+| **Worker benefits** | Live per-car timer vs size target + stored `duration_sec`; 1-tap vehicle size chips (`경차·소형 5–10m` / `세단 10–15m` / `SUV·대형 15–20m`) + popular model chips (`BMW 5`, `그랜저`, `GV80`, `카니발`, `테슬라 Model Y`); Tonight's Workload Estimate; multi-building quick switch on Today/Route/Dispatch. |
+| **Floating NightOps AI** | Bottom-right AI button on every tab (Worker + Manager). `POST /api/ai/chat` uses Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) grounded 100% in tenant-isolated D1 context (shift, jobs, Car Memory, messages, 30-day rotation history). Worker: next-car/route/tag/30-day compare + structured `reroute` action applied to queued jobs. Manager: live summary, slow/stuck cars, 30-day trend, Korean HQ notice drafts. `POST /api/ai/extract` reads a photo (Workers AI vision) or CSV/TXT/XLSX/PDF file and offers 1-tap **Add & Assign to Shift**. |
+| **2D KakaoMap-style indoor map** | `Map3D.tsx` now renders a razor-sharp 2D SVG architectural floor plan (floor tabs, A–F zones, numbered pillars, glowing route polyline + chevrons, numbered status pins, pulsing blue worker dot + compass heading cone, zoom/pan, tap-pin sheet + Zone Calibrator). No WebGL. |
+| **Real Busan building catalog** | 12 real complexes seeded from public K-apt / 건축HUB facts: 해운대 두산위브더제니스 (B1–B5, 3,942면), 해운대 아이파크 (B1–B6, 3,351면), WBC 더 팰리스 (B1–B5, 934면), 용호동 W (B1–B6, 3,090면), 더샵 센텀스타 (B1–B5, 1,850면), 트럼프월드 센텀 (B1–B3, 937면), 마린시티 두산위브 포세이돈 (B1–B5, 600면), 아델리스 (B1–B3, 1,170면), 카멜리아 (B1–B3, 749면), 제이드 (B1–B6, 886면), LG 메트로시티 (B1–B3, 12,467면), 해운대 힐스테이트 두산위브 (B1–B7, 3,911면). |
+| **Quick Korean instruction chips** | 1-tap chips (`기스주의`, `Wax 세차`, `전체유리`, `하단 신경`, `휠 집중`, `스티커`, `실내 포함`) in Dispatch merge, ParsePanel edit sheet and Live composer. |
+
+**Verification:** `npm test` (41 tests incl. `tests/v3.test.ts`), `tsc -b`, worker typecheck, remote D1 migration `0004_v3.sql`, `scripts/test_tenant_isolation.py` (66/66), `scripts/qa_v3_live.py` (56/56, writes `qa-results-v3.json` and screenshots `downloads/nightops-v3-*.png`).
+
+**Still open:** a dedicated `NightOps` Google OAuth app needs a separate Google Cloud project + consent screen named NightOps (the consent screen name is project-level; it currently shows the shared `classpilot-515604` app name). Google Cloud Console requires the user's interactive sign-in/2FA, so `GOOGLE_CLIENT_ID/SECRET` remain on the shared client until handed over.

@@ -1,19 +1,49 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, ChevronRight, Layers, Merge, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Building2, CheckCircle2, ChevronRight, Layers, Merge, Sparkles } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { ParsePanel } from '../../components/ParsePanel';
 import { TagPill } from '../../components/ui';
+import { WorkerPickChip } from '../../components/WorkerBadge';
+import { teamApi } from '../../lib/api';
 import { cls, fmtDateLocale } from '../../lib/utils';
+
+const KO_CHIPS = ['기스주의', 'Wax 세차', '전체유리', '하단 신경', '휠 집중', '스티커', '실내 포함']; 
 
 const MERGE_SAMPLE = `5층 -> 이거하고 1층 go
 5층 D12 9090 기스주의
 1층 C07 5512 Wax 세차`;
 
 export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
-  const { t, lang, shift, jobs, building, mergeDispatch, showToast } = useApp();
+  const { t, lang, session, shift, jobs, building, buildings, switchBuilding, mergeDispatch, showToast } = useApp();
   const [mergeText, setMergeText] = useState('');
   const [merging, setMerging] = useState(false);
   const [mergeResult, setMergeResult] = useState<{ added_count: number; unresolved: string[] } | null>(null);
+  const [workers, setWorkers] = useState<Array<{ id: string; name: string; role: string }>>([]);
+  const [mergeWorkerId, setMergeWorkerId] = useState('');
+
+  useEffect(() => {
+    if (!session || session.token === 'local') return;
+    (async () => {
+      try {
+        const data = await teamApi(session.token);
+        const list = (data?.members || []).filter((m: any) => m.role === 'worker' || (data?.members || []).length === 1);
+        setWorkers(list.map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
+      } catch { /* ignore */ }
+    })();
+  }, [session, shift?.id]);
+
+  const appendChip = (label: string) => {
+    setMergeText((prev) => {
+      const line = prev.split('\n');
+      const last = line.length ? line[line.length - 1] : '';
+      if (last.trim()) {
+        line[line.length - 1] = last.includes(label) ? last : `${last.trimEnd()} ${label}`;
+        return line.join('\n');
+      }
+      if (prev.includes(label)) return prev;
+      return prev ? `${prev}${prev.endsWith('\n') ? '' : '\n'}${label}` : label;
+    });
+  };
 
   const summary = useMemo(() => {
     const done = jobs.filter((j) => j.status === 'done').length;
@@ -28,7 +58,7 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
     setMerging(true);
     setMergeResult(null);
     try {
-      const res = await mergeDispatch(shift.id, mergeText.trim());
+      const res = await mergeDispatch(shift.id, mergeText.trim(), mergeWorkerId || null);
       setMergeResult(res);
       if (res.added_count > 0) {
         showToast(t('merge.done_toast'));
@@ -47,6 +77,20 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
         <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('disp.title')}</h1>
         <p className="t-caption leading-relaxed text-ink2">{t('disp.sub')}</p>
       </div>
+
+      {buildings.length > 1 && (
+        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" data-testid="dispatch-building-switch">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-ink3"><Building2 size={12} /> {t('bld.quick_switch')}</span>
+          {buildings.map((b) => {
+            const on = b.slug === building?.slug;
+            return (
+              <button key={b.slug} type="button" data-testid={`dispatch-building-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-extrabold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                {b.name_ko || b.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {shift && jobs.length > 0 && (
         <div className="card mb-4 border-accent/30 p-4">
@@ -76,6 +120,30 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
               </div>
             </div>
             <p className="t-caption mt-2 leading-relaxed text-ink2">{t('merge.sub')}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5" data-testid="merge-ko-chips">
+              {KO_CHIPS.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  data-testid={`merge-ko-chip-${label}`}
+                  onClick={() => appendChip(label)}
+                  className="rounded-full border border-hairline bg-card px-3 py-1.5 text-[12px] font-bold text-ink2 tap"
+                >{label}</button>
+              ))}
+            </div>
+            {workers.length > 0 && (
+              <div className="mt-2.5" data-testid="merge-assign">
+                <div className="t-micro mb-1.5 text-ink3">{t('team.assign')}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" data-testid="merge-assign-none" onClick={() => setMergeWorkerId('')} className={cls('tap inline-flex min-h-[36px] items-center rounded-full border px-3 text-[12px] font-extrabold', !mergeWorkerId ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                    {t('team.assign_unassigned')}
+                  </button>
+                  {workers.map((w) => (
+                    <WorkerPickChip key={w.id} name={w.name} seed={w.id} selected={mergeWorkerId === w.id} onClick={() => setMergeWorkerId(w.id)} testid={`merge-assign-${w.id}`} />
+                  ))}
+                </div>
+              </div>
+            )}
             <textarea
               className="field mt-2 min-h-[104px] font-mono text-[13px] leading-relaxed"
               data-testid="merge-textarea"

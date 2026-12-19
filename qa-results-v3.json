@@ -1,0 +1,303 @@
+{
+  "checks": [
+    {
+      "name": "api: health reports v3.0.0",
+      "ok": true,
+      "detail": "{'ok': True, 'version': '3.0.0', 'name': 'NightOps', 'ts': 1797684427046}"
+    },
+    {
+      "name": "api: 5 free worker slots enforced (6th blocked slot_limit)",
+      "ok": true,
+      "detail": "{'error': 'Worker slot limit reached (5). Share the NightOps referral link for +3 bonus slots.', 'code': 'slot_limit', 'max_workers': 5, 'bonus_slots': 0}"
+    },
+    {
+      "name": "api: share-bonus unlocks +3 bonus slots (5 → 8)",
+      "ok": true,
+      "detail": "{'ok': True, 'newly_granted': True, 'bonus_slots': 3, 'max_workers': 8, 'worker_count': 5, 'referral_code': '44AC1A74'}"
+    },
+    {
+      "name": "api: share-bonus is idempotent (no double grant)",
+      "ok": true,
+      "detail": "{'ok': True, 'newly_granted': False, 'bonus_slots': 3, 'max_workers': 8, 'worker_count': 5, 'referral_code': '44AC1A74'}"
+    },
+    {
+      "name": "api: 6th worker joins after +3 bonus slots",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "api: salary settings save (monthly 3,000,000 → daily 115,385)",
+      "ok": true,
+      "detail": "{'ok': True, 'payroll_settings': {'monthly_rate': 3000000, 'daily_rate': 115385}}"
+    },
+    {
+      "name": "api: attendance present/sick recorded",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "api: monthly report includes salary deduction + net pay",
+      "ok": true,
+      "detail": "False"
+    },
+    {
+      "name": "api: report includes Korean holiday night-off note (성탄절 / 12-24)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "api: inviting a Manager from another building unlocks +3 worker slots",
+      "ok": true,
+      "detail": "True / bonus=3"
+    },
+    {
+      "name": "api: single account identity table + link start for Google/Kakao",
+      "ok": true,
+      "detail": "[{'provider': 'telegram', 'provider_user_id': '5789588495', 'email': None, 'display_name': 'QA', 'created_at': 1797684434010}] / https://nightops.useclasspilot.com/api/auth/google?from=http"
+    },
+    {
+      "name": "desktop: landing zero overflow",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "desktop: manager demo enters app shell",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: manager header has Settings gear",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: settings has theme, language, linked accounts + 1-tap logout",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: settings explains demo session cannot link accounts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: merge Korean instruction chips present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: Korean chip appends to merge text",
+      "ok": true,
+      "detail": " 기스주의\n1층 C07 5512 Wax 세차 실내 포함"
+    },
+    {
+      "name": "desktop: merge placeholder has no literal \\n typo",
+      "ok": true,
+      "detail": "Masalan: 5층 -> 이거하고 1층 go\n5층 D12 9090 기스주의\n1층 C07 5512 Wax 세"
+    },
+    {
+      "name": "desktop: team tab zero overflow",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "desktop: holiday calendar highlights 2026-12-25 성탄절 → 2026-12-24 night off",
+      "ok": true,
+      "detail": "Bayramdan oldingi tun dam olish hisoblanadi (21:00–03:00)\n🎄\n2026-12-25 Rojdestvo (Christmas Day)\n→ 2026-12-24 (Pay) Tung"
+    },
+    {
+      "name": "desktop: holiday card has dedicated Christmas testids",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: KPI table + 30-day trend exist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: attendance + payroll card exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: share-bonus unlocks +3 slots in UI (5 → 8)",
+      "ok": true,
+      "detail": "5 → 8"
+    },
+    {
+      "name": "desktop: manager invite link generated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: daily report .xlsx downloads (valid PK zip)",
+      "ok": true,
+      "detail": "NightOps_Report_2026-12-19.xlsx 23930"
+    },
+    {
+      "name": "desktop: daily report .hwpx downloads (valid PK zip, mimetype first)",
+      "ok": true,
+      "detail": "NightOps_Report_2026-12-19.hwpx 108268"
+    },
+    {
+      "name": "desktop: PDF printable report opens with report content + saves to PDF",
+      "ok": true,
+      "detail": "222425 bytes"
+    },
+    {
+      "name": "desktop: weekly report URLs wired (xlsx + hwpx)",
+      "ok": true,
+      "detail": "/api/reports/weekly.xlsx?token=tk_3f9940189481612922c07eec73"
+    },
+    {
+      "name": "desktop: monthly report URLs wired (xlsx + hwpx)",
+      "ok": true,
+      "detail": "/api/reports/monthly.xlsx?token=tk_3f9940189481612922c07eec7"
+    },
+    {
+      "name": "desktop: manager NightOps AI responds grounded in live data",
+      "ok": true,
+      "detail": "팀장님, 오늘은 5대의 차가 작업 대기 중입니다. 작업이 시작된 차는 아직 없으며, 작업자 팀장님은 5개의 작업을 처리해야 합니다. 평균 작업 "
+    },
+    {
+      "name": "desktop: AI upload extracts cars from CSV",
+      "ok": true,
+      "detail": "📄 Mashinalar roʻyxati topildi · 2 B4 · C12 7711 기스주의 B3 · D07 9090 전체유리 MAS'UL ISHCHI Tayinlanmagan (umumiy) 팀 팀장님 Smena"
+    },
+    {
+      "name": "desktop: 1-tap Add & Assign to Shift adds extracted cars",
+      "ok": true,
+      "detail": "cards before=1"
+    },
+    {
+      "name": "desktop: settings switches to Day mode",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: Day mode team tab zero overflow",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "desktop: switches to Uzbek (UZ)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: UZ Day team tab zero overflow",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "desktop: TeamTab 1-tap logout returns to Landing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: worker HUD zero overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "mobile: live per-car timer is ticking + shows target time",
+      "ok": true,
+      "detail": "1s → 3s / target 780s"
+    },
+    {
+      "name": "mobile: size chips (경차·소형 / 세단 / SUV·대형) present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: 1-tap SUV size chip saves to Car Memory (aria-pressed)",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "mobile: Tonight’s Workload Estimate shows remaining time",
+      "ok": true,
+      "detail": "Bugungi taxminiy ish hajmi ~1 soat 33 daq Qolgan 5 ta · oʻlcham va teglar hisobga olindi"
+    },
+    {
+      "name": "mobile: floating NightOps AI button on HUD",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: NightOps AI answers worker next-car question",
+      "ok": true,
+      "detail": "Keyingi mashina B5 qavat, B19 ustuni, 7000 plitkali avtomobildir. work"
+    },
+    {
+      "name": "mobile: NightOps AI reroute action from named pillar applied",
+      "ok": true,
+      "detail": "B2 A12에서부터 동선을 다시 정렬합니다. Marshrut qayta tartiblandi · 4 ta · workers-ai"
+    },
+    {
+      "name": "mobile: 2D KakaoMap-style indoor floor map renders (no WebGL)",
+      "ok": true,
+      "detail": "B50/2 B40/3 B30/0 B20/0 B10/0"
+    },
+    {
+      "name": "mobile: 2D map shows numbered car pins + route polyline + pulsing worker dot",
+      "ok": true,
+      "detail": "pins=2 paths=5 dot=1"
+    },
+    {
+      "name": "mobile: 2D map zero overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "mobile: 2D map floor tabs + zoom controls work",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: theme toggle switches to Day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: Day mode route zero overflow",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "mobile: UZ Day route zero overflow",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "zero page errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero console errors",
+      "ok": true,
+      "detail": "[]"
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "screenshots": [
+    "downloads/nightops-v3-daily-report.pdf",
+    "downloads/nightops-v3-manager-kpi-desktop.png",
+    "downloads/nightops-v3-manager-kpi-day-desktop.png",
+    "downloads/nightops-v3-worker-timer-390.png",
+    "downloads/nightops-v3-ai-chat-390.png",
+    "downloads/nightops-v3-2d-map-390.png",
+    "downloads/nightops-v3-2d-map-day-uz-390.png"
+  ],
+  "downloads": [
+    "downloads-live: NightOps_Report_2026-12-19.xlsx",
+    "downloads-live: NightOps_Report_2026-12-19.hwpx"
+  ],
+  "summary": {
+    "passed": 56,
+    "total": 56
+  }
+}

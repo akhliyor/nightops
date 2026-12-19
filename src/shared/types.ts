@@ -203,6 +203,50 @@ export interface AuthUser {
   email: string;
   name: string;
   via: 'google' | 'kakao' | 'telegram';
+  identities?: UserIdentity[];
+}
+
+export interface UserIdentity {
+  provider: 'google' | 'kakao' | 'telegram' | string;
+  provider_user_id?: string;
+  email?: string | null;
+  display_name?: string | null;
+  created_at?: number;
+}
+
+export interface AttendanceRecord {
+  id?: string;
+  session_id: string;
+  worker_name?: string | null;
+  date: string;
+  status: 'present' | 'sick' | 'absent';
+  note?: string | null;
+  updated_at?: number;
+}
+
+export interface PayrollSettings {
+  monthly_rate: number;
+  daily_rate: number;
+}
+
+export interface TeamDayStat {
+  date: string;
+  total: number;
+  done: number;
+  avg_sec: number | null;
+  issues: number;
+  workers: Record<string, { done: number; avg_sec: number | null; issues: number }>;
+}
+
+export interface TeamWorker30 {
+  id: string;
+  name: string;
+  nights: number;
+  cars: number;
+  avg_sec: number | null;
+  issues: number;
+  issue_rate: number;
+  weekly: Array<{ week_start: string; cars: number; avg_sec: number | null }>;
 }
 
 /** In-app 팀장님 ↔ worker message (also used for new-car drops) */

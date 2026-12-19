@@ -24,200 +24,177 @@ export function defaultZones(): Zone[] {
   }));
 }
 
+/** Build B1..Bn floor maps (level_order = n, i.e. Bn is the deepest). */
+function floorsFromLevels(levels: number): FloorMap[] {
+  return Array.from({ length: Math.max(1, Math.min(7, levels)) }, (_, i) => {
+    const code = `B${i + 1}`;
+    return { code, level_order: i + 1, zones: defaultZones() };
+  });
+}
+
 function floors(codes: string[]): FloorMap[] {
-  return codes.map((code, i) => ({
-    code,
-    level_order: parseInt(code.replace('B', ''), 10),
-    zones: defaultZones(),
-  }));
+  return codes.map((code) => ({ code, level_order: parseInt(code.replace('B', ''), 10), zones: defaultZones() }));
+}
+
+function aliases(levels: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 1; i <= levels; i++) out[`${i}층`] = `B${i}`;
+  return out;
+}
+
+function busan(input: {
+  slug: string; name: string; name_ko: string; address: string; region: string;
+  levels: number; spaces: number; notes: string; areas?: { res?: number; com?: number };
+}): BuildingMap {
+  const codes = Array.from({ length: input.levels }, (_, i) => `B${i + 1}`);
+  return {
+    slug: input.slug,
+    name: input.name,
+    name_ko: input.name_ko,
+    address: input.address,
+    region: input.region,
+    underground_levels: input.levels > 1 ? `B1–B${input.levels}` : 'B1',
+    total_spaces: input.spaces,
+    area_residential: input.areas?.res,
+    area_commercial: input.areas?.com,
+    source: 'catalog',
+    is_catalog: true,
+    floors: floors(codes),
+    floor_alias: aliases(input.levels),
+    floor_order: [...codes].reverse(),
+    wash_window: '21:00–03:00',
+    access_notes: input.notes,
+  };
 }
 
 export const ZENITH_SLUG = 'haeundae-zenith';
 
+/**
+ * Real Busan complexes seeded from public 국토교통부 건축물대장 / K-apt facts
+ * (households, towers, underground floors, total parking spaces).
+ */
 export const BUILDING_CATALOG: BuildingMap[] = [
-  {
+  busan({
     slug: ZENITH_SLUG,
-    name: 'Haeundae Doosan We\'ve The Zenith',
+    name: "Haeundae Doosan We've the Zenith",
     name_ko: '해운대 두산위브더제니스',
-    address: '부산 해운대구 우동 1407 (마린시티2로 33)',
+    address: '부산 해운대구 마린시티2로 33 (우동 1407)',
     region: 'Busan · Haeundae Marine City',
-    underground_levels: 'B1–B5',
-    total_spaces: 4469,
-    area_residential: 154007,
-    area_commercial: 22543,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4', 'B5']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4', '5층': 'B5' },
-    floor_order: ['B5', 'B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-    access_notes: '3 towers · 1,788 households · 79 EV chargers · Zenith Square commercial B1–B5',
-  },
-  {
+    levels: 5,
+    spaces: 3942,
+    notes: '3 towers (70·75·80F) · 1,788세대 · 지하 5층 전부 주차(3,942면) · EV 79대 · 2011년 준공 · 출처: Doosan E&C / K-apt (2026-09)',
+    areas: { res: 154007, com: 22543 },
+  }),
+  busan({
     slug: 'haeundae-ipark',
-    name: 'Haeundae I\'Park',
+    name: "Haeundae I'Park",
     name_ko: '해운대 아이파크',
-    address: '부산 해운대구 우동 1408',
+    address: '부산 해운대구 마린시티2로 38 (우동 1408)',
     region: 'Busan · Marine City',
-    underground_levels: 'B1–B4',
-    total_spaces: 3120,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4' },
-    floor_order: ['B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
+    levels: 6,
+    spaces: 3351,
+    notes: '3 towers (46·66·72F) · 1,631세대 · 지하 6층 · K-apt 주차 3,351면(건축물대장 총괄 3,814면) · EV 67대 · 2011년 준공 · 출처: K-apt / 건축HUB',
+  }),
+  busan({
+    slug: 'wbc-palace',
+    name: 'WBC the PALACE',
+    name_ko: 'WBC 더 팰리스 (벡스코)',
+    address: '부산 해운대구 센텀1로 28 (우동 1523)',
+    region: 'Busan · Centum City (BEXCO)',
+    levels: 5,
+    spaces: 934,
+    notes: '2 towers (51F) · 오피스텔 288실 · 지하 5층 주차 · 934면(세대당 3.24대) · 2011년 준공 · 출처: K-apt / KB부동산',
+  }),
+  busan({
     slug: 'yongho-w',
-    name: 'Yongho-dong W',
+    name: 'W (Yongho-dong)',
     name_ko: '용호동 W',
-    address: '부산 남구 용호동',
-    region: 'Busan · Yongho',
-    underground_levels: 'B1–B4',
-    total_spaces: 2480,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4' },
-    floor_order: ['B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'centum-star',
-    name: 'Centum Star',
-    name_ko: '센텀스타',
-    address: '부산 해운대구 센텀동로',
+    address: '부산 남구 분포로 145 (용호동 954)',
+    region: 'Busan · Nam-gu Yongho',
+    levels: 6,
+    spaces: 3090,
+    notes: '4 towers (69F, 246.8m) · 1,488세대 · 지하 6층(아파트 주차 B3–B6, 상가 B1–B2) · 3,090면 · 2018년 준공 · 출처: K-apt / 나무위키',
+  }),
+  busan({
+    slug: 'thesharp-centum-star',
+    name: 'The Sharp Centum Star',
+    name_ko: '더샵 센텀스타',
+    address: '부산 해운대구 센텀동로 123 (재송동 1196)',
     region: 'Busan · Centum City',
-    underground_levels: 'B1–B3',
-    total_spaces: 1650,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3' },
-    floor_order: ['B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'tower-palace',
-    name: 'Tower Palace',
-    name_ko: '타워팰리스',
-    address: '서울 강남구 도곡동',
-    region: 'Seoul · Gangnam',
-    underground_levels: 'B1–B5',
-    total_spaces: 4820,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4', 'B5']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4', '5층': 'B5' },
-    floor_order: ['B5', 'B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'banpo-xi',
-    name: 'Banpo Xi',
-    name_ko: '반포자이',
-    address: '서울 서초구 반포동',
-    region: 'Seoul · Banpo',
-    underground_levels: 'B1–B4',
-    total_spaces: 5380,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4' },
-    floor_order: ['B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'haeundae-camelia',
-    name: 'Haeundae Camellia',
-    name_ko: '해운대 카멜리아',
-    address: '부산 해운대구 우동',
+    levels: 5,
+    spaces: 1850,
+    notes: '3 towers (51–60F) · 아파트 629세대 + 오피스텔 219세대 · 지하 5층 주차(지하 1,846면) · 1,850면 · EV 43대 · 2008년 준공 · 출처: K-apt',
+  }),
+  busan({
+    slug: 'trump-world-centum',
+    name: 'Trump World Centum',
+    name_ko: '트럼프월드 센텀',
+    address: '부산 해운대구 센텀동로 9 (우동 1498)',
+    region: 'Busan · Centum City',
+    levels: 3,
+    spaces: 937,
+    notes: '4 towers (38F) · 564세대 · 지하 3층 전부 주차(937면) · EV 19대 · 2006년 준공 · 출처: K-apt',
+  }),
+  busan({
+    slug: 'marine-poseidon',
+    name: "Marine City Doosan We've Poseidon",
+    name_ko: '마린시티 두산위브 포세이돈',
+    address: '부산 해운대구 마린시티1로 91 (우동 1410-1)',
     region: 'Busan · Marine City',
-    underground_levels: 'B1–B4',
-    total_spaces: 2140,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4' },
-    floor_order: ['B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'centum-wbc',
-    name: 'Centum WBC',
-    name_ko: '센텀시티 WBC',
-    address: '부산 해운대구 센텀시티',
-    region: 'Busan · Centum City',
-    underground_levels: 'B1–B4',
-    total_spaces: 1980,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4' },
-    floor_order: ['B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
+    levels: 5,
+    spaces: 600,
+    notes: '2 towers (45F) · 255세대 · 지하 5층 전부 주차(600면) · EV 19대 · 2007년 준공 · 출처: K-apt',
+  }),
+  busan({
     slug: 'haeundae-adelis',
-    name: 'Haeundae Adelis',
-    name_ko: '해운대 아델리스',
-    address: '부산 해운대구 우동',
+    name: 'Haeundae The Sharp Adelis',
+    name_ko: '마린시티 아델리스',
+    address: '부산 해운대구 마린시티3로 51 (우동 1436-1)',
     region: 'Busan · Marine City',
-    underground_levels: 'B1–B3',
-    total_spaces: 1240,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3' },
-    floor_order: ['B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'centum-worldmark',
-    name: 'Centum Worldmark',
-    name_ko: '월드마크 센텀',
-    address: '부산 해운대구 센텀시티',
-    region: 'Busan · Centum City',
-    underground_levels: 'B1–B3',
-    total_spaces: 1520,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3' },
-    floor_order: ['B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
+    levels: 3,
+    spaces: 1170,
+    notes: '1 tower (47F) · 오피스텔 510실 · 지하 3층 · 1,170면(세대당 2.29대) · 2006년 준공 · 출처: 일신건축 / 부동산지인',
+  }),
+  busan({
+    slug: 'haeundae-camelia',
+    name: 'Hyundai Camellia',
+    name_ko: '마린시티 카멜리아',
+    address: '부산 해운대구 마린시티1로 167 (우동 1433)',
+    region: 'Busan · Marine City',
+    levels: 3,
+    spaces: 749,
+    notes: '1 tower (32F) · 290세대 · 지하 3층(지하 709면 + 지상 40면 = 749면) · EV 5대 · 2001년 준공 · 출처: K-apt / 건축HUB',
+  }),
+  busan({
     slug: 'marine-city-jade',
-    name: 'Marine City Jade',
+    name: 'Haeundae Kyungdong Jade',
     name_ko: '마린시티 제이드',
-    address: '부산 해운대구 우동',
-    region: 'Busan · Marine City',
-    underground_levels: 'B1–B4',
-    total_spaces: 1760,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3', 'B4']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3', '4층': 'B4' },
-    floor_order: ['B4', 'B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
-  {
-    slug: 'haeundae-venecity',
-    name: 'Haeundae Venecity',
-    name_ko: '해운대 베네시티',
-    address: '부산 해운대구 중동',
-    region: 'Busan · Haeundae',
-    underground_levels: 'B1–B3',
-    total_spaces: 1310,
-    source: 'catalog',
-    is_catalog: true,
-    floors: floors(['B1', 'B2', 'B3']),
-    floor_alias: { '1층': 'B1', '2층': 'B2', '3층': 'B3' },
-    floor_order: ['B3', 'B2', 'B1'],
-    wash_window: '21:00–03:00',
-  },
+    address: '부산 해운대구 해운대해변로 197 (우동 763)',
+    region: 'Busan · Haeundae Beach',
+    levels: 6,
+    spaces: 886,
+    notes: '3 towers (39–47F) · 278세대 · 지하 6층 전부 주차(886면) · EV 10대 · 2012년 준공 · 출처: K-apt / 건축HUB',
+  }),
+  busan({
+    slug: 'lg-metro-city',
+    name: 'LG Metro City',
+    name_ko: 'LG 메트로시티',
+    address: '부산 남구 분포로 111·113 (용호동)',
+    region: 'Busan · Nam-gu Yongho',
+    levels: 3,
+    spaces: 12467,
+    notes: '1–5단지 80개 동 (25F) · 7,374세대 · 지하 3층(지하 10,937면 + 지상 1,530면 = 12,467면) · EV 619대 · 2001–2004년 준공 · 출처: K-apt / Wikipedia',
+  }),
+  busan({
+    slug: 'haeundae-hillstate-weve',
+    name: 'Haeundae Hillstate We\'ve',
+    name_ko: '해운대 힐스테이트 두산위브',
+    address: '부산 해운대구 좌동순환로433번길 30 (중동 1525)',
+    region: 'Busan · Haeundae Jwa-dong',
+    levels: 7,
+    spaces: 3911,
+    notes: '21 towers (53F) · 2,369세대 · 지하 7층 전부 주차(3,911면) · EV 79대 · 2015년 준공 · 출처: K-apt (공식 단지명: 해운대힐스테이트위브)',
+  }),
 ];
 
 export function getCatalogBuilding(slug: string): BuildingMap | undefined {
@@ -225,17 +202,18 @@ export function getCatalogBuilding(slug: string): BuildingMap | undefined {
 }
 
 export function makeCustomBuilding(name: string, levels: number, slug: string): BuildingMap {
-  const codes = Array.from({ length: Math.max(1, Math.min(7, levels)) }, (_, i) => `B${i + 1}`);
+  const n = Math.max(1, Math.min(7, levels));
+  const codes = Array.from({ length: n }, (_, i) => `B${i + 1}`);
   return {
     slug,
     name,
     name_ko: name,
     underground_levels: codes.length > 1 ? `B1–B${codes.length}` : 'B1',
-    total_spaces: levels * 220,
+    total_spaces: n * 220,
     source: 'custom',
     is_catalog: false,
     floors: floors(codes),
-    floor_alias: Object.fromEntries(codes.map((c) => [`${c.replace('B', '')}층`, c])),
+    floor_alias: aliases(n),
     floor_order: [...codes].reverse(),
     wash_window: '21:00–03:00',
   };

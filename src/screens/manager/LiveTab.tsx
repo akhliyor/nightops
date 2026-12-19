@@ -3,10 +3,13 @@ import { Bell, Check, CheckCircle2, Clock, Copy, MessageSquare, Radio, Send, Tri
 import { useApp } from '../../lib/store';
 import { liveApi } from '../../lib/api';
 import { Empty, Sheet, TagPill } from '../../components/ui';
+import { WorkerBadge, WorkerPickChip } from '../../components/WorkerBadge';
+import { holidayName, upcomingHolidays } from '../../shared/holidays';
 import type { ChatMessage, Job, LivePayload, WorkerStat } from '../../shared/types';
 import { cls, copyText, fmtClock, minutes } from '../../lib/utils';
 
 const QUICK = ['msg.quick_ask', 'msg.quick_good', 'msg.quick_careful', 'msg.quick_finish'] as const;
+const KO_CHIPS = ['기스주의', 'Wax 세차', '전체유리', '하단 신경', '휠 집중', '스티커', '실내 포함']; 
 
 export function LiveTab() {
   const app = useApp();
@@ -134,6 +137,21 @@ export function LiveTab() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-3">
+      {(() => {
+        const todayK = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+        const next = upcomingHolidays(todayK, 1)[0];
+        if (!next) return null;
+        return (
+          <div className="card mb-3 flex items-center gap-2.5 border-warn/30 bg-warn/5 p-3" data-testid="live-holiday-banner">
+            <span className="text-[18px]">📅</span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[12.5px] font-extrabold">{next.date} {holidayName(next, lang)} → {next.night_off_date} {t('team.night_off')}</div>
+              <div className="t-caption text-ink2">{t('team.holidays_sub')}</div>
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <h1 className="text-[22px] font-extrabold tracking-[-0.03em]">{t('live.title')}</h1>
@@ -163,6 +181,7 @@ export function LiveTab() {
                 <div key={w.session_id} className="card p-4" data-testid="live-worker-card">
                   <div className="flex items-center gap-2">
                     <span className={cls('h-2.5 w-2.5 rounded-full', w.online ? 'bg-accent' : 'bg-ink3')} />
+                    <WorkerBadge name={w.name} seed={w.session_id} size="xs" />
                     <span className="truncate text-[15px] font-extrabold">{w.name}</span>
                     <span className="chip chip-grey">{w.role === 'manager' ? t('team.manager') : t('team.worker')}</span>
                     {w.telegram_linked ? <span className="chip bg-routeSoft text-route text-[10px]">TG</span> : null}
@@ -278,11 +297,22 @@ export function LiveTab() {
               <div className="t-micro mb-1.5 text-ink3">{t('disp.assign_to')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {workers.map((w) => (
-                  <button key={w.session_id} type="button" onClick={() => setComposer((c) => ({ ...c, worker: w }))} className={cls('tap chip', composer.worker?.session_id === w.session_id ? 'bg-accent text-white' : 'bg-inset text-ink2')}>{w.name}</button>
+                  <WorkerPickChip key={w.session_id} name={w.name} seed={w.session_id} selected={composer.worker?.session_id === w.session_id} onClick={() => setComposer((c) => ({ ...c, worker: w }))} testid={`composer-worker-${w.session_id}`} />
                 ))}
               </div>
             </div>
           )}
+          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="live-ko-chips">
+            {KO_CHIPS.map((label) => (
+              <button
+                key={label}
+                type="button"
+                data-testid={`live-ko-chip-${label}`}
+                onClick={() => setDraft((prev) => (prev.includes(label) ? prev : prev ? `${prev} ${label}` : label))}
+                className="rounded-full border border-hairline bg-inset px-3 py-1.5 text-[12px] font-bold text-ink2 tap"
+              >{label}</button>
+            ))}
+          </div>
           {composer.mode === 'new_car' ? (
             <textarea
               className="field min-h-[120px] font-mono text-[13px] leading-relaxed"

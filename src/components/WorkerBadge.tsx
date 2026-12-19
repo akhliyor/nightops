@@ -1,0 +1,75 @@
+import React from 'react';
+import { cls } from '../lib/utils';
+
+const COLORS = [
+  { bg: '#0E7490', soft: 'rgba(14,116,144,0.14)', fg: '#0E7490' },
+  { bg: '#7C3AED', soft: 'rgba(124,58,237,0.14)', fg: '#7C3AED' },
+  { bg: '#DB2777', soft: 'rgba(219,39,119,0.14)', fg: '#DB2777' },
+  { bg: '#EA580C', soft: 'rgba(234,88,12,0.15)', fg: '#EA580C' },
+  { bg: '#2563EB', soft: 'rgba(37,99,235,0.14)', fg: '#2563EB' },
+  { bg: '#059669', soft: 'rgba(5,150,105,0.15)', fg: '#059669' },
+  { bg: '#9333EA', soft: 'rgba(147,51,234,0.14)', fg: '#9333EA' },
+  { bg: '#B45309', soft: 'rgba(180,83,9,0.15)', fg: '#B45309' },
+];
+
+export function workerColor(seed: string | null | undefined, name?: string | null) {
+  const s = String(seed || name || '?');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+
+export function workerInitial(name?: string | null): string {
+  const clean = String(name || '').trim();
+  if (!clean) return '?';
+  const ch = Array.from(clean)[0] || '?';
+  return ch.toUpperCase();
+}
+
+/** Colored initial badge for a named worker — used everywhere a manager assigns cars/cards. */
+export function WorkerBadge({ name, seed, size = 'sm', showName = false, className }: {
+  name?: string | null; seed?: string | null; size?: 'xs' | 'sm' | 'md'; showName?: boolean; className?: string;
+}) {
+  const c = workerColor(seed, name);
+  const dim = size === 'xs' ? 'h-5 w-5 text-[9px]' : size === 'md' ? 'h-9 w-9 text-[14px]' : 'h-7 w-7 text-[11px]';
+  return (
+    <span className={cls('inline-flex min-w-0 items-center gap-1.5', className)}>
+      <span
+        className={cls('grid shrink-0 place-items-center rounded-full font-black text-white shadow-[0_2px_6px_rgba(0,0,0,.18)]', dim)}
+        style={{ background: c.bg }}
+        aria-hidden
+      >
+        {workerInitial(name)}
+      </span>
+      {showName ? <span className="truncate text-[12.5px] font-extrabold">{name || '—'}</span> : null}
+    </span>
+  );
+}
+
+/** 1-tap worker assignment pill (name + colored initial badge + selected state). */
+export function WorkerPickChip({ name, seed, selected, onClick, testid, sub }: {
+  name: string; seed?: string | null; selected: boolean; onClick: () => void; testid?: string; sub?: string;
+}) {
+  const c = workerColor(seed, name);
+  return (
+    <button
+      type="button"
+      data-testid={testid}
+      onClick={onClick}
+      className={cls(
+        'tap inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-extrabold transition',
+        selected ? 'border-transparent text-white shadow-pill' : 'border-hairline bg-card text-ink',
+      )}
+      style={selected ? { background: c.bg } : undefined}
+    >
+      <span
+        className={cls('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[9.5px] font-black')}
+        style={selected ? { background: 'rgba(255,255,255,.25)', color: '#fff' } : { background: c.soft, color: c.fg }}
+      >
+        {workerInitial(name)}
+      </span>
+      <span className="max-w-[110px] truncate">{name}</span>
+      {sub ? <span className="text-[10px] font-bold opacity-75">{sub}</span> : null}
+    </button>
+  );
+}

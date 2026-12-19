@@ -53,13 +53,14 @@ interface AppContextValue {
   showToast: (msg: string) => void;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
   loginWithToken: (token: string) => Promise<'state' | 'onboarding' | 'error'>;
+  refreshAuthUser: () => Promise<void>;
   logoutAuth: () => Promise<void>;
   onboard: (p: OnboardPayload) => Promise<void>;
   join: (code: string, name: string) => Promise<'ok' | 'invalid'>;
   startDemo: (role: Role, name?: string) => Promise<void>;
   refresh: (silent?: boolean) => Promise<void>;
   syncNow: () => Promise<void>;
-  saveDispatch: (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string) => Promise<string>;
+  saveDispatch: (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string, assignee?: { id: string; name: string } | null) => Promise<string>;
   mergeDispatch: (shiftId: string, text: string, workerSessionId?: string | null) => Promise<{ added_count: number; unresolved: string[]; tail_count?: number }>;
   sendMessage: (text: string, opts?: { to_session_id?: string | null; job_id?: string | null; kind?: string }) => Promise<ChatMessage | null>;
   jobEvent: (jobId: string, patch: Partial<Job>, opts?: { message?: { kind: string; original_text: string; original_lang?: string } }) => Promise<void>;
@@ -394,6 +395,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (me?.state?.session) applyServerState(me.state);
           } catch { /* ignore */ }
           window.history.replaceState({}, '', '/');
+        } else if (q.get('linked')) {
+          // OAuth account-link hand-back: refresh the signed-in account's identities.
+          const linkedProvider = q.get('linked');
+          if (authTokenRef.current) {
+            try {
+              const me = await authMeApi(authTokenRef.current);
+              if (me?.user) { setAuthUser(me.user); localStorage.setItem(K_USER, JSON.stringify(me.user)); }
+            } catch { /* ignore */ }
+          }
+          window.history.replaceState({}, '', '/');
+          const linkLang: Lang = (localStorage.getItem(K_LANG) === 'ko' ? 'ko' : 'uz');
+          if (linkedProvider === 'conflict') setToast(i18nTranslate(linkLang, 'me.link_conflict'));
+          else if (linkedProvider && linkedProvider !== 'ok') setToast(i18nTranslate(linkLang, 'me.link_success'));
         } else if (q.get('tg_login')) {
           const code = q.get('tg_login')!;
           try {
@@ -519,6 +533,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (tok) { try { await authLogoutApi(tok); } catch { /* ignore */ } }
   }, [clearLocalSession, purgeLocalPersistence]);
 
+  /** Re-read the signed-in account (incl. linked identities) after an OAuth/Telegram link. */
+  const refreshAuthUser = useCallback(async () => {
+    const tok = authTokenRef.current;
+    if (!tok) return;
+    try {
+      const me = await authMeApi(tok);
+      if (me?.user) {
+        setAuthUser(me.user);
+        try { localStorage.setItem(K_USER, JSON.stringify(me.user)); } catch { /* ignore */ }
+      }
+    } catch { /* ignore */ }
+  }, []);
+
   const onboard = useCallback(async (p: OnboardPayload) => {
     const data = await onboardApi({ ...p, auth_token: authTokenRef.current || undefined });
     applyServerState(data);
@@ -546,7 +573,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setViewRoleState(role);
   }, [applyServerState]);
 
-  const saveDispatch = useCallback(async (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string): Promise<string> => {
+  const saveDispatch = useCallback(async (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string, assignee?: { id: string; name: string } | null): Promise<string> => {
     const b = stateRef.current.building;
     const s = sessionRef.current;
     if (!b || !s) throw new Error('no session');
@@ -562,7 +589,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       model_text: p.model_text, tags: p.tags as TagKey[], note_original: p.note_original,
       route_order: idx + 1, status: 'queued', source: 'dispatch_parse', raw_line: p.raw_line,
       needs_review: p.needs_review, confidence: p.confidence,
-      assigned_worker_id: null, assigned_name: null, client_uuid: uid('cu'), created_at: now, updated_at: now,
+      assigned_worker_id: assignee?.id ?? null, assigned_name: assignee?.name ?? null, client_uuid: uid('cu'), created_at: now, updated_at: now,
     }));
     if (policy !== 'text') newJobs = applyRoute(newJobs, b, policy, stateRef.current.workerPos);
     const newShift: Shift = {
@@ -687,6 +714,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       company_id: sessionRef.current?.company_id, building_id: stateRef.current.building?.slug,
       plate_key: key, plate_display: plateLast4(input.plate_display.trim() || key),
       model: input.model ?? existing?.model ?? '', color: input.color ?? existing?.color ?? '',
+      size_class: input.size_class ?? existing?.size_class,
       notes: input.notes ?? existing?.notes ?? '', scratch_notes: input.scratch_notes ?? existing?.scratch_notes ?? [],
       last_floor_code: input.last_floor_code ?? existing?.last_floor_code ?? null,
       last_pillar_code: input.last_pillar_code ?? existing?.last_pillar_code ?? null,
@@ -870,12 +898,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppContextValue>(() => ({
     ready, lang, setLang, session, authToken, authUser, authChecked, company, building, buildings, shift, jobs, vehicles, photos,
     messages, pendingPhotos, workerPos, viewRole, setViewRole, online, queueCount, syncing, lastSync, toast, showToast, t,
-    loginWithToken, logoutAuth, onboard, join, startDemo, refresh, syncNow, saveDispatch, mergeDispatch, sendMessage, jobEvent,
+    loginWithToken, refreshAuthUser, logoutAuth, onboard, join, startDemo, refresh, syncNow, saveDispatch, mergeDispatch, sendMessage, jobEvent,
     undoDone, saveVehicle, addVehicleNote, addPhoto, managerReply, setWorkerPos, resortFromHere, closeShift, switchBuilding,
     addBuilding, saveCalibration, rotateInvite, translateText, leaveAll,
   }), [ready, lang, setLang, session, authToken, authUser, authChecked, company, building, buildings, shift, jobs, vehicles,
     photos, messages, pendingPhotos, workerPos, viewRole, setViewRole, online, queueCount, syncing, lastSync, toast,
-    showToast, t, loginWithToken, logoutAuth, onboard, join, startDemo, refresh, syncNow, saveDispatch, mergeDispatch,
+    showToast, t, loginWithToken, refreshAuthUser, logoutAuth, onboard, join, startDemo, refresh, syncNow, saveDispatch, mergeDispatch,
     sendMessage, jobEvent, undoDone, saveVehicle, addVehicleNote, addPhoto, managerReply, setWorkerPos, resortFromHere,
     closeShift, switchBuilding, addBuilding, saveCalibration, rotateInvite, translateText, leaveAll]);
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronRight, Compass, Crosshair, List, LocateFixed, Map as MapIcon, Navigation, RotateCcw, Send } from 'lucide-react';
+import { Building2, Check, ChevronRight, Compass, Crosshair, List, LocateFixed, Map as MapIcon, Navigation, RotateCcw, Send } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { useCompass, useGeolocation } from '../../lib/hooks';
 import { Map3D } from '../../components/Map3D';
@@ -10,7 +10,7 @@ import type { Job } from '../../shared/types';
 import { cls } from '../../lib/utils';
 
 export function RouteTab() {
-  const { t, lang, building, jobs, vehicles, workerPos, setWorkerPos, resortFromHere, jobEvent, showToast, shift } = useApp();
+  const { t, lang, building, buildings, switchBuilding, jobs, vehicles, workerPos, setWorkerPos, resortFromHere, jobEvent, showToast, shift } = useApp();
   const [view, setView] = useState<'map' | 'list'>('map');
   const [activeFloor, setActiveFloor] = useState<string | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
@@ -128,6 +128,20 @@ export function RouteTab() {
         />
       </div>
 
+      {buildings.length > 1 && (
+        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" data-testid="route-building-switch">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-ink3"><Building2 size={12} /> {t('bld.quick_switch')}</span>
+          {buildings.map((b) => {
+            const on = b.slug === building.slug;
+            return (
+              <button key={b.slug} type="button" data-testid={`route-building-${b.slug}`} onClick={() => { if (!on) void switchBuilding(b.slug); }} className={cls('tap shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-extrabold', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2')}>
+                {b.name_ko || b.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {view === 'map' ? (
         <div className="card mb-3 p-3">
           <Map3D
@@ -140,6 +154,7 @@ export function RouteTab() {
             onSelectJob={(j) => setSelectedJob(j)}
             height={400}
             lang={lang}
+            headingDeg={compass.heading}
             testid="route-map"
           />
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">

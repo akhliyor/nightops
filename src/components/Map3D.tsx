@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
-import type { BuildingMap, Job } from '../shared/types';
-import { pillarPosition, parsePillar } from '../shared/route';
+import type { BuildingMap, Job, Zone } from '../shared/types';
+import { pillarPosition, parsePillar, zoneRange } from '../shared/route';
 import { clamp } from '../lib/utils';
+import { useTheme } from '../lib/theme';
 import type { WorkerPos } from '../lib/store';
 
-const FLOOR_W = 12;
-const FLOOR_H = 8;
-
-const ZONE_TINTS = ['#0E7490', '#0891B2', '#38BDF8', '#2563EB', '#6366F1', '#8B5CF6'];
-
+/**
+ * NightOps Map2D — KakaoMap / Naver-Map-inspired crisp 2D indoor parking floor plan.
+ * (Replaces the old WebGL 3D view; `Map3D` is kept as an alias so existing imports keep working.)
+ *
+ * Sharp architectural floor plan: floor tabs, A–F zone blocks, numbered pillars,
+ * a glowing route polyline with directional chevrons, numbered car pins in route order,
+ * and a pulsing blue worker dot with a live compass heading cone. Zoom / pan + tap pins.
+ */
 export interface Map3DProps {
   building: BuildingMap;
   jobs: Job[];
@@ -22,74 +25,58 @@ export interface Map3DProps {
   showFloorSelector?: boolean;
   lang?: string;
   testid?: string;
+  /** live compass heading in degrees (0 = north / up) for the worker heading cone */
+  headingDeg?: number | null;
 }
 
-function w2x(nx: number) { return (nx - 0.5) * FLOOR_W; }
-function w2z(ny: number) { return (ny - 0.5) * FLOOR_H; }
+const W = 1000;
+const H = 720;
+const PAD = 28;
 
-function statusColor(status: Job['status']): string {
+const PALETTE = {
+  light: {
+    bg: '#EEF2F7', slab: '#FFFFFF', slabStroke: '#CBD5E1', zone: '#E7EEF6', zoneStroke: '#C3D0DE',
+    lane: '#F6F8FB', laneLine: '#CBD5E1', pillar: '#94A3B8', pillarJob: '#2563EB',
+    text: '#0F172A', muted: '#64748B', route: '#2563EB', routeGlow: '#60A5FA',
+    pin: '#334155', pinText: '#FFFFFF', pinDone: '#10B981', pinIssue: '#E11D48', pinWarn: '#D97706',
+    worker: '#2563EB', workerRing: '#93C5FD', card: '#FFFFFF', grid: '#E2E8F0',
+  },
+  dark: {
+    bg: '#070B12', slab: '#0F1828', slabStroke: '#22324A', zone: '#15223A', zoneStroke: '#273B57',
+    lane: '#0B1422', laneLine: '#243550', pillar: '#5B7191', pillarJob: '#38BDF8',
+    text: '#E6EDF7', muted: '#8CA0BC', route: '#38BDF8', routeGlow: '#0EA5E9',
+    pin: '#475569', pinText: '#F8FAFC', pinDone: '#10B981', pinIssue: '#F43F5E', pinWarn: '#F59E0B',
+    worker: '#38BDF8', workerRing: '#7DD3FC', card: '#0F1828', grid: '#16243A',
+  },
+} as const;
+
+type MapPalette = { [K in keyof typeof PALETTE['light']]: string };
+
+function statusFill(status: Job['status'], current: boolean, p: MapPalette): string {
+  if (current || status === 'in_progress') return '#10E5A3';
   switch (status) {
-    case 'done': return '#34D399';
-    case 'in_progress': return '#10E5A3';
-    case 'issue': return '#F43F5E';
-    case 'cant_find': return '#F59E0B';
+    case 'done': return p.pinDone;
+    case 'issue': return p.pinIssue;
+    case 'cant_find': return p.pinWarn;
     case 'skipped': return '#64748B';
-    default: return '#64748B';
+    default: return p.pin;
   }
 }
 
-function makeLabel(text: string, opts: { color?: string; bg?: string; border?: string; w?: number; h?: number; font?: number; bold?: boolean } = {}): THREE.Sprite {
-  const cw = 256;
-  const ch = 96;
-  const canvas = document.createElement('canvas');
-  canvas.width = cw;
-  canvas.height = ch;
-  const ctx = canvas.getContext('2d')!;
-  const r = 28;
-  ctx.fillStyle = opts.bg || 'rgba(15,22,30,0.86)';
-  ctx.strokeStyle = opts.border || 'rgba(255,255,255,0.16)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(6, 10, cw - 12, ch - 20, r);
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = `${opts.bold === false ? 600 : 800} ${opts.font || 44}px -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif`;
-  ctx.fillStyle = opts.color || '#F1F4F8';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, cw / 2, ch / 2 + 2, cw - 30);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(opts.w || 1.7, opts.h || 0.64, 1);
-  sprite.renderOrder = 20;
-  return sprite;
-}
-
-function disposeObject(obj: THREE.Object3D) {
-  obj.traverse((o: any) => {
-    if (o.geometry) o.geometry.dispose?.();
-    if (o.material) {
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) {
-        if (m.map) m.map.dispose?.();
-        m.dispose?.();
-      }
-    }
-  });
-}
+function px(nx: number): number { return PAD + nx * (W - PAD * 2); }
+function py(ny: number): number { return PAD + ny * (H - PAD * 2); }
 
 export function Map3D(props: Map3DProps) {
-  const { building, jobs, currentJobId, workerPos, onSelectJob, height = 380, showFloorSelector = true, lang } = props;
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<'webgl' | 'svg'>('webgl');
-  const floorsSorted = useMemo(() => [...building.floors].sort((a, b) => b.level_order - a.level_order), [building]);
+  const { building, jobs, currentJobId, workerPos, onSelectJob, height = 380, showFloorSelector = true, testid, headingDeg } = props;
+  void height;
+  const { theme } = useTheme();
+  const p: MapPalette = theme === 'dark' ? PALETTE.dark : PALETTE.light;
 
+  const floorsSorted = useMemo(() => [...building.floors].sort((a, b) => b.level_order - a.level_order), [building]);
   const jobsByFloor = useMemo(() => {
     const m: Record<string, Job[]> = {};
     for (const f of building.floors) m[f.code] = [];
-    for (const j of jobs) { (m[j.floor_code] ||= []).push(j); }
+    for (const j of jobs) (m[j.floor_code] ||= []).push(j);
     for (const k of Object.keys(m)) m[k].sort((a, b) => a.route_order - b.route_order);
     return m;
   }, [jobs, building]);
@@ -107,359 +94,90 @@ export function Map3D(props: Map3DProps) {
   const activeFloor = props.floor ?? innerFloor;
   useEffect(() => { if (props.floor == null) setInnerFloor(autoFloor); }, [autoFloor, props.floor]);
   const setFloor = (code: string) => {
+    if (props.onFloorChange) props.onFloorChange(code);
     if (props.floor == null) setInnerFloor(code);
-    props.onFloorChange?.(code);
   };
 
   const floorDef = building.floors.find((f) => f.code === activeFloor) || building.floors[0];
-  const zones = floorDef?.zones || [];
-  const floorJobs = jobsByFloor[activeFloor] || [];
+  const zones: Zone[] = floorDef?.zones || [];
+  const floorJobs = useMemo(() => (jobsByFloor[activeFloor] || []).slice().sort((a, b) => a.route_order - b.route_order), [jobsByFloor, activeFloor]);
 
-  // refs for animation
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const contentRef = useRef<THREE.Group | null>(null);
-  const animRef = useRef<number | null>(null);
-  const pulseRefs = useRef<{ mesh: THREE.Object3D; base: number; speed: number; min: number; max: number }[]>([]);
-  const pinsRef = useRef<Array<{ job: Job; x: number; z: number; world: THREE.Object3D }>>([]);
-  const orbit = useRef({ theta: -0.62, phi: 0.98, radius: 19.5, tRadius: 19.5 });
-  const callbacks = useRef({ onSelectJob });
-  callbacks.current = { onSelectJob };
-  const activeFloorRef = useRef(activeFloor);
-  activeFloorRef.current = activeFloor;
+  // Zoom / pan state
+  const [view, setView] = useState({ s: 1, tx: 0, ty: 0 });
+  const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  useEffect(() => { setView({ s: 1, tx: 0, ty: 0 }); }, [activeFloor, building.slug]);
+  const zoomBy = (factor: number) => setView((v) => ({ ...v, s: clamp(Number((v.s * factor).toFixed(2)), 0.8, 3) }));
 
-  // ── init renderer once ──
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    } catch {
-      setMode('svg');
-      return;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(wrap.clientWidth || 360, height, false);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = `${height}px`;
-    wrap.appendChild(renderer.domElement);
-    rendererRef.current = renderer;
+  // Route points (all route stops on this floor, in route order)
+  const routePts = useMemo(() => floorJobs.map((j) => {
+    const pos = pillarPosition(zones, j.pillar_code);
+    return { x: px(pos.x), y: py(pos.y), job: j };
+  }), [floorJobs, zones]);
 
-    const scene = new THREE.Scene();
-    sceneRef.current = scene;
-    const camera = new THREE.PerspectiveCamera(38, (wrap.clientWidth || 360) / height, 0.1, 120);
-    cameraRef.current = camera;
+  // Worker dot on this floor
+  const workerOnFloor = workerPos && workerPos.floor_code === activeFloor;
+  const workerPt = workerOnFloor ? (() => {
+    const pos = pillarPosition(zones, workerPos!.pillar_code);
+    return { x: px(pos.x), y: py(pos.y) };
+  })() : null;
+  const heading = headingDeg != null && Number.isFinite(headingDeg) ? headingDeg : null;
 
-    const hemi = new THREE.HemisphereLight(0xd7f3ff, 0x0b1218, 1.15);
-    scene.add(hemi);
-    const dir = new THREE.DirectionalLight(0xffffff, 1.35);
-    dir.position.set(8, 16, 6);
-    scene.add(dir);
-    const rim = new THREE.PointLight(0x10E5A3, 26, 34);
-    rim.position.set(-8, 6, -6);
-    scene.add(rim);
-    const content = new THREE.Group();
-    scene.add(content);
-    contentRef.current = content;
-
-    const el = renderer.domElement;
-    const pointers = new Map<number, { x: number; y: number }>();
-    const ptr = { down: false, moved: false, x: 0, y: 0, sx: 0, sy: 0, pinch: 0 };
-    const onDown = (e: PointerEvent) => {
-      el.setPointerCapture?.(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) { ptr.down = true; ptr.moved = false; ptr.sx = ptr.x = e.clientX; ptr.sy = ptr.y = e.clientY; }
-      else if (pointers.size === 2) {
-        const p = [...pointers.values()];
-        ptr.pinch = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-        ptr.moved = true;
-      }
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!pointers.has(e.pointerId)) return;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 2) {
-        const p = [...pointers.values()];
-        const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-        if (ptr.pinch > 0) orbit.current.tRadius = clamp(orbit.current.tRadius * (ptr.pinch / Math.max(1, d)), 11, 30);
-        ptr.pinch = d;
-        return;
-      }
-      if (!ptr.down) return;
-      const dx = e.clientX - ptr.x;
-      const dy = e.clientY - ptr.y;
-      ptr.x = e.clientX; ptr.y = e.clientY;
-      if (Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 6) ptr.moved = true;
-      if (ptr.moved) {
-        orbit.current.theta = clamp(orbit.current.theta - dx * 0.007, -1.2, 1.2);
-        orbit.current.phi = clamp(orbit.current.phi - dy * 0.006, 0.45, 1.35);
-      }
-    };
-    const onUp = (e: PointerEvent) => {
-      const wasTap = ptr.down && !ptr.moved && pointers.size === 1;
-      pointers.delete(e.pointerId);
-      ptr.down = pointers.size > 0;
-      if (!wasTap) return;
-      // raycast pins
-      const rect = el.getBoundingClientRect();
-      const mx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const my = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(mx, my), camera);
-      const hit = ray.intersectObjects(pinsRef.current.map((p) => p.world).filter(Boolean) as THREE.Object3D[], true)[0];
-      if (hit) {
-        let obj: any = hit.object;
-        while (obj && !obj.userData?.jobId) obj = obj.parent;
-        const job = pinsRef.current.find((p) => p.job.id === obj?.userData?.jobId)?.job;
-        if (job) callbacks.current.onSelectJob?.(job);
-      }
-    };
-    el.addEventListener('pointerdown', onDown);
-    el.addEventListener('pointermove', onMove);
-    el.addEventListener('pointerup', onUp);
-    el.addEventListener('pointercancel', onUp);
-    el.addEventListener('wheel', (ev) => { ev.preventDefault(); orbit.current.tRadius = clamp(orbit.current.tRadius + ev.deltaY * 0.012, 11, 30); }, { passive: false });
-
-    const clock = new THREE.Clock();
-    const loop = () => {
-      const t = clock.getElapsedTime();
-      const o = orbit.current;
-      o.radius += (o.tRadius - o.radius) * 0.09;
-      // On portrait phones the floor is wider than the viewport — pull the camera back so all zones fit.
-      const aspectBoost = Math.max(1, 1.32 / Math.max(0.35, camera.aspect));
-      const r = o.radius * aspectBoost;
-      const targetY = Math.sin(o.phi) * r * 0.6;
-      const flat = Math.cos(o.phi) * r;
-      camera.position.set(Math.sin(o.theta) * flat * 0.92, 4.2 + targetY, Math.cos(o.theta) * flat * 0.92);
-      camera.lookAt(0, 0.3, 0.4);
-      for (const p of pulseRefs.current) {
-        const k = 1 + Math.sin(t * p.speed) * (p.max - p.min) * 0.5;
-        p.mesh.scale.setScalar(p.base * k);
-      }
-      renderer.render(scene, camera);
-      animRef.current = requestAnimationFrame(loop);
-    };
-    animRef.current = requestAnimationFrame(loop);
-
-    const ro = new ResizeObserver(() => {
-      const w = wrap.clientWidth || 360;
-      renderer.setSize(w, height, false);
-      camera.aspect = w / height;
-      camera.updateProjectionMatrix();
-    });
-    ro.observe(wrap);
-
-    return () => {
-      ro.disconnect();
-      if (animRef.current) cancelAnimationFrame(animRef.current);
-      el.removeEventListener('pointerdown', onDown);
-      el.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerup', onUp);
-      el.removeEventListener('pointercancel', onUp);
-      if (contentRef.current) disposeObject(contentRef.current);
-      renderer.dispose();
-      renderer.domElement.remove();
-      rendererRef.current = null;
-    };
-  }, [height]);
-
-  // ── rebuild the active floor's 3D scene whenever floor/jobs/worker change ──
-  useEffect(() => {
-    if (mode !== 'webgl') return;
-    const content = contentRef.current;
-    if (!content) return;
-    while (content.children.length) {
-      const c = content.children.pop()!;
-      disposeObject(c);
-    }
-    pulseRefs.current = [];
-    pinsRef.current = [];
-
-    const floorGroup = new THREE.Group();
-    floorGroup.name = `floor-${activeFloor}`;
-    content.add(floorGroup);
-
-    // slab
-    const slabMat = new THREE.MeshStandardMaterial({ color: 0x111824, roughness: 0.92, metalness: 0.05 });
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(FLOOR_W + 0.9, 0.28, FLOOR_H + 0.9), slabMat);
-    slab.position.y = -0.18;
-    floorGroup.add(slab);
-    const slabEdge = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(FLOOR_W + 0.9, 0.28, FLOOR_H + 0.9)),
-      new THREE.LineBasicMaterial({ color: 0x1E293B, transparent: true, opacity: 0.85 }),
-    );
-    slabEdge.position.y = -0.18;
-    floorGroup.add(slabEdge);
-
-    // lanes grid (driving lanes between zones)
-    const gridMat = new THREE.LineBasicMaterial({ color: 0x1E293B, transparent: true, opacity: 0.5 });
-    const grid: THREE.Vector3[] = [];
-    for (let i = -6; i <= 6; i++) { grid.push(new THREE.Vector3(i * 1.0, 0.02, -FLOOR_H / 2), new THREE.Vector3(i * 1.0, 0.02, FLOOR_H / 2)); }
-    for (let j = -4; j <= 4; j++) { grid.push(new THREE.Vector3(-FLOOR_W / 2, 0.02, j * 1.0), new THREE.Vector3(FLOOR_W / 2, 0.02, j * 1.0)); }
-    const gridLines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(grid), gridMat);
-    gridLines.position.y = 0.005;
-    floorGroup.add(gridLines);
-
-    // zones: floor plates + borders + zone letters + pillar ticks
-    zones.forEach((z, zi) => {
-      const zx = w2x(z.x + z.w / 2);
-      const zz = w2z(z.y + z.h / 2);
-      const zw = z.w * FLOOR_W - 0.22;
-      const zh = z.h * FLOOR_H - 0.22;
-      const tint = new THREE.Color(ZONE_TINTS[zi % ZONE_TINTS.length]);
-      const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(zw, 0.08, zh),
-        new THREE.MeshStandardMaterial({ color: tint, transparent: true, opacity: 0.34, roughness: 0.85, emissive: tint, emissiveIntensity: 0.12 }),
-      );
-      plate.position.set(zx, 0.0, zz);
-      floorGroup.add(plate);
-      const border = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(zw, 0.08, zh)),
-        new THREE.LineBasicMaterial({ color: tint.clone().offsetHSL(0, -0.1, 0.18), transparent: true, opacity: 0.95 }),
-      );
-      border.position.set(zx, 0.001, zz);
-      floorGroup.add(border);
-
-      // zone letter
-      const letter = makeLabel(z.code, { font: 56, w: 1.1, h: 0.7, bg: 'rgba(6,10,18,0.78)', border: `rgba(56,189,248,0.5)`, color: '#BAE6FD', bold: true });
-      letter.position.set(w2x(z.x + 0.035), 0.55, w2z(z.y + 0.06));
-      floorGroup.add(letter);
-
-      // pillar ticks along the long axis
-      const [lo, hi] = [parsePillar(z.pillar_start).num, parsePillar(z.pillar_end).num];
-      const n = Math.max(1, Math.abs(hi - lo) + 1);
-      const horizontal = z.w >= z.h;
-      const tickGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.5, 6);
-      const tickMat = new THREE.MeshStandardMaterial({ color: 0x64748B, roughness: 0.6 });
-      for (let i = 0; i < n; i++) {
-        const tt = n === 1 ? 0.5 : i / (n - 1);
-        const px = horizontal ? z.x + z.w * (0.08 + 0.84 * tt) : z.x + z.w * 0.5;
-        const py = horizontal ? z.y + z.h * 0.5 : z.y + z.h * (0.08 + 0.84 * tt);
-        const tick = new THREE.Mesh(tickGeo, tickMat);
-        tick.position.set(w2x(px), 0.25, w2z(py));
-        floorGroup.add(tick);
-      }
-    });
-
-    // walking route on this floor: worker pos -> queued/in_progress jobs in route order
-    const activeJobs = floorJobs.filter((j) => j.status === 'queued' || j.status === 'in_progress');
-    const routePts: THREE.Vector3[] = [];
-    if (activeJobs.length) {
-      const wp = workerPos && workerPos.floor_code === activeFloor ? pillarPosition(zones, workerPos.pillar_code) : null;
-      if (wp) routePts.push(new THREE.Vector3(w2x(wp.x), 0.14, w2z(wp.y)));
-      for (const j of activeJobs) {
-        const p = pillarPosition(zones, j.pillar_code);
-        routePts.push(new THREE.Vector3(w2x(p.x), 0.14, w2z(p.y)));
+  // Pillars to render: sampled every 4th pillar per zone + every pillar that has a job or the worker
+  const jobPillars = useMemo(() => new Set(floorJobs.map((j) => j.pillar_code.toUpperCase())), [floorJobs]);
+  const pillarMarks = useMemo(() => {
+    const out: Array<{ x: number; y: number; label: string; hasJob: boolean }> = [];
+    for (const z of zones) {
+      const [lo, hi] = zoneRange(z);
+      const step = Math.max(1, Math.round((hi - lo + 1) / 7));
+      for (let n = lo; n <= hi; n += step) {
+        const label = `${z.code}${String(n).padStart(2, '0')}`;
+        const pos = pillarPosition([z], label);
+        out.push({ x: px(pos.x), y: py(pos.y), label, hasJob: jobPillars.has(label) });
       }
     }
+    return out;
+  }, [zones, jobPillars]);
+
+  const routePath = routePts.length > 1
+    ? routePts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
+    : '';
+
+  // Directional chevrons at midpoints of each segment
+  const chevrons = useMemo(() => {
+    const out: Array<{ x: number; y: number; deg: number }> = [];
     for (let i = 0; i < routePts.length - 1; i++) {
-      const a = routePts[i];
-      const b = routePts[i + 1];
-      const len = a.distanceTo(b);
-      const seg = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05, 0.05, len, 8),
-        new THREE.MeshStandardMaterial({ color: 0x38BDF8, emissive: 0x38BDF8, emissiveIntensity: 1.1, transparent: true, opacity: 0.92 }),
-      );
-      seg.position.copy(a).lerp(b, 0.5);
-      seg.lookAt(b);
-      seg.rotateX(Math.PI / 2);
-      floorGroup.add(seg);
+      const a = routePts[i], b = routePts[i + 1];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      out.push({ x: mx, y: my, deg });
     }
+    return out;
+  }, [routePts]);
 
-    // car pins
-    for (const job of floorJobs) {
-      const pos = pillarPosition(zones, job.pillar_code);
-      const px = w2x(pos.x);
-      const pz = w2z(pos.y);
-      const isNext = job.id === currentJobId;
-      const color = new THREE.Color(statusColor(job.status));
-      const pin = new THREE.Group();
-      pin.position.set(px, 0, pz);
-      pin.userData.jobId = job.id;
-
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, isNext ? 1.35 : 0.95, 8),
-        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35 }),
-      );
-      stem.position.y = isNext ? 0.7 : 0.5;
-      pin.add(stem);
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(isNext ? 0.28 : 0.2, 20, 16),
-        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: isNext ? 0.85 : 0.25, roughness: 0.35 }),
-      );
-      head.position.y = isNext ? 1.42 : 1.0;
-      head.userData.jobId = job.id;
-      pin.add(head);
-
-      if (isNext) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.5, 0.035, 8, 36),
-          new THREE.MeshStandardMaterial({ color: 0x10E5A3, emissive: 0x10E5A3, emissiveIntensity: 1.2, transparent: true, opacity: 0.9 }),
-        );
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.08;
-        pin.add(ring);
-        pulseRefs.current.push({ mesh: ring, base: 1, speed: 3.2, min: 0.78, max: 1.28 });
-      }
-
-      const plateTxt = job.plate || job.pillar_code || '—';
-      const label = makeLabel(plateTxt, {
-        font: 46, w: isNext ? 1.9 : 1.45, h: isNext ? 0.72 : 0.54,
-        bg: isNext ? 'rgba(8,58,46,0.95)' : 'rgba(13,19,26,0.85)',
-        border: isNext ? 'rgba(16,229,163,0.9)' : 'rgba(255,255,255,0.16)',
-        color: job.status === 'done' ? '#9FE8C4' : '#F1F4F8',
-      });
-      label.position.y = isNext ? 2.15 : 1.55;
-      pin.add(label);
-
-      floorGroup.add(pin);
-      pinsRef.current.push({ job, x: px, z: pz, world: pin });
-    }
-
-    // worker dot (on this floor)
-    if (workerPos && workerPos.floor_code === activeFloor) {
-      const wp = pillarPosition(zones, workerPos.pillar_code);
-      const dot = new THREE.Group();
-      dot.position.set(w2x(wp.x), 0.12, w2z(wp.y));
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 18, 14),
-        new THREE.MeshStandardMaterial({ color: 0x0E9F78, emissive: 0x10E5A3, emissiveIntensity: 1.2 }),
-      );
-      core.position.y = 0.25;
-      dot.add(core);
-      const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(0.42, 0.04, 8, 32),
-        new THREE.MeshStandardMaterial({ color: 0x7DD3FC, emissive: 0x10E5A3, emissiveIntensity: 1.0, transparent: true, opacity: 0.9 }),
-      );
-      halo.rotation.x = Math.PI / 2;
-      dot.add(halo);
-      pulseRefs.current.push({ mesh: halo, base: 1, speed: 2.6, min: 0.8, max: 1.5 });
-      floorGroup.add(dot);
-    }
-
-    // floor slab stamp (e.g. B5) floating at corner
-    const stamp = makeLabel(`${activeFloor}  ·  ${floorDef?.zones.length || 0} ${lang === 'ko' ? '구역' : 'zona'}`, {
-      font: 38, w: 2.5, h: 0.62, bg: 'rgba(10,16,22,0.8)', border: 'rgba(56,189,248,0.4)', color: '#A8E6DC',
+  // Spread pins that share the same pillar
+  const pinPositions = useMemo(() => {
+    const groups = new Map<string, number[]>();
+    routePts.forEach((pt, i) => {
+      const key = `${Math.round(pt.x)}|${Math.round(pt.y)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(i);
     });
-    stamp.position.set(-FLOOR_W / 2 + 1.1, 1.7, -FLOOR_H / 2 - 0.1);
-    floorGroup.add(stamp);
+    return routePts.map((pt, i) => {
+      const key = `${Math.round(pt.x)}|${Math.round(pt.y)}`;
+      const list = groups.get(key)!;
+      const k = list.indexOf(i);
+      const dx = (k - (list.length - 1) / 2) * 30;
+      return { ...pt, dx, dy: list.length > 1 ? 18 : 0 };
+    });
+  }, [routePts]);
 
-    // auto-frame the camera to the floor
-    orbit.current.tRadius = clamp(19.5 - floorJobs.length * 0.2, 15.5, 20.5);
-
-    return () => { /* rebuilt on next effect run */ };
-  }, [mode, activeFloor, floorJobs, zones, currentJobId, workerPos, floorDef, lang]);
-
-  const totalOnFloor = floorJobs.length;
-  const remainingOnFloor = floorJobs.filter((j) => j.status === 'queued' || j.status === 'in_progress').length;
+  const floorDone = floorJobs.filter((j) => j.status === 'done').length;
 
   return (
-    <div data-testid={props.testid || 'map3d'} data-floor={activeFloor} className="w-full min-w-0">
+    <div data-testid={testid || 'map2d'} className="select-none" style={{ fontFamily: 'inherit' }}>
+      {/* floor tabs */}
       {showFloorSelector && (
-        <div className="mb-2 flex gap-1.5 overflow-x-auto scrollbar-none pb-0.5" role="tablist" aria-label="Floor selector">
+        <div className="mb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5" data-testid="map-floor-tabs">
           {floorsSorted.map((f) => {
             const list = jobsByFloor[f.code] || [];
             const done = list.filter((j) => j.status === 'done').length;
@@ -468,41 +186,208 @@ export function Map3D(props: Map3DProps) {
               <button
                 key={f.code}
                 type="button"
-                role="tab"
-                aria-selected={on}
-                data-testid={`floor-chip-${f.code}`}
+                data-testid={`map2d-floor-${f.code}`}
                 onClick={() => setFloor(f.code)}
-                className={[
-                  'tap flex min-w-[62px] shrink-0 flex-col items-center rounded-[16px] border px-3 py-1.5',
-                  on ? 'border-accent bg-accent text-white shadow-pill' : 'border-hairline bg-card text-ink',
-                ].join(' ')}
+                className={`tap shrink-0 rounded-[12px] border px-3 py-1.5 text-left transition ${on ? 'border-accent bg-accent text-white shadow-pill' : 'border-hairline bg-card text-ink2'}`}
               >
-                <span className="num text-[15px] font-extrabold leading-none">{f.code}</span>
-                <span className={`num mt-0.5 text-[10px] font-semibold leading-none ${on ? 'on-accent-sub' : 'text-ink3'}`}>
-                  {done}/{list.length} {lang === 'ko' ? '대' : 'ta'}
-                </span>
+                <span className="num text-[14px] font-extrabold leading-none">{f.code}</span>
+                <span className={`num ml-1.5 text-[10.5px] font-bold ${on ? 'text-white/90' : 'text-ink3'}`}>{done}/{list.length}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      <div className="map-canvas-wrap" style={{ height }}>
-        {mode === 'webgl' ? (
-          <div ref={wrapRef} className="absolute inset-0" />
-        ) : (
-          <SvgFloorPlan zones={zones} jobs={floorJobs} currentJobId={currentJobId} workerPos={workerPos} activeFloor={activeFloor} onSelectJob={onSelectJob} />
-        )}
-        {/* corner HUD */}
-        <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5">
-          <span className="chip bg-accent text-white shadow-pill">{activeFloor}</span>
-          <span className="chip bg-card/90 text-ink2">
-            {lang === 'ko' ? `${totalOnFloor}대 · 남은 ${remainingOnFloor}` : `${totalOnFloor} ta · qoldi ${remainingOnFloor}`}
+      {/* map canvas */}
+      <div
+        className="relative overflow-hidden rounded-[18px] border border-hairline"
+        style={{ aspectRatio: '1000 / 720', background: p.bg, touchAction: 'none' }}
+        data-testid="map2d-canvas"
+        onPointerDown={(e) => {
+          dragRef.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+          (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (!dragRef.current) return;
+          const d = dragRef.current;
+          setView((v) => ({ ...v, tx: d.tx + (e.clientX - d.x), ty: d.ty + (e.clientY - d.y) }));
+        }}
+        onPointerUp={() => { dragRef.current = null; }}
+        onPointerCancel={() => { dragRef.current = null; }}
+        onWheel={(e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.12 : 0.9); }}
+      >
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          width="100%"
+          height="100%"
+          role="img"
+          aria-label={`${building.name_ko || building.name} ${activeFloor}`}
+          style={{ display: 'block' }}
+        >
+          <defs>
+            <filter id="np-route-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="7" result="b" />
+              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <filter id="np-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="4" stdDeviation="7" floodColor="#000" floodOpacity="0.18" />
+            </filter>
+            <pattern id="np-stall" width="14" height="14" patternUnits="userSpaceOnUse">
+              <path d="M14 0 L0 0 0 14" fill="none" stroke={p.zoneStroke} strokeWidth="0.8" opacity="0.55" />
+            </pattern>
+          </defs>
+
+          <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`} style={{ transformOrigin: '50% 50%' }}>
+            {/* floor slab */}
+            <rect x={PAD - 10} y={PAD - 10} width={W - PAD * 2 + 20} height={H - PAD * 2 + 20} rx={26} fill={p.slab} stroke={p.slabStroke} strokeWidth="2" filter="url(#np-shadow)" />
+
+            {/* faint grid */}
+            {Array.from({ length: 10 }).map((_, i) => (
+              <line key={`gx${i}`} x1={PAD + (i * (W - PAD * 2)) / 9} y1={PAD} x2={PAD + (i * (W - PAD * 2)) / 9} y2={H - PAD} stroke={p.grid} strokeWidth="1" opacity="0.6" />
+            ))}
+            {Array.from({ length: 7 }).map((_, i) => (
+              <line key={`gy${i}`} x1={PAD} y1={PAD + (i * (H - PAD * 2)) / 6} x2={W - PAD} y2={PAD + (i * (H - PAD * 2)) / 6} stroke={p.grid} strokeWidth="1" opacity="0.6" />
+            ))}
+
+            {/* driving lanes (center cross + ring) */}
+            <rect x={px(0.335)} y={py(0.08)} width={px(0.36) - px(0.335)} height={py(0.92) - py(0.08)} fill={p.lane} />
+            <rect x={px(0.04)} y={py(0.465)} width={px(0.96) - px(0.04)} height={py(0.54) - py(0.465)} fill={p.lane} />
+            {/* dashed lane center lines */}
+            <line x1={px(0.35)} y1={py(0.08)} x2={px(0.35)} y2={py(0.92)} stroke={p.laneLine} strokeWidth="2" strokeDasharray="10 10" />
+            <line x1={px(0.04)} y1={py(0.5025)} x2={px(0.96)} y2={py(0.5025)} stroke={p.laneLine} strokeWidth="2" strokeDasharray="10 10" />
+
+            {/* zone blocks */}
+            {zones.map((z) => {
+              const x = px(z.x), y = py(z.y), w = px(z.x + z.w) - x, h = py(z.y + z.h) - y;
+              return (
+                <g key={z.code}>
+                  <rect x={x} y={y} width={w} height={h} rx={14} fill={p.zone} stroke={p.zoneStroke} strokeWidth="1.5" />
+                  <rect x={x + 6} y={y + 6} width={w - 12} height={h - 12} rx={10} fill="url(#np-stall)" opacity="0.4" />
+                  <text x={x + 14} y={y + h - 14} fontSize="40" fontWeight="900" fill={p.text} opacity="0.13" fontFamily="-apple-system, system-ui, sans-serif">{z.code}</text>
+                  <text x={x + w - 12} y={y + 22} fontSize="11" fontWeight="800" fill={p.muted} textAnchor="end" fontFamily="-apple-system, system-ui, sans-serif">{z.pillar_start}–{z.pillar_end}</text>
+                </g>
+              );
+            })}
+
+            {/* pillars */}
+            {pillarMarks.map((pm) => (
+              <g key={pm.label} data-testid={`map-pillar-${pm.label}`}>
+                <circle cx={pm.x} cy={pm.y} r={pm.hasJob ? 5.5 : 3} fill={pm.hasJob ? p.pillarJob : p.pillar} opacity={pm.hasJob ? 1 : 0.55} />
+                {pm.hasJob && (
+                  <text x={pm.x + 8} y={pm.y - 6} fontSize="11" fontWeight="800" fill={p.pillarJob} fontFamily="-apple-system, system-ui, sans-serif">{pm.label}</text>
+                )}
+              </g>
+            ))}
+
+            {/* glowing route polyline */}
+            {routePath && (
+              <>
+                <path d={routePath} fill="none" stroke={p.routeGlow} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity="0.32" filter="url(#np-route-glow)" />
+                <path d={routePath} fill="none" stroke={p.route} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 0" />
+                {chevrons.map((c, i) => (
+                  <polygon key={i} points="-6,-5 7,0 -6,5" fill={p.route} transform={`translate(${c.x} ${c.y}) rotate(${c.deg})`} />
+                ))}
+              </>
+            )}
+
+            {/* live walking guide: worker → next car on this floor (dashed) */}
+            {workerPt && routePts.length > 0 && (() => {
+              const curOnFloor = routePts.find((pt) => pt.job.id === currentJobId || pt.job.status === 'in_progress') || routePts[0];
+              const mx = (workerPt.x + curOnFloor.x) / 2, my = (workerPt.y + curOnFloor.y) / 2;
+              const deg = (Math.atan2(curOnFloor.y - workerPt.y, curOnFloor.x - workerPt.x) * 180) / Math.PI;
+              return (
+                <g data-testid="map-guide-path">
+                  <line x1={workerPt.x} y1={workerPt.y} x2={curOnFloor.x} y2={curOnFloor.y} stroke={p.worker} strokeWidth="2.5" strokeDasharray="7 7" strokeLinecap="round" opacity="0.75" />
+                  <polygon points="-5,-4 6,0 -5,4" fill={p.worker} transform={`translate(${mx} ${my}) rotate(${deg})`} />
+                </g>
+              );
+            })()}
+
+            {/* car pins in route order */}
+            {pinPositions.map((pt) => {
+              const j = pt.job;
+              const isCurrent = j.id === currentJobId || j.status === 'in_progress';
+              const fill = statusFill(j.status, isCurrent, p);
+              const cx = pt.x + pt.dx, cy = pt.y + pt.dy - 16;
+              return (
+                <g
+                  key={j.id}
+                  data-testid={`map-pin-${j.id}`}
+                  style={{ cursor: onSelectJob ? 'pointer' : 'default' }}
+                  onClick={(e) => { e.stopPropagation(); onSelectJob?.(j); }}
+                >
+                  {(isCurrent || j.status === 'queued') && (
+                    <circle cx={cx} cy={cy} r={17} fill="none" stroke={fill} strokeWidth="2.5" opacity="0.45">
+                      <animate attributeName="r" values="14;22;14" dur="2.2s" repeatCount="indefinite" />
+                      <animate attributeName="opacity" values="0.5;0.08;0.5" dur="2.2s" repeatCount="indefinite" />
+                    </circle>
+                  )}
+                  <circle cx={cx} cy={cy} r={14} fill={fill} stroke={p.slab} strokeWidth="2.5" />
+                  <text x={cx} y={cy + 4.5} fontSize="12.5" fontWeight="900" textAnchor="middle" fill={j.status === 'done' ? '#052E1E' : (isCurrent || j.status === 'in_progress') ? '#04241A' : '#FFFFFF'} fontFamily="-apple-system, system-ui, sans-serif">{j.route_order}</text>
+                  {j.plate && (
+                    <g>
+                      <rect x={cx - 21} y={cy + 17} width="42" height="15" rx="7" fill={p.card} stroke={p.zoneStroke} strokeWidth="1" opacity="0.96" />
+                      <text x={cx} y={cy + 28} fontSize="10" fontWeight="800" textAnchor="middle" fill={p.text} fontFamily="-apple-system, system-ui, sans-serif">{j.plate}</text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* worker dot + heading cone */}
+            {workerPt && (
+              <g data-testid="map-worker-dot">
+                {heading != null && (
+                  <g transform={`translate(${workerPt.x} ${workerPt.y}) rotate(${heading})`}>
+                    <path d="M0,0 L-26,-62 A68 68 0 0 1 26,-62 Z" fill={p.worker} opacity="0.22" />
+                    <path d="M0,0 L-12,-30 A32 32 0 0 1 12,-30 Z" fill={p.worker} opacity="0.35" />
+                  </g>
+                )}
+                <circle cx={workerPt.x} cy={workerPt.y} r={13} fill={p.workerRing} opacity="0.5">
+                  <animate attributeName="r" values="10;24;10" dur="1.9s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.55;0.05;0.55" dur="1.9s" repeatCount="indefinite" />
+                </circle>
+                <circle cx={workerPt.x} cy={workerPt.y} r={9} fill={p.worker} stroke={p.slab} strokeWidth="3" />
+                <circle cx={workerPt.x} cy={workerPt.y} r={3} fill="#FFFFFF" />
+              </g>
+            )}
+
+            {/* map labels: building · floor, compass, scale bar */}
+            <g>
+              <rect x={PAD + 2} y={PAD + 2} width={170} height={30} rx={10} fill={p.card} stroke={p.zoneStroke} opacity="0.94" />
+              <text x={PAD + 14} y={PAD + 21} fontSize="13" fontWeight="800" fill={p.text} fontFamily="-apple-system, system-ui, sans-serif">
+                {(building.name_ko || building.name).slice(0, 9)} · {activeFloor}
+              </text>
+            </g>
+            <g transform={`translate(${W - PAD - 54} ${PAD + 44})`}>
+              <circle r={26} fill={p.card} stroke={p.zoneStroke} opacity="0.94" />
+              <path d="M0,-17 L5,-3 L0,-6 L-5,-3 Z" fill={theme === 'dark' ? '#38BDF8' : '#2563EB'} />
+              <path d="M0,17 L5,3 L0,6 L-5,3 Z" fill={p.muted} />
+              <text y={-31} fontSize="10" fontWeight="800" textAnchor="middle" fill={p.muted}>N</text>
+            </g>
+            <g transform={`translate(${PAD + 4} ${H - PAD - 18})`}>
+              <line x1="0" y1="0" x2="84" y2="0" stroke={p.text} strokeWidth="3" />
+              <line x1="0" y1="-5" x2="0" y2="5" stroke={p.text} strokeWidth="3" />
+              <line x1="84" y1="-5" x2="84" y2="5" stroke={p.text} strokeWidth="3" />
+              <text x="92" y="4" fontSize="11" fontWeight="800" fill={p.muted}>10 m</text>
+            </g>
+          </g>
+        </svg>
+
+        {/* floor badge + zoom controls overlay */}
+        <div className="pointer-events-none absolute right-2.5 top-2.5 flex flex-col items-end gap-1.5">
+          <span className="chip rounded-full bg-card/90 px-2.5 py-1 text-[10.5px] font-extrabold text-ink shadow-pill backdrop-blur" style={{ background: `${p.card}ee` }}>
+            {activeFloor} · {floorDone}/{floorJobs.length}
           </span>
         </div>
-        {totalOnFloor === 0 && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-            <span className="chip chip-grey bg-card/90">{lang === 'ko' ? '이 층에는 차량이 없습니다' : "Bu qavatda mashina yo'q"}</span>
+        <div className="absolute bottom-2.5 right-2.5 flex flex-col gap-1">
+          <button type="button" aria-label="zoom in" onClick={() => zoomBy(1.25)} data-testid="map-zoom-in" className="tap grid h-9 w-9 place-items-center rounded-[11px] border border-hairline text-[18px] font-black text-ink shadow-pill" style={{ background: `${p.card}f2` }}>+</button>
+          <button type="button" aria-label="zoom out" onClick={() => zoomBy(0.8)} data-testid="map-zoom-out" className="tap grid h-9 w-9 place-items-center rounded-[11px] border border-hairline text-[18px] font-black text-ink shadow-pill" style={{ background: `${p.card}f2` }}>−</button>
+          <button type="button" aria-label="reset view" onClick={() => setView({ s: 1, tx: 0, ty: 0 })} data-testid="map-zoom-reset" className="tap grid h-9 w-9 place-items-center rounded-[11px] border border-hairline text-[12px] font-black text-ink2 shadow-pill" style={{ background: `${p.card}f2` }}>⟲</button>
+        </div>
+        {!workerPt && (
+          <div className="pointer-events-none absolute left-2.5 bottom-11 max-w-[58%] rounded-full bg-card/85 px-2.5 py-1 text-[10px] font-semibold text-ink2 shadow-pill backdrop-blur">
+            {props.lang === 'ko' ? '드래그 · 핀치로 이동, 핀을 탭하세요' : 'Sudrab suring · pinni bosing'}
           </div>
         )}
       </div>
@@ -510,35 +395,5 @@ export function Map3D(props: Map3DProps) {
   );
 }
 
-/** Canvas-free SVG fallback (rare devices without WebGL) — same floor data, still clean. */
-function SvgFloorPlan({ zones, jobs, currentJobId, workerPos, activeFloor, onSelectJob }: {
-  zones: BuildingMap['floors'][number]['zones']; jobs: Job[]; currentJobId?: string | null;
-  workerPos?: WorkerPos | null; activeFloor: string; onSelectJob?: (j: Job) => void;
-}) {
-  const W = 1000, H = 660;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" role="img" aria-label={`${activeFloor} map`}>
-      <rect width={W} height={H} fill="#0C121C" />
-      {zones.map((z, i) => (
-        <g key={z.code}>
-          <rect x={z.x * W} y={z.y * H} width={z.w * W} height={z.h * H} rx={18} fill={ZONE_TINTS[i % ZONE_TINTS.length]} fillOpacity={0.3} stroke={ZONE_TINTS[i % ZONE_TINTS.length]} strokeWidth={3} />
-          <text x={z.x * W + 22} y={z.y * H + 46} fontSize={40} fontWeight={800} fill="#BAE6FD">{z.code}</text>
-        </g>
-      ))}
-      {jobs.map((j) => {
-        const p = pillarPosition(zones, j.pillar_code);
-        const on = j.id === currentJobId;
-        return (
-          <g key={j.id} onClick={() => onSelectJob?.(j)} style={{ cursor: 'pointer' }}>
-            <circle cx={p.x * W} cy={p.y * H} r={on ? 20 : 13} fill={statusColor(j.status)} stroke="#fff" strokeWidth={on ? 4 : 2} />
-            <text x={p.x * W} y={p.y * H - 26} textAnchor="middle" fontSize={on ? 28 : 20} fontWeight={800} fill="#F1F4F8">{j.plate || j.pillar_code}</text>
-          </g>
-        );
-      })}
-      {workerPos && workerPos.floor_code === activeFloor && (() => {
-        const p = pillarPosition(zones, workerPos.pillar_code);
-        return <circle cx={p.x * W} cy={p.y * H} r={15} fill="#10E5A3" stroke="#fff" strokeWidth={3} />;
-      })()}
-    </svg>
-  );
-}
+/** Alias — the v3 2D KakaoMap-style indoor floor map. */
+export const Map2D = Map3D;

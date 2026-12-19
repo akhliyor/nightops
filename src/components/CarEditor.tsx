@@ -4,8 +4,9 @@ import type { Vehicle } from '../shared/types';
 import { Sheet } from './ui';
 import { cls } from '../lib/utils';
 import { normalizePlate } from '../shared/parser';
+import { POPULAR_MODELS, SIZE_CLASSES, inferSizeClass, type SizeClass } from '../shared/workload';
 
-const MODEL_CHIPS = ['BMW 5', 'Grandeur', 'Sonata', 'K5', 'Avante', 'G80', 'Tesla Y', 'SUV', 'Truck'];
+const MODEL_CHIPS = [...POPULAR_MODELS, 'Sonata', 'K5', '아반떼', 'G80']; 
 const COLOR_KEYS: Array<{ ko: string; key: string; hex: string }> = [
   { ko: '검은색', key: 'cars.color_black', hex: '#111827' },
   { ko: '흰색', key: 'cars.color_white', hex: '#F8FAFC' },
@@ -14,17 +15,18 @@ const COLOR_KEYS: Array<{ ko: string; key: string; hex: string }> = [
   { ko: '파란색', key: 'cars.color_blue', hex: '#3B82F6' },
   { ko: '빨간색', key: 'cars.color_red', hex: '#EF4444' },
 ];
-const NOTE_CHIPS = ['엘리베이터 옆', '램프 근처', '기둥 가림', '작은 차', '차 키 있음'];
+const NOTE_CHIPS = ['기스주의', 'Wax 세차', '전체유리', '하단 신경', '휠 집중', '스티커', '실내 포함', '엘리베이터 옆', '차 키 있음']; 
 
 export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
   open: boolean; onClose: () => void; vehicle?: Partial<Vehicle> | null; defaultPlate?: string;
   onSaved?: (v: Vehicle) => void;
 }) {
-  const { t, saveVehicle, showToast } = useApp();
+  const { t, lang, saveVehicle, showToast } = useApp();
   const [plate, setPlate] = useState('');
   const [model, setModel] = useState('');
   const [color, setColor] = useState('');
   const [notes, setNotes] = useState('');
+  const [sizeClass, setSizeClass] = useState<SizeClass>('sedan');
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,6 +35,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
     setModel(vehicle?.model || '');
     setColor(vehicle?.color || '');
     setNotes(vehicle?.notes || '');
+    setSizeClass((vehicle?.size_class && ['small', 'sedan', 'suv'].includes(vehicle.size_class) ? vehicle.size_class : inferSizeClass(vehicle?.model)) as SizeClass);
     setErr(null);
   }, [open, vehicle, defaultPlate]);
 
@@ -45,6 +48,7 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
       plate_key: np.key,
       model: model.trim(),
       color: color.trim(),
+      size_class: sizeClass,
       notes: notes.trim(),
     });
     showToast(t('cars.saved'));
@@ -81,7 +85,24 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {MODEL_CHIPS.map((m) => (
-              <button key={m} onClick={() => setModel(m)} className={cls('rounded-full px-3 py-1.5 text-xs font-semibold border', model === m ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}>{m}</button>
+              <button key={m} onClick={() => { setModel(m); if (!vehicle?.size_class) setSizeClass(inferSizeClass(m)); }} className={cls('rounded-full px-3 py-1.5 text-xs font-semibold border', model === m ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink2')}>{m}</button>
+            ))}
+          </div>
+        </div>
+        <div data-testid="car-size-chips">
+          <label className="label block mb-1.5">{t('today.size_title')}</label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {SIZE_CLASSES.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                data-testid={`car-size-${s.key}`}
+                onClick={() => setSizeClass(s.key)}
+                className={cls('rounded-[13px] border px-1.5 py-2 text-center text-[11px] font-extrabold leading-tight', sizeClass === s.key ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
+              >
+                <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
+                <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>
+              </button>
             ))}
           </div>
         </div>

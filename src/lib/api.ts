@@ -161,3 +161,49 @@ export function googleAuthUrl(): string {
 export function kakaoAuthUrl(): string {
   return `/api/auth/kakao?from=${encodeURIComponent(window.location.origin)}`;
 }
+
+/* ── v3: unified accounts, attendance, reports, AI ── */
+export interface UserIdentitiesResponse {
+  ok: boolean; identities: Array<{ provider: string; email?: string | null; display_name?: string | null; created_at?: number }>;
+  providers: { google: boolean; kakao: boolean; telegram: boolean };
+}
+
+export async function identitiesApi(authToken: string): Promise<UserIdentitiesResponse> {
+  return api('/auth/identities', { authToken });
+}
+
+export async function linkStartApi(authToken: string, provider: 'google' | 'kakao' | 'telegram'): Promise<{ ok: boolean; provider: string; url?: string; code?: string; deepLink?: string; botUsername?: string; already_linked?: boolean }> {
+  return api('/auth/link/start', { method: 'POST', authToken, body: { provider } });
+}
+
+export async function attendanceApi(token: string, body: { session_id: string; date?: string; status: 'present' | 'sick' | 'absent'; note?: string }): Promise<any> {
+  return api('/attendance', { method: 'POST', token, body });
+}
+
+export async function teamSettingsApi(token: string, body: { monthly_rate?: number; daily_rate?: number }): Promise<any> {
+  return api('/team/settings', { method: 'POST', token, body });
+}
+
+export async function shareBonusApi(token: string): Promise<{ ok: boolean; newly_granted: boolean; bonus_slots: number; max_workers: number; worker_count: number }> {
+  return api('/team/share-bonus', { method: 'POST', token, body: {} });
+}
+
+export async function aiChatApi(token: string, body: { message: string; lang: string; role: string }): Promise<{ ok: boolean; reply: string; action: { type: string; floor: string; pillar: string; applied?: boolean; moved?: number; reason?: string } | null; model: string; fallback?: boolean }> {
+  return api('/ai/chat', { method: 'POST', token, body, timeoutMs: 40000 });
+}
+
+export function reportUrl(token: string, kind: 'daily' | 'weekly' | 'monthly', ext: 'xlsx' | 'hwpx' | 'html', period: string, autoprint = false): string {
+  const q = kind === 'daily' ? `date=${encodeURIComponent(period)}` : kind === 'weekly' ? `week=${encodeURIComponent(period)}` : `month=${encodeURIComponent(period)}`;
+  return `/api/reports/${kind}.${ext}?token=${encodeURIComponent(token)}&${q}${autoprint ? '&autoprint=1' : ''}`;
+}
+
+export async function aiExtractApi(token: string, form: FormData): Promise<{
+  ok: boolean; source: string; cars: Array<{ floor: string; pillar: string; plate: string | null; model_text?: string | null; tags?: string[]; note_original?: string | null }>;
+  preview?: string; message?: string;
+}> {
+  return api('/ai/extract', { method: 'POST', token, form, timeoutMs: 45000 });
+}
+
+export async function managerInviteApi(token: string): Promise<{ ok: boolean; code: string; link: string; bonus_slots?: number; max_workers?: number }> {
+  return api('/invites/manager', { method: 'POST', token, body: {} });
+}

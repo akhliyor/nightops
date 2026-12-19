@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Building2, Car, ClipboardList, Home, Layers, Map as MapIcon, Radio, ShieldAlert, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { BookOpen, Building2, Car, ClipboardList, Home, Layers, Map as MapIcon, Radio, Settings, ShieldAlert, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { AppProvider, useApp } from './lib/store';
 import { Landing } from './screens/Landing';
 import { Auth } from './screens/Auth';
@@ -14,7 +14,9 @@ import { LiveTab } from './screens/manager/LiveTab';
 import { BuildingsTab } from './screens/manager/BuildingsTab';
 import { QualityTab } from './screens/manager/QualityTab';
 import { TeamTab } from './screens/manager/TeamTab';
-import { BrandMark, LangPill, Logo, OnlinePill, ThemeToggle, Toast } from './components/ui';
+import { BrandMark, LangPill, Logo, OnlinePill, Sheet, ThemeToggle, Toast } from './components/ui';
+import { AccountSettings } from './components/AccountSettings';
+import { AiAssistant } from './components/AiAssistant';
 import { cls, displayCompanyName } from './lib/utils';
 
 type WorkerTab = 'today' | 'route' | 'cars' | 'learn' | 'me';
@@ -27,6 +29,7 @@ function Shell() {
   const [wTab, setWTab] = useState<WorkerTab>('today');
   const [mTab, setMTab] = useState<ManagerTab>('dispatch');
   const [bootingRole, setBootingRole] = useState<'worker' | 'manager' | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -121,6 +124,17 @@ function Shell() {
           <div className="hidden sm:block"><OnlinePill /></div>
           <LangPill />
           <ThemeToggle />
+          {!isWorker && (
+            <button
+              type="button"
+              data-testid="manager-settings-btn"
+              aria-label={t('settings.title')}
+              onClick={() => setSettingsOpen(true)}
+              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2"
+            >
+              <Settings size={16} />
+            </button>
+          )}
           <button
             type="button"
             data-testid="header-role-switch"
@@ -185,6 +199,13 @@ function Shell() {
             ))}
         </div>
       </nav>
+
+      <AiAssistant />
+
+      <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t('settings.title')} maxW="max-w-lg">
+        <p className="t-caption -mt-2 mb-3 text-ink2">{t('settings.sub')}</p>
+        <AccountSettings onClose={() => setSettingsOpen(false)} />
+      </Sheet>
 
       <Toast />
     </div>
