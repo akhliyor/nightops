@@ -41,9 +41,13 @@ export default {
         ],
       },
       borderRadius: {
-        card: '22px',
-        btn: '16px',
-        chip: '12px',
+        card: 'var(--radius-card, 22px)',
+        inset: 'var(--radius-inset, 13px)',
+        btn: 'var(--radius-btn, 16px)',
+        chip: 'var(--radius-chip, 12px)',
+        field: 'var(--radius-field, 14px)',
+        dock: 'var(--radius-dock, 26px)',
+        'dock-inner': 'var(--radius-dock-inner, 19px)',
       },
       boxShadow: {
         hero: 'var(--shadow-hero)',

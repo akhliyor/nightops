@@ -191,6 +191,19 @@ def main():
         panel = page.locator('[data-testid=manager-settings-panel]')
         check('desktop: settings has theme, language, linked accounts + 1-tap logout', panel.locator('[data-testid=linked-accounts]').count() > 0 and panel.locator('[data-testid=settings-logout]').count() > 0 and panel.locator('[data-testid=lang-ko]').count() > 0)
         check('desktop: settings explains demo session cannot link accounts', '데모' in panel.inner_text() or 'Demo' in panel.inner_text() or '세션' in panel.inner_text())
+        rad = page.evaluate("""() => {
+          const r = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).borderTopLeftRadius : null; };
+          return { dock: r('.dock'), tab: r('.tab-btn'), sheet: r('.sheetpanel'), sheetCard: r('.sheetpanel .card'), chip: r('[data-testid=manager-settings-panel] .chip'), logout: r('[data-testid=settings-logout]') };
+        }""")
+        check('desktop: concentric radii — dock 26px + tab pill 19px (26−1−6)', rad.get('dock') == '26px' and rad.get('tab') == '19px', rad)
+        check('desktop: concentric radii — sheet 22px → nested card 14px', rad.get('sheet') == '22px' and rad.get('sheetCard') == '14px', rad)
+        def _pill(v):
+            try: return v == '9999px' or (str(v).endswith('px') and float(str(v)[:-2]) >= 999)
+            except Exception: return False
+        def _px(v):
+            try: return float(str(v).replace('px', ''))
+            except Exception: return 0
+        check('desktop: roomy-padding rule — nested chips pill (9999px), logout button ≥11px', _pill(rad.get('chip')) and _px(rad.get('logout')) >= 11, rad)
         page.locator('button[aria-label=close]').last.click()
         page.wait_for_timeout(300)
 
@@ -211,11 +224,26 @@ def main():
         page.wait_for_selector('[data-testid=team-affiliate]', timeout=8000)
         page.wait_for_timeout(800)
         o = no_overflow(page); check('desktop: team tab zero overflow', o['ok'], o)
+        rad2 = page.evaluate("""() => {
+          const r = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).borderTopLeftRadius : null; };
+          return { card: r('.card'), inset: r('.card .card-inset'), btn: r('.card .btn-primary'), chip: r('.chip') };
+        }""")
+        check('desktop: concentric radii — card 22px → nested card-inset 13px, btn 16px ≥ 11px, chip pill', rad2.get('card') == '22px' and rad2.get('inset') == '13px' and rad2.get('btn') == '16px' and rad2.get('chip') == '9999px', rad2)
         hol = page.locator('[data-testid=team-holidays]')
         hol_txt = hol.inner_text()
         check('desktop: holiday calendar highlights 2026-12-25 성탄절 → 2026-12-24 night off', '2026-12-25' in hol_txt and '2026-12-24' in hol_txt and ('성탄절' in hol_txt or 'Christmas' in hol_txt), hol_txt[:120])
         check('desktop: holiday card has dedicated Christmas testids', page.locator('[data-testid=holiday-2026-12-25]').count() > 0 and page.locator('[data-testid=holiday-2026-12-24]').count() > 0)
         check('desktop: KPI table + 30-day trend exist', page.locator('[data-testid=team-kpi-table]').count() > 0 and page.locator('[data-testid=team-trend-30]').count() > 0)
+        # Zeigarnik #10302 — manager 3-step setup progress bar
+        sp = page.locator('[data-testid=team-setup-progress]')
+        sp_txt = sp.inner_text().replace('\n', ' ') if sp.count() else ''
+        sb = page.get_attribute('[data-testid=setup-step-building]', 'data-state')
+        ss = page.get_attribute('[data-testid=setup-step-shift]', 'data-state')
+        si = page.get_attribute('[data-testid=setup-step-invite]', 'data-state')
+        si_txt = page.locator('[data-testid=setup-step-invite]').inner_text() if page.locator('[data-testid=setup-step-invite]').count() else ''
+        check('desktop: manager setup progress bar (Building ✓ · Shift ✓ · Invite 1st Worker →)', sp.count() > 0 and sb == 'done' and ss == 'done' and si == 'next' and '→' in si_txt, f'{sb}/{ss}/{si} | {sp_txt[:90]}')
+        cnt = page.locator('[data-testid=setup-count]').inner_text() if page.locator('[data-testid=setup-count]').count() else ''
+        check('desktop: setup progress counter shows 2/3 for demo manager', '2/3' in cnt, cnt)
         check('desktop: attendance + payroll card exists', page.locator('[data-testid=team-attendance-card]').count() > 0 and page.locator('[data-testid=payroll-table]').count() > 0)
 
         # Share bonus +3
@@ -358,6 +386,19 @@ def main():
         mp.wait_for_timeout(700)
         wl = mp.locator('[data-testid=workload-estimate]').inner_text()
         check('mobile: Tonight’s Workload Estimate shows remaining time', '예상' in wl or 'taxminiy' in wl.lower(), wl.replace('\n', ' '))
+        # Zeigarnik #10302 — subtle Next car preview under Done → Next + crisp floor-progress pill
+        npv = mp.locator('[data-testid=today-next-preview-value]')
+        npv_txt = npv.inner_text() if npv.count() else ''
+        check('mobile: subtle “Next car: floor · pillar (plate)” preview under Done → Next', mp.locator('[data-testid=today-next-preview]').count() > 0 and '·' in npv_txt and '(' in npv_txt, npv_txt)
+        fp = mp.locator('[data-testid=today-floor-progress]')
+        fp_txt = fp.inner_text().replace('\n', ' ') if fp.count() else ''
+        fp_done = int(mp.get_attribute('[data-testid=today-floor-progress]', 'data-done') or -1)
+        fp_total = int(mp.get_attribute('[data-testid=today-floor-progress]', 'data-total') or 0)
+        fp_left = int(mp.get_attribute('[data-testid=today-floor-progress]', 'data-left') or 0)
+        check('mobile: crisp floor-progress pill (B5 · 1/3 done — 2 left) with momentum data', fp.count() > 0 and fp_total > 0 and fp_left == fp_total - fp_done and ('완료' in fp_txt or 'bajarildi' in fp_txt.lower()), f'{fp_txt[:70]} [{fp_done}/{fp_total}, left {fp_left}]')
+        mp.wait_for_timeout(2200)
+        mp.evaluate("""() => { const sc = document.querySelector('.appscroll'); if (sc) sc.scrollTop = Math.max(0, sc.scrollTop + 210); }""")
+        mp.wait_for_timeout(350)
         mp.screenshot(path=os.path.join(OUT, 'nightops-v3-worker-timer-390.png'), full_page=False)
         results['screenshots'].append('downloads/nightops-v3-worker-timer-390.png')
 
@@ -373,9 +414,13 @@ def main():
         check('mobile: NightOps AI answers worker next-car question', len(r1.strip()) > 8, r1[:70].replace('\n', ' '))
         mp.fill('[data-testid=ai-input]', 'B2 A12부터 동선 다시 정렬해줘')
         mp.click('[data-testid=ai-send]')
-        mp.wait_for_timeout(6000)
+        try:
+            mp.wait_for_function("""() => { const els = document.querySelectorAll('[data-testid=ai-msg-assistant]'); if (els.length < 2) return false; const t = els[els.length - 1].innerText.toLowerCase(); return t.includes('재정렬') || t.includes('tartib') || t.includes('marshrut'); }""", timeout=35000)
+        except Exception:
+            pass
+        mp.wait_for_timeout(300)
         msgs = mp.locator('[data-testid=ai-msg-assistant]').last.inner_text()
-        check('mobile: NightOps AI reroute action from named pillar applied', ('재정렬' in msgs or 'tartib' in msgs.lower()) and mp.locator('[data-testid=ai-msg-assistant]').count() >= 2, msgs[:80].replace('\n', ' '))
+        check('mobile: NightOps AI reroute action from named pillar applied', ('재정렬' in msgs or 'tartib' in msgs.lower() or 'marshrut' in msgs.lower()) and mp.locator('[data-testid=ai-msg-assistant]').count() >= 2, msgs[:80].replace('\n', ' '))
         mp.screenshot(path=os.path.join(OUT, 'nightops-v3-ai-chat-390.png'), full_page=False)
         results['screenshots'].append('downloads/nightops-v3-ai-chat-390.png')
         mp.locator('button[aria-label=close]').last.click()
@@ -385,9 +430,18 @@ def main():
         mp.click('[data-testid=tab-route]')
         mp.wait_for_selector('[data-testid=route-map]', timeout=8000)
         mp.wait_for_timeout(900)
-        # Set a Pillar Snap location so the pulsing blue worker dot + heading cone render on the 2D map
-        if mp.locator('[data-testid=pillar-snap-open]').count():
-            mp.click('[data-testid=pillar-snap-open]')
+        # Steering #10267: Offline Pack Ready badge + Compact bottom Route HUD pill
+        ob = mp.locator('[data-testid=offline-pack-badge]')
+        check('mobile: 2D map shows explicit Offline Pack Ready badge (B1–B5 cached)', ob.count() > 0 and ('오프라인' in ob.inner_text() or 'Oflayn' in ob.inner_text()), ob.inner_text() if ob.count() else '')
+        hud = mp.locator('[data-testid=map-route-hud]')
+        check('mobile: compact bottom Route HUD pill present on 2D map', hud.count() > 0 and mp.locator('[data-testid=map-hud-next]').count() > 0 and mp.locator('[data-testid=map-hud-walk]').count() > 0 and mp.locator('[data-testid=map-hud-done]').count() > 0 and mp.locator('[data-testid=map-hud-snap]').count() > 0, hud.inner_text().replace('\n', ' ')[:120] if hud.count() else '')
+        if hud.count():
+            nxt = mp.locator('[data-testid=map-hud-next]').inner_text()
+            walk = mp.locator('[data-testid=map-hud-walk]').inner_text()
+            check('mobile: Route HUD pill shows Next Pillar + walk distance/time (~Nm · N min)', '·' in nxt and '~' in walk and 'm' in walk, f'{nxt} / {walk}')
+        # 1-tap Snap Pillar right from the HUD pill sets worker position (dot + heading cone render)
+        if mp.locator('[data-testid=map-hud-snap]').count():
+            mp.click('[data-testid=map-hud-snap]')
             mp.wait_for_selector('[data-testid=snap-apply]', timeout=6000)
             mp.click('[data-testid=snap-apply]')
             mp.wait_for_timeout(700)

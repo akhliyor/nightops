@@ -172,7 +172,7 @@ export function AiAssistant() {
           </div>
 
           {/* messages */}
-          <div ref={scrollRef} className="mb-2 max-h-[44vh] min-h-[180px] space-y-2 overflow-y-auto rounded-[16px] border border-hairline bg-inset p-3 scrollbar-none" data-testid="ai-messages">
+          <div ref={scrollRef} className="mb-2 max-h-[44vh] min-h-[180px] space-y-2 overflow-y-auto rounded-[14px] border border-hairline bg-inset p-3 scrollbar-none" data-testid="ai-messages">
             {messages.length === 0 ? (
               <div className="px-1 py-3 text-[13px] leading-relaxed text-ink2">
                 <div className="mb-2 inline-flex items-center gap-1.5 font-extrabold text-accent"><Sparkles size={14} /> {t('ai.title')}</div>
@@ -203,7 +203,7 @@ export function AiAssistant() {
 
           {/* extracted cars card */}
           {extract && (
-            <div className="mb-2 rounded-[16px] border border-accent/40 bg-accentSoft/70 p-3 animate-riseIn" data-testid="ai-extract-card">
+            <div className="mb-2 rounded-[14px] border border-accent/40 bg-accentSoft/70 p-3 animate-riseIn" data-testid="ai-extract-card">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[13px] font-extrabold text-accent">📄 {t('ai.extract_title')} · {extract.cars.length}</div>
                 <button type="button" className="tap grid h-7 w-7 place-items-center rounded-full bg-card text-ink2" onClick={() => setExtract(null)} aria-label="close"><X size={13} /></button>

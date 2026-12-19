@@ -60,6 +60,18 @@ export function RouteTab() {
     return { dist, bearing, rel, target };
   }, [building, current, workerPos, floorZones, compass.heading]);
 
+  // Compact bottom Route HUD pill (2D map view): walk distance/time to the next car
+  const hudWalk = useMemo(() => {
+    if (!current) return null;
+    if (nav && !nav.noPos && !nav.floorChange) {
+      const dist = Math.max(3, Math.round(nav.dist ?? 0));
+      return { dist, mins: Math.max(1, Math.round(dist / 75)), floorChange: false, floor: current.floor_code };
+    }
+    if (nav && nav.floorChange) return { dist: null, mins: 1, floorChange: true, floor: current.floor_code };
+    const sec = current.walk_seconds_est || 30;
+    return { dist: Math.max(5, Math.round((sec / 60) * 75)), mins: Math.max(1, Math.round(sec / 60)), floorChange: false, floor: current.floor_code };
+  }, [current, nav]);
+
   const openSnap = () => {
     setSnapFloor(workerPos?.floor_code || current?.floor_code || floorsSorted[floorsSorted.length - 1]?.code || 'B1');
     setSnapZone(parsePillar(workerPos?.pillar_code || current?.pillar_code || 'A01').zone || 'A');
@@ -157,6 +169,45 @@ export function RouteTab() {
             headingDeg={compass.heading}
             testid="route-map"
           />
+          {/* Compact bottom Route HUD pill — Next Pillar + walk estimate + 1-tap Done / Snap Pillar */}
+          {current && (
+            <div className="mt-2.5 flex flex-col gap-2 rounded-[14px] border border-hairline bg-card/90 p-2.5 sm:flex-row sm:items-center" data-testid="map-route-hud">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accentSoft text-accent"><Navigation size={16} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="t-micro text-ink3">{t('today.next')}</div>
+                  <div className="num truncate text-[15px] font-extrabold leading-tight text-route" data-testid="map-hud-next">
+                    {current.floor_code} · {current.pillar_code} <span className="ml-1 text-ink" data-testid="map-hud-plate">{current.plate || ''}</span>
+                  </div>
+                </div>
+                {hudWalk && (
+                  <span className="num chip shrink-0 bg-inset text-[11.5px] font-extrabold text-ink2" data-testid="map-hud-walk">
+                    {hudWalk.floorChange
+                      ? `${t('route.floor_change_short', { floor: hudWalk.floor })} · ${hudWalk.mins} ${t('common.min')}`
+                      : t('route.walk_est', { m: hudWalk.dist ?? 0, t: hudWalk.mins })}
+                  </span>
+                )}
+              </div>
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  type="button"
+                  className="btn-primary !min-h-[42px] !w-auto flex-1 !px-4 !text-[13px] sm:flex-none"
+                  data-testid="map-hud-done"
+                  onClick={() => requestDone(current)}
+                >
+                  <Check size={15} /> {t('common.done')}
+                </button>
+                <button
+                  type="button"
+                  className="btn-quiet !min-h-[42px] !w-auto flex-1 !px-3.5 !text-[12.5px] sm:flex-none"
+                  data-testid="map-hud-snap"
+                  onClick={openSnap}
+                >
+                  <Crosshair size={14} /> {t('route.snap_short')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
             {legend.map(([c, label]) => (
               <span key={label} className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-ink2">

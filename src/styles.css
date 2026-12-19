@@ -48,6 +48,22 @@
     --dock-bg: rgba(255, 255, 255, 0.72);
     --dock-border: rgba(255, 255, 255, 0.85);
     --dock-shadow: 0 20px 44px -18px rgba(15, 23, 42, 0.3), 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+    /* ── concentric corner-radius scale (inner = outer − border − padding) ──
+       card 22px + 1px border + p-4 16px → pure inner = 5px; roomy padding (≥ outer/2 = 11px)
+       keeps nested surfaces at 12–14px and nested controls/chips at ≥ 11px or pill (9999px).
+       dock 26px + 1px border + p-1.5 (6px) → tab pill 26 − 1 − 6 = 19px. */
+    --radius-card: 22px;
+    --radius-inset: 13px;
+    --radius-btn: 16px;
+    --radius-chip: 12px;
+    --radius-field: 14px;
+    --radius-dock: 26px;
+    --radius-dock-inner: 19px;
+    --radius-sheet: 22px;
+    --radius-sheet-card: 14px;
+    --radius-sheet-inset: 12px;
+    --radius-pill: 9999px;
   }
 
   [data-theme='dark'] {
@@ -193,7 +209,11 @@
     @apply rounded-card border border-hairline bg-card;
   }
   .card-inset {
-    @apply rounded-card bg-inset;
+    /* Concentric inside .card (22px − 1px border): 13px, within the 12–14px roomy-padding band */
+    @apply rounded-inset bg-inset;
+  }
+  .card-inset .card-inset {
+    border-radius: 10px;
   }
   .hero {
     background: linear-gradient(168deg, var(--hero-from) 0%, var(--hero-mid) 58%, var(--hero-to) 100%);
@@ -247,7 +267,17 @@
     @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded-btn border border-hairline bg-card px-5 text-[14px] font-semibold text-ink;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-chip px-3 text-[13px] font-semibold text-accent;
+    /* inline ghost action sits in chip rows inside roomy cards → pill */
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-accent;
+  }
+
+  /* Roomie-padding rule: controls nested in 22px card/hero surfaces keep ≥ outer/2 (11px) — rounded-btn 16px or pill. */
+  .card .btn-primary, .card .btn-quiet, .card .btn-danger, .card .btn-good,
+  .hero .btn-primary, .hero .btn-quiet, .hero .btn-danger, .hero .btn-good {
+    border-radius: var(--radius-btn);
+  }
+  .card .field, .hero .field {
+    border-radius: var(--radius-field);
   }
   .btn-danger {
     @apply inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-btn bg-bad px-6 text-[16px] font-semibold text-white;
@@ -257,7 +287,7 @@
   }
 
   .field {
-    @apply w-full rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-[15px] leading-[21px] text-ink outline-none placeholder:text-ink3 focus:border-accent;
+    @apply w-full rounded-field border border-hairline bg-card px-3.5 py-2.5 text-[15px] leading-[21px] text-ink outline-none placeholder:text-ink3 focus:border-accent;
   }
 
   /* ── chips & pills ─────────────────────────────────────────────────────── */
@@ -302,19 +332,43 @@
     backdrop-filter: saturate(180%) blur(22px);
   }
 
-  /* floating frosted-glass pill dock */
+  /* floating frosted-glass pill dock — outer 26px, 1px border, 6px (p-1.5) padding */
   .dock {
     background: var(--dock-bg);
     border-color: var(--dock-border);
+    border-style: solid;
+    border-width: 1px;
+    border-radius: var(--radius-dock);
+    padding: 6px;
     box-shadow: var(--dock-shadow);
     -webkit-backdrop-filter: saturate(180%) blur(26px);
     backdrop-filter: saturate(180%) blur(26px);
   }
 
-  /* tab bar buttons — springy Apple-style active pill */
+  /* tab bar buttons — springy Apple-style active pill: 26 − 1px border − 6px padding = 19px */
   .tab-btn {
-    @apply flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] px-1 py-1 text-[10px] font-semibold text-ink3;
+    @apply flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-dock-inner px-1 py-1 text-[10px] font-semibold text-ink3;
+    border-radius: var(--radius-dock-inner);
     transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms ease, color 200ms ease;
+  }
+
+  /* Sheet / drawer panel — 22px outer with p-5 (20px) roomy padding → nested cards 12–14px */
+  .sheetpanel {
+    border-radius: var(--radius-sheet);
+  }
+  @media (max-width: 639.98px) {
+    .sheetpanel {
+      border-top-left-radius: var(--radius-sheet);
+      border-top-right-radius: var(--radius-sheet);
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+  }
+  .sheetpanel .card {
+    border-radius: var(--radius-sheet-card);
+  }
+  .sheetpanel .card-inset {
+    border-radius: var(--radius-sheet-inset);
   }
   .tab-btn:active {
     transform: scale(0.9);
@@ -475,7 +529,7 @@ html.theme-wipe::view-transition-new(root) {
   position: relative;
   width: 100%;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: var(--radius-card);
   background: rgb(var(--c-inset));
 }
 .map-canvas-wrap canvas {

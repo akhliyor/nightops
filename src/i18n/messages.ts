@@ -683,6 +683,19 @@ export const ko = {
   "ai.extract_failed": "파일을 읽지 못했습니다. 다른 형식으로 다시 시도해 주세요.",
   "ai.extract_no_shift": "먼저 배차(근무조)를 만들어야 차량을 추가할 수 있습니다.",
   "ai.footer": "100% 내 데이터 기반 · 엄격한 건물 격리 · 최근 30일 기억",
+  "route.walk_est": "~{m}m · {t}분",
+  "route.floor_change_short": "{floor}로 이동",
+  "route.snap_short": "기둥 스냅",
+  "offline.badge": "오프라인 팩 준비됨",
+  "today.next_preview_label": "다음 차량",
+  "today.floor_progress": "{floor} · {done}/{total} 완료 — {left}대 남음",
+  "today.floor_progress_all_done": "{floor} · {done}/{total} 완료 — 층 완료!",
+  "team.setup_progress": "설정 진행률",
+  "team.setup_sub": "3단계만 끝내면 야간 배차를 시작할 수 있어요",
+  "team.setup_building": "건물",
+  "team.setup_shift": "근무조",
+  "team.setup_invite": "첫 작업자 초대",
+  "team.setup_ready": "준비 완료",
 };
 
 export type MessageKey = keyof typeof ko;
@@ -1369,6 +1382,19 @@ export const uz: Record<MessageKey, string> = {
   "ai.extract_failed": "Faylni oʻqib boʻlmadi. Boshqa formatda qayta urinib koʻring.",
   "ai.extract_no_shift": "Avval smena (topshiriq) yaratilishi kerak.",
   "ai.footer": "100% mening ma'lumotlarim asosida · qat'iy bino izolyatsiyasi · oxirgi 30 kun xotirasi",
+  "route.walk_est": "~{m}m · {t} daq",
+  "route.floor_change_short": "{floor} ga oʻtish",
+  "route.snap_short": "Ustun ulash",
+  "offline.badge": "Oflayn paket tayyor",
+  "today.next_preview_label": "Keyingi mashina",
+  "today.floor_progress": "{floor} · {done}/{total} bajarildi — {left} ta qoldi",
+  "today.floor_progress_all_done": "{floor} · {done}/{total} bajarildi — qavat tugadi!",
+  "team.setup_progress": "Sozlash jarayoni",
+  "team.setup_sub": "3 ta qadamni tugatsangiz tungi ishni boshlashingiz mumkin",
+  "team.setup_building": "Bino",
+  "team.setup_shift": "Smena",
+  "team.setup_invite": "Birinchi ishchini taklif qilish",
+  "team.setup_ready": "Tayyor",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { ko, uz };

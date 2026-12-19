@@ -19,7 +19,7 @@ export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg' }: {
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className={cls('glassbar relative max-h-[88vh] w-full animate-riseIn overflow-y-auto rounded-t-card border p-5 shadow-lift scrollbar-none sm:rounded-card', maxW)}>
+      <div className={cls('sheetpanel glassbar relative max-h-[88vh] w-full animate-riseIn overflow-y-auto border p-5 shadow-lift scrollbar-none', maxW)}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="t-headline min-w-0 truncate">{title}</div>
           <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2" onClick={onClose} aria-label="close">✕</button>

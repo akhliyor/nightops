@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, LogOut, Printer, Settings, Share2, TrendingUp, Users } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, ListChecks, LogOut, Printer, Settings, Share2, TrendingUp, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { attendanceApi, managerInviteApi, reportUrl, shareBonusApi, teamApi, teamSettingsApi } from '../../lib/api';
 import { Empty, Sheet } from '../../components/ui';
@@ -22,7 +22,7 @@ const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 const STATUS_KO: Record<string, string> = { present: '출근', sick: '병가', absent: '결근', none: '미기록' };
 
 export function TeamTab() {
-  const { t, lang, session, jobs, shift, rotateInvite, showToast, leaveAll, refresh } = useApp();
+  const { t, lang, session, building, jobs, shift, rotateInvite, showToast, leaveAll, refresh } = useApp();
   const [data, setData] = useState<any | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -72,6 +72,15 @@ export function TeamTab() {
   }, [members, session, jobs]);
 
   const workers = useMemo(() => members.filter((m) => m.role === 'worker'), [members]);
+  const workerCountLive = data?.referral?.worker_count ?? workers.length;
+  // Zeigarnik #10302 — 3-step manager setup progress (Building ✓ · Shift ✓ · Invite 1st Worker →)
+  const setupSteps = [
+    { key: 'building', done: !!building && (building.floors?.length || 0) > 0, label: t('team.setup_building') },
+    { key: 'shift', done: !!shift, label: t('team.setup_shift') },
+    { key: 'invite', done: workerCountLive >= 1, label: t('team.setup_invite') },
+  ];
+  const setupDoneCount = setupSteps.filter((s) => s.done).length;
+  const setupNext = setupSteps.find((s) => !s.done)?.key || null;
   const totals = useMemo(() => ({
     cars: roster.reduce((a, m) => a + m.done, 0),
     sec: roster.reduce((a, m) => a + m.wash_seconds, 0),
@@ -215,6 +224,42 @@ export function TeamTab() {
             <LogOut size={14} /> {t('team.logout')}
           </button>
         </div>
+      </div>
+
+      {/* Zeigarnik #10302 — clean 3-step setup progress bar */}
+      <div className="card p-3.5 mb-4" data-testid="team-setup-progress" data-done={setupDoneCount} data-total={3}>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 text-[12.5px] font-extrabold"><ListChecks size={14} className="text-accent" /> {t('team.setup_progress')}</div>
+          <span className="num chip bg-inset text-[10.5px] font-extrabold text-ink2" data-testid="setup-count">
+            {setupDoneCount}/3{setupDoneCount === 3 ? ` · ${t('team.setup_ready')}` : ''}
+          </span>
+        </div>
+        <div className="bar mb-2.5"><i style={{ width: `${Math.round((setupDoneCount / 3) * 100)}%` }} /></div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {setupSteps.map((s, i) => {
+            const isNext = s.key === setupNext;
+            const canTap = isNext && s.key === 'invite';
+            return (
+              <React.Fragment key={s.key}>
+                {i > 0 && <span className="text-[11px] font-bold text-ink3" aria-hidden>·</span>}
+                <button
+                  type="button"
+                  data-testid={`setup-step-${s.key}`}
+                  data-state={s.done ? 'done' : isNext ? 'next' : 'todo'}
+                  onClick={canTap ? async () => { await copyText(inviteCode); showToast(t('team.code_copied')); } : undefined}
+                  className={cls(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-extrabold',
+                    s.done ? 'border-accent/30 bg-accentSoft text-accent' : isNext ? 'border-accent bg-accent text-white tap' : 'border-hairline bg-inset text-ink2',
+                    !canTap && 'cursor-default',
+                  )}
+                >
+                  {s.label} {s.done ? <Check size={12} /> : isNext ? <span aria-hidden>→</span> : null}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+        {setupDoneCount < 3 && <p className="mt-2 text-[10.5px] text-ink3">{t('team.setup_sub')}</p>}
       </div>
 
       {/* invite code */}

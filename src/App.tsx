@@ -183,7 +183,7 @@ function Shell() {
         aria-label="tabs"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
       >
-        <div className="dock pointer-events-auto mx-auto flex w-full max-w-lg items-stretch gap-1 rounded-[26px] border p-1.5">
+        <div className="dock pointer-events-auto mx-auto flex w-full max-w-lg items-stretch gap-1">
           {isWorker
             ? workerTabs.map((tb) => (
               <button key={tb.key} data-testid={tb.testid} onClick={() => setWTab(tb.key)} className={cls('tab-btn', wTab === tb.key && 'tab-btn-on')} aria-current={wTab === tb.key ? 'page' : undefined}>

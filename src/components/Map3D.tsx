@@ -41,12 +41,13 @@ const PALETTE = {
     pin: '#334155', pinText: '#FFFFFF', pinDone: '#10B981', pinIssue: '#E11D48', pinWarn: '#D97706',
     worker: '#2563EB', workerRing: '#93C5FD', card: '#FFFFFF', grid: '#E2E8F0',
   },
+  // Night Vision: low-glare dark-garage lanes, subtle zone plates and bright cyan/mint route lines.
   dark: {
-    bg: '#070B12', slab: '#0F1828', slabStroke: '#22324A', zone: '#15223A', zoneStroke: '#273B57',
-    lane: '#0B1422', laneLine: '#243550', pillar: '#5B7191', pillarJob: '#38BDF8',
-    text: '#E6EDF7', muted: '#8CA0BC', route: '#38BDF8', routeGlow: '#0EA5E9',
-    pin: '#475569', pinText: '#F8FAFC', pinDone: '#10B981', pinIssue: '#F43F5E', pinWarn: '#F59E0B',
-    worker: '#38BDF8', workerRing: '#7DD3FC', card: '#0F1828', grid: '#16243A',
+    bg: '#04070D', slab: '#0A1220', slabStroke: '#1D2C42', zone: '#101B2E', zoneStroke: '#1E3048',
+    lane: '#050A13', laneLine: '#2B4763', pillar: '#5E7BA0', pillarJob: '#67E8F9',
+    text: '#EAF2FC', muted: '#8FA6C2', route: '#5CF2D6', routeGlow: '#22D3EE',
+    pin: '#7C93B3', pinText: '#F8FAFC', pinDone: '#34D399', pinIssue: '#FB7185', pinWarn: '#FBBF24',
+    worker: '#38BDF8', workerRing: '#7DD3FC', card: '#0C1626', grid: '#122036',
   },
 } as const;
 
@@ -93,6 +94,19 @@ export function Map3D(props: Map3DProps) {
   const [innerFloor, setInnerFloor] = useState<string>(autoFloor);
   const activeFloor = props.floor ?? innerFloor;
   useEffect(() => { if (props.floor == null) setInnerFloor(autoFloor); }, [autoFloor, props.floor]);
+
+  // Offline Pack: persist this building's floor map locally so the badge reflects a real cached pack.
+  const [packReady, setPackReady] = useState(false);
+  useEffect(() => {
+    try {
+      const key = `np.offlinePack.${building.slug}`;
+      const floorsAsc = [...building.floors].map((f) => f.code).sort((a, b) => a.localeCompare(b));
+      localStorage.setItem(key, JSON.stringify({ slug: building.slug, floors: floorsAsc, saved_at: Date.now() }));
+      setPackReady(floorsAsc.length > 0);
+    } catch { setPackReady(building.floors.length > 0); }
+  }, [building.slug]);
+  const floorsAsc = useMemo(() => [...building.floors].map((f) => f.code).sort((a, b) => a.localeCompare(b)), [building]);
+  const floorsRange = floorsAsc.length > 1 ? `${floorsAsc[0]}–${floorsAsc[floorsAsc.length - 1]}` : (floorsAsc[0] || 'B1');
   const setFloor = (code: string) => {
     if (props.onFloorChange) props.onFloorChange(code);
     if (props.floor == null) setInnerFloor(code);
@@ -200,7 +214,7 @@ export function Map3D(props: Map3DProps) {
 
       {/* map canvas */}
       <div
-        className="relative overflow-hidden rounded-[18px] border border-hairline"
+        className="relative overflow-hidden rounded-[14px] border border-hairline"
         style={{ aspectRatio: '1000 / 720', background: p.bg, touchAction: 'none' }}
         data-testid="map2d-canvas"
         onPointerDown={(e) => {
@@ -374,22 +388,26 @@ export function Map3D(props: Map3DProps) {
           </g>
         </svg>
 
-        {/* floor badge + zoom controls overlay */}
-        <div className="pointer-events-none absolute right-2.5 top-2.5 flex flex-col items-end gap-1.5">
-          <span className="chip rounded-full bg-card/90 px-2.5 py-1 text-[10.5px] font-extrabold text-ink shadow-pill backdrop-blur" style={{ background: `${p.card}ee` }}>
-            {activeFloor} · {floorDone}/{floorJobs.length}
-          </span>
-        </div>
-        <div className="absolute bottom-2.5 right-2.5 flex flex-col gap-1">
-          <button type="button" aria-label="zoom in" onClick={() => zoomBy(1.25)} data-testid="map-zoom-in" className="tap grid h-9 w-9 place-items-center rounded-[11px] border border-hairline text-[18px] font-black text-ink shadow-pill" style={{ background: `${p.card}f2` }}>+</button>
-          <button type="button" aria-label="zoom out" onClick={() => zoomBy(0.8)} data-testid="map-zoom-out" className="tap grid h-9 w-9 place-items-center rounded-[11px] border border-hairline text-[18px] font-black text-ink shadow-pill" style={{ background: `${p.card}f2` }}>−</button>
-          <button type="button" aria-label="reset view" onClick={() => setView({ s: 1, tx: 0, ty: 0 })} data-testid="map-zoom-reset" className="tap grid h-9 w-9 place-items-center rounded-[11px] border border-hairline text-[12px] font-black text-ink2 shadow-pill" style={{ background: `${p.card}f2` }}>⟲</button>
-        </div>
-        {!workerPt && (
-          <div className="pointer-events-none absolute left-2.5 bottom-11 max-w-[58%] rounded-full bg-card/85 px-2.5 py-1 text-[10px] font-semibold text-ink2 shadow-pill backdrop-blur">
-            {props.lang === 'ko' ? '드래그 · 핀치로 이동, 핀을 탭하세요' : 'Sudrab suring · pinni bosing'}
+        {/* Clean Night-Vision HUD: Offline Pack badge (top-right) — no floating-button soup */}
+        {packReady && (
+          <div
+            data-testid="offline-pack-badge"
+            title={`${(building.name_ko || building.name)} · ${floorsRange} · ${building.floors.length} floors cached`}
+            className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-accent/30 px-2.5 py-1 text-[9.5px] font-extrabold text-accent shadow-pill backdrop-blur"
+            style={{ background: `${p.card}e6` }}
+          >
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 3v11" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" />
+            </svg>
+            <span>{props.lang === 'ko' ? '오프라인 팩 준비됨' : 'Oflayn paket tayyor'} · {floorsRange}</span>
           </div>
         )}
+        {/* single compact zoom capsule */}
+        <div className="absolute bottom-2.5 right-2.5 flex flex-col overflow-hidden rounded-[12px] border border-hairline shadow-pill" style={{ background: `${p.card}f2` }}>
+          <button type="button" aria-label="zoom in" onClick={() => zoomBy(1.25)} data-testid="map-zoom-in" className="tap grid h-8 w-8 place-items-center text-[17px] font-black leading-none text-ink">+</button>
+          <button type="button" aria-label="zoom out" onClick={() => zoomBy(0.8)} data-testid="map-zoom-out" className="tap grid h-8 w-8 place-items-center border-t border-hairline text-[17px] font-black leading-none text-ink">−</button>
+          <button type="button" aria-label="reset view" onClick={() => setView({ s: 1, tx: 0, ty: 0 })} data-testid="map-zoom-reset" className="tap grid h-8 w-8 place-items-center border-t border-hairline text-[11px] font-black text-ink2">⟲</button>
+        </div>
       </div>
     </div>
   );

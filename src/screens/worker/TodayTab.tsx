@@ -73,6 +73,12 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const replyTr = useTranslated(current?.manager_reply);
   const next = current ? ordered.find((j) => j.id !== current.id && j.status === 'queued') : null;
   const cantFind = ordered.filter((j) => j.status === 'cant_find');
+  // Zeigarnik momentum: floor progress pill (e.g. B5 · 1/3 done — 2 left)
+  const floorJobs = current ? jobs.filter((j) => j.floor_code === current.floor_code) : [];
+  const floorTotal = floorJobs.length;
+  const floorDone = floorJobs.filter((j) => j.status === 'done').length;
+  const floorLeft = floorJobs.filter((j) => j.status === 'queued' || j.status === 'in_progress' || j.status === 'cant_find').length;
+  const floorPct = floorTotal > 0 ? Math.round((floorDone / floorTotal) * 100) : 0;
 
   useEffect(() => {
     if (!current || current.started_at || startedRef.current.has(current.id)) return;
@@ -381,6 +387,37 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           </div>
           <input ref={beforeInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="photo-before-input" onChange={(e) => { void onPhotoPicked('before', e.target.files?.[0] ?? null); e.target.value = ''; }} />
           <input ref={afterInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="photo-after-input" onChange={(e) => { void onPhotoPicked('after', e.target.files?.[0] ?? null); e.target.value = ''; }} />
+
+          {/* Zeigarnik #10302 — subtle next-car preview right under Done → Next */}
+          {next && (
+            <div className="relative mt-2.5 flex items-center justify-center gap-1.5 text-center text-[12px] font-semibold text-ink2 animate-riseIn" data-testid="today-next-preview">
+              <span>{t('today.next_preview_label')}:</span>
+              <span className="num font-extrabold text-route" data-testid="today-next-preview-value">{next.floor_code} · {next.pillar_code} ({next.plate || '—'})</span>
+            </div>
+          )}
+
+          {/* crisp floor-progress pill — natural momentum to finish the floor */}
+          {current && floorTotal > 0 && (
+            <div className="relative mt-2.5 flex justify-center">
+              <div
+                className="inline-flex items-center gap-2 rounded-full border border-route/25 bg-routeSoft px-3 py-1.5 text-[11.5px] font-extrabold text-route"
+                data-testid="today-floor-progress"
+                data-floor={current.floor_code}
+                data-done={floorDone}
+                data-total={floorTotal}
+                data-left={floorLeft}
+              >
+                <span className="inline-block h-1.5 w-12 overflow-hidden rounded-full bg-route/20" aria-hidden>
+                  <span className="block h-full rounded-full bg-route transition-[width] duration-300" style={{ width: `${floorPct}%` }} />
+                </span>
+                <span className="num">
+                  {floorLeft > 0
+                    ? t('today.floor_progress', { floor: current.floor_code, done: floorDone, total: floorTotal, left: floorLeft })
+                    : t('today.floor_progress_all_done', { floor: current.floor_code, done: floorDone, total: floorTotal })}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="relative mt-2.5 grid grid-cols-3 gap-2">
             <button className="btn-quiet min-h-[44px] px-2 text-[13px] text-warn" data-testid="today-notfound" onClick={markNotFound}><CircleAlert size={15} /> {t('today.not_found')}</button>

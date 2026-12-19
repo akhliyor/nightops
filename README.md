@@ -131,3 +131,13 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 **Verification:** `npm test` (41 tests incl. `tests/v3.test.ts`), `tsc -b`, worker typecheck, remote D1 migration `0004_v3.sql`, `scripts/test_tenant_isolation.py` (66/66), `scripts/qa_v3_live.py` (56/56, writes `qa-results-v3.json` and screenshots `downloads/nightops-v3-*.png`).
 
 **Still open:** a dedicated `NightOps` Google OAuth app needs a separate Google Cloud project + consent screen named NightOps (the consent screen name is project-level; it currently shows the shared `classpilot-515604` app name). Google Cloud Console requires the user's interactive sign-in/2FA, so `GOOGLE_CLIENT_ID/SECRET` remain on the shared client until handed over.
+
+### v3.0.1 polish — concentric radii + MapXplorer-inspired 2D map UX
+
+- **Concentric corner-radius math** (`inner = outer − border − padding`): tokens in `src/styles.css` (`--radius-card: 22px`, `--radius-inset: 13px`, `--radius-btn: 16px`, `--radius-dock: 26px`, `--radius-dock-inner: 19px`) wired into `tailwind.config.js`. `.card-inset` 22 → 13px; dock 26px (1px border + 6px padding) → `.tab-btn` active pill **19px**; sheet panel 22px → nested `.card` 14px / `.card-inset` 12px; roomy-padding rule keeps nested controls ≥ outer/2 (buttons 16px, fields 14px) or pill (9999px) and `.btn-ghost` is now pill.
+- **2D map Night Vision + clean HUD**: low-glare dark-garage lanes with bright cyan/mint route line; single compact zoom capsule (no floating-button soup); compact bottom **Route HUD pill** on the map (`map-route-hud`) showing Next Pillar + plate, walk estimate (`~Nm · N min`) and 1-tap **Done** / **Snap Pillar**; explicit **Offline Pack Ready** badge (`offline-pack-badge`, e.g. `오프라인 팩 준비됨 · B1–B5`) backed by a real `np.offlinePack.<slug>` localStorage pack + existing PWA/IndexedDB offline cache.
+
+### v3.0.2 polish — Zeigarnik Effect (#10302)
+
+- **Worker Today HUD**: subtle **“Next car: B5 · A19 (7000)”** preview right under `Done → Next` (`today-next-preview`) and a crisp **floor-progress pill** (`today-floor-progress`, e.g. `B5 · 1/3 완료 — 2대 남음` / `B5 · 1/3 bajarildi — 2 ta qoldi`) with mini progress bar + `data-floor/done/total/left`.
+- **Manager Team / Setup**: clean 3-step setup progress bar (`team-setup-progress`): `Building ✓ · Shift ✓ · Invite 1st Worker →` (`setup-step-building/shift/invite`, `setup-count` 2/3, progress bar, tap the invite step to copy the invite code).
