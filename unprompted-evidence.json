@@ -157,23 +157,23 @@
   },
   "M-08": {
    "status": "PASS",
-   "reason": "No background animation loops; single Spinner only while in-flight; reduced-motion kills all",
-   "proof": "styles.css prefers-reduced-motion @media; audit D-11 pass; Spinner used only during busy"
+   "reason": "Single landing marquee pauses on hover, pauses offscreen via IntersectionObserver, and stops under reduced motion (becomes horizontally scrollable); Spinner only while in-flight; reduced-motion kills all",
+   "proof": "qa-marquee-results.json: marqueeOffscreenPaused=true, marquee1440Hover {hover:paused, leave:running}, reducedMotion390 {animName:none, overflowX:auto, scrollable:true, visibleCopies:1}; styles.css prefers-reduced-motion @media; audit D-11 pass"
   },
   "M-09": {
    "status": "PASS",
-   "reason": "One dominant motion idea per view (riseIn entrance + single Spinner)",
-   "proof": "audit D-11 pass; no marquee/pulse; Map2D worker dot only for live GPS"
+   "reason": "One dominant spring motion language (--ease-spring press/lift + Framer Motion springs for hero/reveals/dock pill/tab entrance); the landing feature marquee is the only ambient loop and is pauseable/reduced-motion safe",
+   "proof": "styles.css --ease-spring + .np-marquee rules; Landing.tsx SpringButton/Reveal/MarqueeStrip; App.tsx layoutId='np-dock-pill' spring; qa-marquee-results.json dockPill mid-slide transform + springCta; audit D-11 pass (one infinite loop in styles.css)"
   },
   "M-10": {
    "status": "PASS",
-   "reason": "Within JS/CSS budget: 213KB gz JS (<=320), 92KB gz CSS incl. font ranges (<=100)",
-   "proof": "vite build output; DESIGN.md Performance budget"
+   "reason": "Within JS/CSS budget: 214KB gz JS (<=320), 93KB gz CSS incl. font ranges (<=100)",
+   "proof": "vite build output (index-cGlSgUIJ.js 214.06 KB gz, index-BbVxS-ez.css 92.90 KB gz); DESIGN.md Performance budget"
   },
   "E-02": {
    "status": "PASS",
-   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440",
-   "proof": "downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
+   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440, plus fresh marquee mobile/desktop captures",
+   "proof": "downloads/nightops-marquee-390.png, downloads/nightops-marquee-1440.png, downloads/nightops-dock-spring-390.png; downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
   },
   "E-03": {
    "status": "PASS",
@@ -187,8 +187,8 @@
   },
   "E-05": {
    "status": "PASS",
-   "reason": "Horizontal overflow checked at narrowest width (320)",
-   "proof": "qa-v304-live.json overflow.320: landing/workerToday/workerRoute sw=320=iw; audit_modes"
+   "reason": "Horizontal overflow checked at 320/390/768/1440/1920 with the full-bleed marquee (overflow-hidden wrapper + mask)",
+   "proof": "qa-marquee-results.json overflow: sw==iw at 320/390/768/1440/1920; qa-v304-live.json overflow.320/768/1440/1920 landing/workerToday/workerRoute sw==iw; reducedMotion390 sw=390=iw"
   },
   "E-06": {
    "status": "PASS",

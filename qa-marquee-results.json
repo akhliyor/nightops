@@ -1,0 +1,174 @@
+{
+ "url": "https://nightops.useclasspilot.com",
+ "timestamp": "2026-12-19 23:43:22",
+ "checks": {
+  "overflow": {
+   "320": {
+    "sw": 320,
+    "iw": 320,
+    "stripW": 320,
+    "stripH": 44,
+    "wrapClientW": 320,
+    "wrapScrollW": 5951,
+    "trackW": 5951,
+    "copies": 4,
+    "dupHidden": 0,
+    "animName": "np-marquee",
+    "animDur": "44s",
+    "animState": "paused",
+    "mask": "none",
+    "maskOnWrap": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 0) 8%, rgb(0, 0, 0) 92%, rgba(0, 0, 0, 0))",
+    "overflowWrap": "hidden"
+   },
+   "390": {
+    "sw": 390,
+    "iw": 390,
+    "stripW": 390,
+    "stripH": 44,
+    "wrapClientW": 390,
+    "wrapScrollW": 5951,
+    "trackW": 5951,
+    "copies": 4,
+    "dupHidden": 0,
+    "animName": "np-marquee",
+    "animDur": "44s",
+    "animState": "paused",
+    "mask": "none",
+    "maskOnWrap": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 0) 8%, rgb(0, 0, 0) 92%, rgba(0, 0, 0, 0))",
+    "overflowWrap": "hidden"
+   },
+   "768": {
+    "sw": 768,
+    "iw": 768,
+    "stripW": 768,
+    "stripH": 44,
+    "wrapClientW": 768,
+    "wrapScrollW": 6527,
+    "trackW": 6527,
+    "copies": 4,
+    "dupHidden": 0,
+    "animName": "np-marquee",
+    "animDur": "44s",
+    "animState": "running",
+    "mask": "none",
+    "maskOnWrap": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 0) 8%, rgb(0, 0, 0) 92%, rgba(0, 0, 0, 0))",
+    "overflowWrap": "hidden"
+   },
+   "1440": {
+    "sw": 1440,
+    "iw": 1440,
+    "stripW": 1440,
+    "stripH": 44,
+    "wrapClientW": 1440,
+    "wrapScrollW": 6527,
+    "trackW": 6527,
+    "copies": 4,
+    "dupHidden": 0,
+    "animName": "np-marquee",
+    "animDur": "44s",
+    "animState": "running",
+    "mask": "none",
+    "maskOnWrap": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 0) 8%, rgb(0, 0, 0) 92%, rgba(0, 0, 0, 0))",
+    "overflowWrap": "hidden"
+   },
+   "1920": {
+    "sw": 1920,
+    "iw": 1920,
+    "stripW": 1920,
+    "stripH": 44,
+    "wrapClientW": 1920,
+    "wrapScrollW": 6527,
+    "trackW": 6527,
+    "copies": 4,
+    "dupHidden": 0,
+    "animName": "np-marquee",
+    "animDur": "44s",
+    "animState": "running",
+    "mask": "none",
+    "maskOnWrap": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 0) 8%, rgb(0, 0, 0) 92%, rgba(0, 0, 0, 0))",
+    "overflowWrap": "hidden"
+   }
+  },
+  "marquee390": {
+   "before": {
+    "play": "running",
+    "name": "np-marquee",
+    "transform": "matrix(1, 0, 0, 1, -6.19668, 0)",
+    "pausedClass": false
+   },
+   "after": {
+    "play": "running",
+    "name": "np-marquee",
+    "transform": "matrix(1, 0, 0, 1, -40.5737, 0)",
+    "pausedClass": false
+   },
+   "moved": true,
+   "hoverVariant": "hover pause requires a hover-capable pointer (checked on 1440 below)"
+  },
+  "marqueeOffscreenPaused": {
+   "play": "paused",
+   "paused": true
+  },
+  "reducedMotion390": {
+   "animName": "none",
+   "animDur": "1e-06s",
+   "overflowX": "auto",
+   "wrapClientW": 390,
+   "wrapScrollW": 1488,
+   "visibleCopies": 1,
+   "scrollable": true,
+   "scrolledTo": 120,
+   "sw": 390,
+   "iw": 390
+  },
+  "marquee1440": {
+   "play": "running",
+   "name": "np-marquee",
+   "trackW": 6527,
+   "wrapW": 1440,
+   "wrapTop": 430,
+   "sw": 1440,
+   "iw": 1440
+  },
+  "marquee1440Hover": {
+   "hover": "paused",
+   "leave": "running",
+   "pausedOnHover": true,
+   "resumed": true
+  },
+  "springCta": {
+   "tag": "BUTTON",
+   "transition": "all",
+   "easing": "ease",
+   "dur": "0s"
+  },
+  "dockPill": {
+   "before": {
+    "x": 19,
+    "tabX": 19,
+    "cls": "tab-pill tab-btn-on",
+    "radius": "19px",
+    "bg": "rgb(10, 51, 42)"
+   },
+   "mid": {
+    "x": 81,
+    "transform": "matrix(1, 0, 0, 1, -9.37089, 0)"
+   },
+   "after": {
+    "x": 90,
+    "tabX": 90,
+    "w": 67,
+    "tabW": 67,
+    "activeAria": "page",
+    "sw": 390,
+    "iw": 390
+   }
+  }
+ },
+ "errors": [],
+ "shots": [
+  "/workspace/downloads/nightops-marquee-390.png",
+  "/workspace/downloads/nightops-marquee-1440.png",
+  "/workspace/downloads/nightops-dock-spring-390.png"
+ ]
+}

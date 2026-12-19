@@ -1,6 +1,6 @@
 {
  "url": "https://nightops.useclasspilot.com",
- "timestamp": "2026-12-19 23:26:01",
+ "timestamp": "2026-12-19 23:43:43",
  "shots": [
   "/workspace/downloads/nightops-v304-audit/v304-landing-320-dark.png",
   "/workspace/downloads/nightops-v304-audit/v304-landing-768-dark.png",
@@ -179,7 +179,7 @@
    "model": "upstage:solar-pro-4",
    "fallback": false,
    "conversation_id": true,
-   "reply": "Hozirgi mashina B5-A04 ustida, raqami 4483 (BMW 5, qora). U scratch_caution belgilangan. Keyingi mashina B5-B19, raqami 7000 (Grandeur, oq) "
+   "reply": "Hozirgi ish joriy: B5 qavat, A04 pillora — 4483 (BMW 5, qora). U scratch_caution (tirnalish) bilan belgilangan, sekin ishlash kerak. Keyingi"
   },
   "aiPhoto": {
    "model": "gemini:gemini-3.5-flash-lite",
@@ -187,7 +187,7 @@
    "action_type": "save_car",
    "plate": "7000",
    "model_car": "BMW 5",
-   "color": "Black",
+   "color": "BLACK",
    "size_class": "sedan",
    "floor": "B5",
    "pillar": "A04",
@@ -209,9 +209,9 @@
   "aiManagerText": {
    "model": "upstage:solar-pro-4",
    "fallback": false,
-   "reply": "2026-12-19 (B5·B4) 현황 요약:\n\n• 총 5대 배정, 현재 0대 완료. 첫 작업(B5-A, 4483 BMW 5, scratch_caution)은 아직 시작 전(queued).\n• 순서: 1) B5-A 4483 (BMW 5, 기스주의) →"
+   "reply": "2026-12-19 (금) 해운대 두산위브더제니스 B5/B4 층 작업 현황입니다.\n\n■ 현재 상태: dispatched (작업 시작 전, 전체 5대 대기 중)\n■ 담당: 팀장님 (온라인, 오늘 0대 완료)\n\n■ 오늘 배정 목록 (순서대로)\n1) B5-"
   },
-  "clsManager": 0.10706137226455333,
+  "clsManager": 0.0954662398057056,
   "assets": {
    "/": 200,
    "/manifest.webmanifest": 200,

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { BookOpen, Building2, Car, ClipboardList, Home, Layers, Map as MapIcon, Radio, Settings, ShieldAlert, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { AppProvider, useApp } from './lib/store';
 import { Landing } from './screens/Landing';
@@ -25,6 +26,7 @@ type ManagerTab = 'dispatch' | 'live' | 'buildings' | 'quality' | 'team';
 
 function Shell() {
   const { ready, authChecked, session, authToken, viewRole, setViewRole, lang, t, building, company, showToast, online, startDemo, authUser } = useApp();
+  const reduceMotion = useReducedMotion();
   const [screen, setScreen] = useState<'landing' | 'auth'>('landing');
   const [inviteMode, setInviteMode] = useState(false);
   const [wTab, setWTab] = useState<WorkerTab>('today');
@@ -158,23 +160,30 @@ function Shell() {
       </header>
 
       <main className="appscroll" data-testid="main-content">
-        {isWorker ? (
-          <>
-            {wTab === 'today' && <TodayTab onOpenRoute={() => setWTab('route')} />}
-            {wTab === 'route' && <RouteTab />}
-            {wTab === 'cars' && <CarsTab />}
-            {wTab === 'learn' && <LearnTab />}
-            {wTab === 'me' && <MeTab />}
-          </>
-        ) : (
-          <>
-            {mTab === 'dispatch' && <DispatchTab onDispatched={() => setMTab('live')} />}
-            {mTab === 'live' && <LiveTab />}
-            {mTab === 'buildings' && <BuildingsTab />}
-            {mTab === 'quality' && <QualityTab />}
-            {mTab === 'team' && <TeamTab />}
-          </>
-        )}
+        <motion.div
+          key={isWorker ? `w-${wTab}` : `m-${mTab}`}
+          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 38, mass: 0.8 }}
+        >
+          {isWorker ? (
+            <>
+              {wTab === 'today' && <TodayTab onOpenRoute={() => setWTab('route')} />}
+              {wTab === 'route' && <RouteTab />}
+              {wTab === 'cars' && <CarsTab />}
+              {wTab === 'learn' && <LearnTab />}
+              {wTab === 'me' && <MeTab />}
+            </>
+          ) : (
+            <>
+              {mTab === 'dispatch' && <DispatchTab onDispatched={() => setMTab('live')} />}
+              {mTab === 'live' && <LiveTab />}
+              {mTab === 'buildings' && <BuildingsTab />}
+              {mTab === 'quality' && <QualityTab />}
+              {mTab === 'team' && <TeamTab />}
+            </>
+          )}
+        </motion.div>
         <div className="h-[128px]" aria-hidden />
       </main>
 
@@ -184,21 +193,36 @@ function Shell() {
         aria-label="tabs"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
       >
-        <div className="dock pointer-events-auto mx-auto flex w-full max-w-lg items-stretch gap-1">
-          {isWorker
-            ? workerTabs.map((tb) => (
-              <button key={tb.key} data-testid={tb.testid} onClick={() => setWTab(tb.key)} className={cls('tab-btn', wTab === tb.key && 'tab-btn-on')} aria-current={wTab === tb.key ? 'page' : undefined}>
+        <motion.div
+          className="dock pointer-events-auto mx-auto flex w-full max-w-lg items-stretch gap-1"
+          initial={reduceMotion ? false : { y: 24, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 28, mass: 0.9 }}
+        >
+          {(isWorker ? workerTabs : managerTabs).map((tb) => {
+            const on = isWorker ? wTab === tb.key : mTab === tb.key;
+            return (
+              <button
+                key={tb.key}
+                data-testid={tb.testid}
+                onClick={() => (isWorker ? setWTab(tb.key as WorkerTab) : setMTab(tb.key as ManagerTab))}
+                className="tab-btn"
+                aria-current={on ? 'page' : undefined}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="np-dock-pill"
+                    className="tab-pill tab-btn-on"
+                    transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }}
+                    aria-hidden
+                  />
+                )}
                 {tb.icon}
-                <span className="max-w-full truncate px-0.5">{tb.label}</span>
+                <span className="relative max-w-full truncate px-0.5">{tb.label}</span>
               </button>
-            ))
-            : managerTabs.map((tb) => (
-              <button key={tb.key} data-testid={tb.testid} onClick={() => setMTab(tb.key)} className={cls('tab-btn', mTab === tb.key && 'tab-btn-on')} aria-current={mTab === tb.key ? 'page' : undefined}>
-                {tb.icon}
-                <span className="max-w-full truncate px-0.5">{tb.label}</span>
-              </button>
-            ))}
-        </div>
+            );
+          })}
+        </motion.div>
       </nav>
 
       <AiAssistant />

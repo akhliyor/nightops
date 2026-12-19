@@ -85,7 +85,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
           : 'linear-gradient(180deg, #070C14 0%, #0B1220 100%)' }} />
 
         <div className="relative mx-auto grid w-full max-w-6xl items-center gap-9 px-5 pb-12 pt-9 sm:px-6 md:grid-cols-[1.04fr_0.96fr] md:gap-10 md:pb-16 md:pt-14">
-          <motion.div initial={reduce ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="text-center md:text-left">
+          <motion.div initial={reduce ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 240, damping: 26, mass: 0.9 }} className="text-center md:text-left">
             <p className={cls('text-[12.5px] font-semibold tracking-[0.01em]', light ? 'text-accent' : 'text-[#10E5A3]')}>
               {T(lang, '지하 세차 현장 전용 OS', 'Yer osti avtoyuvish OS')}
             </p>
@@ -104,26 +104,29 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
             </p>
 
             <div className="mt-6 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center md:justify-start">
-              <button
+              <SpringButton
                 type="button"
                 data-testid="landing-demo"
                 onClick={() => onDemo('worker')}
-                className={cls('tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-[16px] font-bold', light
+                reduce={reduce}
+                className={cls('inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-[16px] font-bold', light
                   ? 'bg-[#0F172A] text-white shadow-[0_20px_44px_-18px_rgba(15,23,42,.55)] hover:bg-[#1E293B]'
                   : 'bg-white text-[#08121C] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]')}
               >
                 <Zap size={16} className={light ? 'text-[#34D399]' : ''} /> {T(lang, '1탭 데모 시작', 'Bir bosishda demo')} <ArrowRight size={18} />
-              </button>
-              <button
+              </SpringButton>
+              <SpringButton
                 type="button"
                 data-testid="landing-start"
                 onClick={() => onStart('signup')}
-                className={cls('tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border px-5 text-[13.5px] font-semibold transition', light
+                reduce={reduce}
+                lift={false}
+                className={cls('inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border px-5 text-[13.5px] font-semibold transition', light
                   ? 'border-[#0F172A]/15 bg-white/85 text-[#0F172A] hover:bg-white'
                   : 'border-white/25 bg-white/10 text-white hover:bg-white/15')}
               >
                 {T(lang, '무료로 시작하기', 'Bepul boshlash')}
-              </button>
+              </SpringButton>
             </div>
 
             {/* social quick sign-in row */}
@@ -134,17 +137,19 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 { key: 'kakao', label: 'KakaoTalk', glyph: <KakaoGlyph /> },
                 { key: 'telegram', label: 'Telegram', glyph: <TelegramGlyph /> },
               ].map((s) => (
-                <button
+                <SpringButton
                   key={s.key}
                   type="button"
                   data-testid={`hero-${s.key}`}
                   onClick={() => onStart('signin')}
-                  className={cls('tap inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-semibold transition', light
+                  reduce={reduce}
+                  lift={false}
+                  className={cls('inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-semibold transition', light
                     ? 'border-[#0F172A]/12 bg-white/85 text-[#0F172A] shadow-[0_4px_14px_-8px_rgba(15,23,42,.35)] hover:bg-white'
                     : 'border-white/20 bg-white/10 text-white hover:bg-white/15')}
                 >
                   {s.glyph} {s.label}
-                </button>
+                </SpringButton>
               ))}
             </div>
 
@@ -165,32 +170,14 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
             </div>
           </motion.div>
 
-          <motion.div initial={reduce ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}>
+          <motion.div initial={reduce ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 26, mass: 0.9, delay: 0.1 }}>
             <HeroHudPreview />
           </motion.div>
         </div>
       </section>
 
-      {/* ── tag strip ── */}
-      <div className="border-y border-hairline bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 sm:px-6">
-          {[
-            T(lang, '층별 동선 지도', 'Qavatma-qavat marshrut'),
-            T(lang, '기스주의', 'Tirnalishdan ehtiyot'),
-            T(lang, 'Wax 세차', 'Mum (Wax) yuvish'),
-            T(lang, '전체유리', 'Barcha oynalar'),
-            T(lang, '하단 신경', "Pastki qismga e'tibor"),
-            T(lang, '휠 집중', "Diskalarga alohida e'tibor"),
-            T(lang, '스티커', 'Stiker / ruxsatnoma'),
-            T(lang, '배차 합치기', "Marshrutga qo'shish"),
-            T(lang, 'Telegram Bot', 'Telegram bot'),
-          ].map((x) => (
-            <span key={x} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink2">
-              <CheckCircle2 size={12} className="text-accent" /> {x}
-            </span>
-          ))}
-        </div>
-      </div>
+      {/* ── horizontal marquee strip ── */}
+      <MarqueeStrip />
 
       {/* ── 2 · bento features ── */}
       <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
@@ -329,12 +316,12 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
               {T(lang, '로그인 없이 1탭 데모. 팀장님·작업자 화면을 바로 오갑니다.', 'Ro‘yxatdan o‘tmasdan bir bosishda demo — menejer va ishchi ekranlari darhol almashinadi.')}
             </p>
             <div className="relative mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row">
-              <button type="button" data-testid="cta-demo-worker" onClick={() => onDemo('worker')} className={cls('tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-bold', light ? 'bg-[#0F172A] text-white hover:bg-[#1E293B]' : 'bg-white text-[#08121C]')}>
+              <SpringButton type="button" data-testid="cta-demo-worker" onClick={() => onDemo('worker')} reduce={reduce} className={cls('inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-bold', light ? 'bg-[#0F172A] text-white hover:bg-[#1E293B]' : 'bg-white text-[#08121C]')}>
                 <Zap size={16} className={light ? 'text-[#34D399]' : ''} /> {T(lang, '작업자 데모', 'Ishchi demo')}
-              </button>
-              <button type="button" data-testid="cta-demo-manager" onClick={() => onDemo('manager')} className={cls('tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-semibold', light ? 'border-[#0F172A]/15 bg-white/85 text-[#0F172A] hover:bg-white' : 'border-white/25 bg-white/10 text-white')}>
+              </SpringButton>
+              <SpringButton type="button" data-testid="cta-demo-manager" onClick={() => onDemo('manager')} reduce={reduce} lift={false} className={cls('inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-semibold', light ? 'border-[#0F172A]/15 bg-white/85 text-[#0F172A] hover:bg-white' : 'border-white/25 bg-white/10 text-white')}>
                 <Command size={16} /> {T(lang, '팀장님 데모', 'Menejer demo')}
-              </button>
+              </SpringButton>
             </div>
             <button type="button" onClick={() => onStart('signin')} className={cls('tap-text relative mt-4 text-[13px] font-semibold underline underline-offset-4', light ? 'text-accent' : 'text-[#E0F2FE]')}>
               {T(lang, 'Google · KakaoTalk · Telegram으로 로그인', 'Google · KakaoTalk · Telegram bilan kirish')}
@@ -399,7 +386,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
   );
 }
 
-/* ── reveal wrapper ── */
+/* ── reveal wrapper — spring entrance on scroll ── */
 function Reveal({ children, delay = 0, className }: { children: React.ReactNode; delay?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: '-60px' });
@@ -408,18 +395,97 @@ function Reveal({ children, delay = 0, className }: { children: React.ReactNode;
     <motion.div
       ref={ref}
       className={className}
-      initial={reduce ? false : { opacity: 0, y: 20 }}
+      initial={reduce ? false : { opacity: 0, y: 24 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.55, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28, mass: 0.9, delay }}
     >
       {children}
     </motion.div>
   );
 }
 
+/* ── tactile spring button — crisp 0.97 press + subtle lift on hover-capable pointers ── */
+type SpringButtonProps = React.ComponentPropsWithoutRef<typeof motion.button> & { reduce?: boolean | null; lift?: boolean };
+function SpringButton({ reduce, lift = true, ...rest }: SpringButtonProps) {
+  return (
+    <motion.button
+      whileTap={reduce ? undefined : { scale: 0.97 }}
+      whileHover={reduce || !lift ? undefined : { y: -2 }}
+      transition={{ type: 'spring', stiffness: 520, damping: 32, mass: 0.6 }}
+      {...rest}
+    />
+  );
+}
+
+/* ── feature tag marquee — horizontal ticker on phone + desktop.
+     Hover pauses the track; offscreen pauses via IntersectionObserver; the
+     prefers-reduced-motion path in styles.css stops the loop and keeps the
+     strip horizontally scrollable. ── */
+function MarqueeStrip() {
+  const { lang } = useApp();
+  const ref = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (entry) setInView(entry.isIntersecting);
+    }, { threshold: 0.01 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const tags = [
+    T(lang, '층별 동선 지도', 'Qavatma-qavat marshrut'),
+    T(lang, '기스주의', 'Tirnalishdan ehtiyot'),
+    T(lang, 'Wax 세차', 'Mum (Wax) yuvish'),
+    T(lang, '전체유리', 'Barcha oynalar'),
+    T(lang, '하단 신경', "Pastki qismga e'tibor"),
+    T(lang, '휠 집중', "Diskalarga alohida e'tibor"),
+    T(lang, '스티커', 'Stiker / ruxsatnoma'),
+    T(lang, '배차 합치기', "Marshrutga qo'shish"),
+    T(lang, 'Telegram Bot', 'Telegram bot'),
+  ];
+
+  // four identical copies; the track slides exactly one copy (-25%) per loop so it repeats seamlessly
+  const copy = (key: string, dup: boolean) => (
+    <ul key={key} className={cls('flex shrink-0 items-center whitespace-nowrap', dup && 'np-marquee-dup')} aria-hidden={dup || undefined}>
+      {tags.map((x) => (
+        <li key={x} className="flex shrink-0 items-center py-3">
+          <span className="inline-flex items-center gap-1.5 px-4 text-[12.5px] font-semibold leading-[18px] text-ink2 sm:px-6">
+            <CheckCircle2 size={12} className="shrink-0 text-accent" aria-hidden /> {x}
+          </span>
+          <span className="h-3.5 w-px shrink-0 bg-hairline" aria-hidden />
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="border-y border-hairline bg-card" data-testid="landing-marquee-strip">
+      <div ref={ref} className="np-marquee relative overflow-hidden">
+        <div
+          data-testid="landing-marquee-track"
+          className={cls(
+            'np-marquee-track flex w-max items-center whitespace-nowrap hover:[animation-play-state:paused]',
+            !inView && 'np-marquee-paused',
+          )}
+        >
+          {copy('m1', false)}
+          {copy('m2', true)}
+          {copy('m3', true)}
+          {copy('m4', true)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FeatureShell({ badge, icon, title, desc, children, testId }: { badge: string; icon: React.ReactNode; title: string; desc: string; children: React.ReactNode; testId?: string }) {
   return (
-    <div className="card flex h-full flex-col gap-3 p-4 sm:p-5" data-testid={testId}>
+    <div className="card card-lift flex h-full flex-col gap-3 p-4 sm:p-5" data-testid={testId}>
       <div className="flex items-center gap-2">
         <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-accentSoft text-accent">{icon}</span>
         <span className="text-[12px] font-semibold text-accent">{badge}</span>
@@ -446,6 +512,7 @@ function HeroHudPreview() {
   const { lang } = useApp();
   const { theme } = useTheme();
   const light = theme === 'light';
+  const reduce = useReducedMotion();
   const [idx, setIdx] = useState(0);
   const [done, setDone] = useState(0);
   const car = PREVIEW_CARS[idx % PREVIEW_CARS.length];
@@ -468,10 +535,17 @@ function HeroHudPreview() {
           <span className={cls('num rounded-full px-2.5 py-1 text-[11px] font-bold', light ? 'bg-inset text-ink2' : 'bg-white/10 text-white/80')}>{done}/{total}</span>
         </div>
 
-        <div className="mt-3 flex items-end gap-2.5">
-          <span className={cls('num text-[40px] font-bold leading-none tracking-[-0.04em] sm:text-[44px]', light ? 'text-accent' : 'text-[#10E5A3]')}>{car.floor} · {car.pillar}</span>
-        </div>
-        <div className="num mt-1 text-[56px] font-bold leading-[0.95] tracking-[-0.05em] sm:text-[64px]">{car.plate}</div>
+        <motion.div
+          key={idx}
+          initial={reduce ? false : { opacity: 0, y: 12, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 30, mass: 0.7 }}
+        >
+          <div className="mt-3 flex items-end gap-2.5">
+            <span className={cls('num text-[40px] font-bold leading-none tracking-[-0.04em] sm:text-[44px]', light ? 'text-accent' : 'text-[#10E5A3]')}>{car.floor} · {car.pillar}</span>
+          </div>
+          <div className="num mt-1 text-[56px] font-bold leading-[0.95] tracking-[-0.05em] sm:text-[64px]">{car.plate}</div>
+        </motion.div>
 
         <div className={cls('mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2.5', light ? 'border-hairline bg-inset' : 'border-white/10 bg-white/5')}>
           <Car size={14} className={cls('shrink-0', light ? 'text-accent' : 'text-[#10E5A3]')} />
@@ -510,16 +584,17 @@ function HeroHudPreview() {
           ))}
         </div>
 
-        <button
+        <SpringButton
           type="button"
           data-testid="preview-done"
           onClick={next}
-          className={cls('tap mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold', light
+          reduce={reduce}
+          className={cls('mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold', light
             ? 'bg-accent text-white shadow-[0_10px_24px_-12px_rgba(4,120,87,.8)]'
             : 'bg-[#10E5A3] text-[#06201F] shadow-[0_10px_24px_-12px_rgba(16,229,163,.85)]')}
         >
           <CheckCircle2 size={18} /> {T(lang, '완료 → 다음 차', 'Bajarildi → Keyingi')}
-        </button>
+        </SpringButton>
         <p className={cls('mt-2 text-center text-[11px]', light ? 'text-ink2' : 'text-white/60')}>{T(lang, '눌러서 체험해 보세요 — 실제 앱과 같은 흐름.', 'Bosing va sinang — ilovadagidek ishlaydi.')}</p>
       </div>
     </div>

@@ -36,16 +36,16 @@ Night (default) / Day
 - **Elevation**: 2 levels — flat `.card` (hairline) and overlay/dock (`--shadow-pill` / `--shadow-lift`, neutral only).
 
 ## 5. Motion & Affordances
-- **Curve & Timing**: one easing family — `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`; 150 ms press, 200 ms state, 280 ms enter (`.animate-riseIn`), 360 ms theme wipe.
-- **Interactive States**: solid surface/border shift on hover, `scale(0.97)` active press, one-shot `.np-confirm` pulse on Done/Save, `2px solid var(--accent)` `:focus-visible` ring with 2 px offset on every control; `prefers-reduced-motion: reduce` collapses all animation/transition to 0.001 ms.
-- **One loop max**: a single `Spinner` (`animate-spin`) for in-flight requests; the Map2D worker dot is the only live pulsing mark (represents real GPS position). No marquee, no decorative pulse dots, no bounce/spring easing.
+- **Curve & Timing**: `--ease-standard: cubic-bezier(0.2, 0, 0, 1)` for state and entrance (150 ms press, 180–200 ms state, 280 ms enter `.animate-riseIn`, 360 ms theme wipe). `--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1)` (220–260 ms) for tactile press / hover lift; Framer Motion springs (`type: 'spring'`, stiffness 240–520, damping 26–38) for the hero + scroll-reveal entrances, the Hero HUD next-car swap, the sliding dock pill (`layoutId`), the dock entrance and the tab-panel entrance.
+- **Interactive States**: crisp press `scale(0.97)` on `.tap` / `.btn-*` controls (dock tabs 0.94, AI FAB 0.95), a subtle 1–2 px hover lift (`.card-lift`, button lift) only under `@media (hover: hover) and (prefers-reduced-motion: no-preference)`, one-shot `.np-confirm` pulse on Done/Save, `2px solid var(--accent)` `:focus-visible` ring with 2 px offset on every control; `prefers-reduced-motion: reduce` collapses all animation/transition to 0.001 ms and swaps Framer springs for instant states (no `layoutId` travel).
+- **Ambient motion**: a single `Spinner` (`animate-spin`) for in-flight requests, the Map2D worker dot (real GPS position) and the landing feature marquee strip (`.np-marquee`, 44 s linear, one copy of the 9-item list per loop, masked edge fade 8 %/92 %). The marquee pauses on hover (`hover:[animation-play-state:paused]`), pauses offscreen via `IntersectionObserver`, and under `prefers-reduced-motion: reduce` stops completely and becomes a cleanly horizontally scrollable strip (duplicate copies hidden). No other infinite loops; no pulse dots on labels; no bounce/spring easing on content cards.
 - **Icons**: one library — Lucide React — normalized `stroke-width: 1.75` (CSS `svg.lucide`), size scale 12 / 14 / 16 / 18 / 20 / 26 px; brand glyphs (Google, KakaoTalk, Telegram) are official-color marks only. No emoji as UI icons, no 4-point sparkle icons.
 
 ## 6. Anti-Patterns Specific to This Brand
 - Never show a full licence plate or a subscriber name — plates are last-4 only (PIPA); never add a fake plate or person to demo content.
 - Never turn the garage palette into neon: no glow orbs, gradient text, purple/indigo accents, or tinted icon tiles repeated on every row.
 - Never trade the 44 px thumb target or 16 px mobile input size for density — the crew works one-handed in gloves at 2 AM.
-- Never animate static information (pulse dots on labels, marquees) and never state a capability the app lacks ("3D" was removed in v3 — the map is a 2D SVG floor plan).
+- Never animate static information (pulse dots on labels) — the only ambient loop allowed is the landing feature marquee, which must pause on hover/offscreen and stop under reduced motion — and never state a capability the app lacks ("3D" was removed in v3 — the map is a 2D SVG floor plan).
 
 ## Ownable element (D-12)
 The **floor-by-floor pillar map + giant `B5 · A04` / plate HUD** with the glowing route line and the live worker dot — a signature only an underground car-wash crew would have; plus the 3-stacked-floor emerald-beacon brand mark.

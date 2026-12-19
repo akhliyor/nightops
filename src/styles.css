@@ -66,6 +66,7 @@
     --radius-sheet-inset: 12px;
     --radius-pill: 9999px;
     --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   [data-theme='dark'] {
@@ -259,8 +260,30 @@
     color: #04251b;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
-  .btn-primary:active {
-    transform: scale(0.985);
+  /* tactile spring press — one crisp scale, a subtle lift on hover-capable pointers */
+  .btn-primary, .btn-good, .btn-danger, .btn-quiet, .btn-ghost, .icon-btn, .tap {
+    transition: transform 220ms var(--ease-spring), background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), border-color 180ms var(--ease-standard), box-shadow 220ms var(--ease-standard), opacity 180ms var(--ease-standard);
+  }
+  .btn-primary:active:not(:disabled), .btn-good:active, .btn-danger:active, .btn-quiet:active:not(:disabled), .btn-ghost:active, .icon-btn:active, .tap:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .btn-primary:hover:not(:disabled), .btn-good:hover:not(:disabled), .btn-danger:hover:not(:disabled), .btn-quiet:hover:not(:disabled), .btn-ghost:hover, .icon-btn:hover {
+      transform: translateY(-1px);
+    }
+    .btn-primary:hover:not(:disabled), .btn-good:hover:not(:disabled) {
+      box-shadow: var(--shadow-pill);
+    }
+    .btn-quiet:hover:not(:disabled) {
+      border-color: rgb(var(--c-accent) / 0.45);
+    }
+    .card-lift {
+      transition: transform 260ms var(--ease-spring), box-shadow 260ms var(--ease-standard), border-color 180ms var(--ease-standard);
+    }
+    .card-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
+    }
   }
   .btn-primary:disabled {
     @apply bg-inset text-[rgb(var(--c-ink3))];
@@ -299,7 +322,8 @@
     @apply inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-btn bg-bad px-6 text-[16px] font-semibold text-white;
   }
   .tap {
-    @apply transition-[transform,background-color,color] duration-150 active:scale-[0.985];
+    /* spring press wired with the shared button rule above */
+    -webkit-tap-highlight-color: transparent;
   }
 
   .field {
@@ -307,6 +331,9 @@
   }
   .icon-btn {
     @apply grid h-11 w-11 shrink-0 place-items-center rounded-full border border-hairline bg-card text-ink2;
+  }
+  .icon-btn:hover {
+    color: rgb(var(--c-accent));
   }
 
   /* ── chips & pills ─────────────────────────────────────────────────────── */
@@ -366,9 +393,31 @@
 
   /* tab bar buttons — springy Apple-style active pill: 26 − 1px border − 6px padding = 19px */
   .tab-btn {
-    @apply flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-dock-inner px-1 py-1 text-[10px] font-semibold text-ink3;
+    @apply relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-dock-inner px-1 py-1 text-[10px] font-semibold text-ink3;
+    z-index: 0;
     border-radius: var(--radius-dock-inner);
-    transition: transform 200ms var(--ease-standard), background-color 200ms var(--ease-standard), color 200ms var(--ease-standard);
+    transition: transform 240ms var(--ease-spring), color 180ms var(--ease-standard), background-color 180ms var(--ease-standard);
+  }
+  .tab-btn[aria-current='page'] {
+    color: rgb(var(--c-accent));
+  }
+  @media (hover: hover) {
+    .tab-btn:hover {
+      color: rgb(var(--c-ink));
+    }
+    .tab-btn[aria-current='page']:hover {
+      color: rgb(var(--c-accent));
+    }
+  }
+  /* sliding active pill — springs between tabs via layoutId in App.tsx */
+  .tab-pill {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--radius-dock-inner);
+    background-color: rgb(var(--c-accent-soft));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-accent-edge) / 0.75);
+    pointer-events: none;
   }
 
   /* Sheet / drawer panel — 22px outer with p-5 (20px) roomy padding → nested cards 12–14px */
@@ -390,11 +439,10 @@
     border-radius: var(--radius-sheet-inset);
   }
   .tab-btn:active {
-    transform: scale(0.97);
+    transform: scale(0.94);
   }
   .tab-btn-on {
-    @apply bg-accentSoft text-accent;
-    box-shadow: inset 0 0 0 1px rgb(var(--c-accent-edge) / 0.75);
+    color: rgb(var(--c-accent));
   }
 
   /* landing nav — one control, two themes. Night: white pill on the dark hero.
@@ -561,6 +609,51 @@ html.theme-wipe::view-transition-new(root) {
   width: 100%;
   height: 100%;
   touch-action: none;
+}
+
+/* ── tactile spring press (unlayered so it wins over Tailwind transition utilities on .tap controls) ── */
+.tap {
+  transition: transform 220ms var(--ease-spring), background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), border-color 180ms var(--ease-standard), box-shadow 220ms var(--ease-standard), opacity 180ms var(--ease-standard);
+}
+.tap:active {
+  transform: scale(0.97);
+}
+.fab-press {
+  transition: transform 220ms var(--ease-spring), background-color 180ms var(--ease-standard), box-shadow 220ms var(--ease-standard);
+}
+.fab-press:active {
+  transform: scale(0.95);
+}
+
+/* ── landing marquee strip — duplicated track slides one quarter (one copy) per loop ── */
+@keyframes np-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-25%, 0, 0); }
+}
+.np-marquee {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+.np-marquee-track {
+  animation: np-marquee 44s linear infinite;
+  will-change: transform;
+}
+.np-marquee-track.np-marquee-paused {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-marquee {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .np-marquee-track {
+    animation: none;
+    will-change: auto;
+  }
+  .np-marquee-dup {
+    display: none;
+  }
 }
 
 /* ── micro-interactions ──────────────────────────────────────────────────── */
