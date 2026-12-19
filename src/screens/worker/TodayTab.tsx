@@ -179,7 +179,9 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
 
       {current ? (
         <div className="hero relative overflow-hidden p-5" data-testid="today-hud">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-60 w-60 rounded-full bg-accent/10 blur-3xl" aria-hidden />
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-card" aria-hidden>
+            <div className="absolute -right-20 -top-24 h-60 w-60 rounded-full bg-accent/10 blur-3xl" />
+          </div>
           <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">
               <span className="pulse-ring inline-block h-1.5 w-1.5 rounded-full bg-accent" /> {t('today.next')}

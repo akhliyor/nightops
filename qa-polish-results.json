@@ -1,0 +1,2395 @@
+{
+ "checks": [
+  {
+   "name": "landing 1440x900 ko dark: hero headline exact",
+   "ok": true,
+   "detail": "지하 B1–B5 세차 동선, 한 번에 잡힌다."
+  },
+  {
+   "name": "landing 1440x900 ko dark: hero eyebrow exact",
+   "ok": true,
+   "detail": "지하 세차 현장 전용 OS"
+  },
+  {
+   "name": "landing 1440x900 ko dark: hero subhead exact",
+   "ok": true,
+   "detail": "카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지."
+  },
+  {
+   "name": "landing 1440x900 ko dark: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 1440x900 ko dark: ticker fully Korean",
+   "ok": true,
+   "detail": "층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 신경\n휠 집중\n스티커\n배차 합치기\nTelegram Bot\n층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 "
+  },
+  {
+   "name": "landing 1440x900 ko dark: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 1440x900 ko dark: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark: app lang applied",
+   "ok": true,
+   "detail": "ko"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko dark tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 88.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-done: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-done: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 88.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 128.2, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-scratch: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-scratch: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 128.2, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 150.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-rework: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-rework: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 150.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 88.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-move: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-move: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 88.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 88.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-cantwork: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko dark quality notice-cantwork: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 88.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko dark tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 1440x900 ko light: hero headline exact",
+   "ok": true,
+   "detail": "지하 B1–B5 세차 동선, 한 번에 잡힌다."
+  },
+  {
+   "name": "landing 1440x900 ko light: hero eyebrow exact",
+   "ok": true,
+   "detail": "지하 세차 현장 전용 OS"
+  },
+  {
+   "name": "landing 1440x900 ko light: hero subhead exact",
+   "ok": true,
+   "detail": "카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지."
+  },
+  {
+   "name": "landing 1440x900 ko light: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 1440x900 ko light: ticker fully Korean",
+   "ok": true,
+   "detail": "층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 신경\n휠 집중\n스티커\n배차 합치기\nTelegram Bot\n층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 "
+  },
+  {
+   "name": "landing 1440x900 ko light: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 1440x900 ko light: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light: app lang applied",
+   "ok": true,
+   "detail": "ko"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 ko light tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 88.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-done: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-done: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 88.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 128.2, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-scratch: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-scratch: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 128.2, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 150.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-rework: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-rework: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 150.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 88.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-move: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-move: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 88.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 88.8, 'btnLeft': 1032.90625, 'btnRight': 1135, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-cantwork: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 ko light quality notice-cantwork: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 88.8, 'btnW': 102.1, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 ko light tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 1440x900 uz dark: hero headline exact",
+   "ok": true,
+   "detail": "B1–B5 garaj marshruti — bir soniyada tayyor."
+  },
+  {
+   "name": "landing 1440x900 uz dark: hero eyebrow exact",
+   "ok": true,
+   "detail": "Yer osti avtoyuvish OS"
+  },
+  {
+   "name": "landing 1440x900 uz dark: hero subhead exact",
+   "ok": true,
+   "detail": "Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn."
+  },
+  {
+   "name": "landing 1440x900 uz dark: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 1440x900 uz dark: ticker fully Uzbek",
+   "ok": true,
+   "detail": "Qavatma-qavat 3D marshrut\nTirnalishdan ehtiyot\nMum (Wax) yuvish\nBarcha oynalar\nPastki qism"
+  },
+  {
+   "name": "landing 1440x900 uz dark: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 1440x900 uz dark: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark: app lang applied",
+   "ok": true,
+   "detail": "uz"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz dark tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 201.3, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-done: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-done: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 201.3, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 283.3, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-scratch: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-scratch: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 283.3, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 313.9, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-rework: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-rework: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 313.9, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 183.3, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-move: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-move: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 183.3, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 217, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-cantwork: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz dark quality notice-cantwork: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 217, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz dark tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 1440x900 uz light: hero headline exact",
+   "ok": true,
+   "detail": "B1–B5 garaj marshruti — bir soniyada tayyor."
+  },
+  {
+   "name": "landing 1440x900 uz light: hero eyebrow exact",
+   "ok": true,
+   "detail": "Yer osti avtoyuvish OS"
+  },
+  {
+   "name": "landing 1440x900 uz light: hero subhead exact",
+   "ok": true,
+   "detail": "Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn."
+  },
+  {
+   "name": "landing 1440x900 uz light: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 1440x900 uz light: ticker fully Uzbek",
+   "ok": true,
+   "detail": "Qavatma-qavat 3D marshrut\nTirnalishdan ehtiyot\nMum (Wax) yuvish\nBarcha oynalar\nPastki qism"
+  },
+  {
+   "name": "landing 1440x900 uz light: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 1440x900 uz light: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light: app lang applied",
+   "ok": true,
+   "detail": "uz"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "worker 1440x900 uz light tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 201.3, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-done: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-done: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 201.3, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 283.3, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-scratch: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-scratch: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 283.3, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 313.9, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-rework: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-rework: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 313.9, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 183.3, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-move: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-move: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 183.3, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 1152, 'cardLeft': 288, 'innerRight': 1136, 'titleH': 20.6, 'titleW': 217, 'btnLeft': 955.5, 'btnRight': 1135, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-cantwork: title on one line (not squished) and button not stretched",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5, 'btnH': 40}"
+  },
+  {
+   "name": "manager 1440x900 uz light quality notice-cantwork: title + button fit inside the row",
+   "ok": true,
+   "detail": "{'titleW': 217, 'btnW': 179.5, 'innerW': 848}"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 1440, 'iw': 1440, 'mainOk': True, 'mainSW': 1120, 'mainCW': 1120}"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 1440x900 uz light tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 390x844 ko dark: hero headline exact",
+   "ok": true,
+   "detail": "지하 B1–B5 세차 동선, 한 번에 잡힌다."
+  },
+  {
+   "name": "landing 390x844 ko dark: hero eyebrow exact",
+   "ok": true,
+   "detail": "지하 세차 현장 전용 OS"
+  },
+  {
+   "name": "landing 390x844 ko dark: hero subhead exact",
+   "ok": true,
+   "detail": "카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지."
+  },
+  {
+   "name": "landing 390x844 ko dark: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 390x844 ko dark: ticker fully Korean",
+   "ok": true,
+   "detail": "층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 신경\n휠 집중\n스티커\n배차 합치기\nTelegram Bot\n층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 "
+  },
+  {
+   "name": "landing 390x844 ko dark: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 390x844 ko dark: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark: app lang applied",
+   "ok": true,
+   "detail": "ko"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko dark tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: no un-interpolated {placeholder} in MeTab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: issues KPI shows clean \"문제\" + 0 (no {N})",
+   "ok": true,
+   "detail": "문제 0"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: Total Completed shows a count, not minutes",
+   "ok": true,
+   "detail": "총 완료 0 대"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: profile Korean (NightOps 데모팀 · 작업자)",
+   "ok": true,
+   "detail": "작 작업자 NightOps 데모팀 · 해운대 두산위브더제니스 작업자 데모 세션"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: role line reads \"현재: 작업자\" (no raw worker)",
+   "ok": true,
+   "detail": "현재: 작업자"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: theme button me-theme-dark label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-dark', 'h': 54, 'lines': 1, 'text': '나이트 (지하)'}"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: theme button me-theme-light label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-light', 'h': 54, 'lines': 1, 'text': '데이 (사무실·야외)'}"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: install hint wraps only between words (no o‘/rnatiladi)",
+   "ok": true,
+   "detail": "['공유 → 홈 화면에 추가를 누르면 앱처럼 설치됩니다.']"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: floating dock is a floating pill inside the viewport",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(0, 0, 0, 0.85) 0px 24px 50px -18px, rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(10, 51, 42)', 'activeText': '내 정보'}"
+  },
+  {
+   "name": "iphone-me 390x844 ko dark: dock has frosted glass + shadow + active pill",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(0, 0, 0, 0.85) 0px 24px 50px -18px, rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(10, 51, 42)', 'activeText': '내 정보'}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-done: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-scratch: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-rework: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-move: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko dark quality notice-cantwork: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko dark tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 390x844 ko light: hero headline exact",
+   "ok": true,
+   "detail": "지하 B1–B5 세차 동선, 한 번에 잡힌다."
+  },
+  {
+   "name": "landing 390x844 ko light: hero eyebrow exact",
+   "ok": true,
+   "detail": "지하 세차 현장 전용 OS"
+  },
+  {
+   "name": "landing 390x844 ko light: hero subhead exact",
+   "ok": true,
+   "detail": "카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지."
+  },
+  {
+   "name": "landing 390x844 ko light: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 390x844 ko light: ticker fully Korean",
+   "ok": true,
+   "detail": "층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 신경\n휠 집중\n스티커\n배차 합치기\nTelegram Bot\n층별 3D 동선\n기스주의\nWax 세차\n전체유리\n하단 "
+  },
+  {
+   "name": "landing 390x844 ko light: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 390x844 ko light: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light: app lang applied",
+   "ok": true,
+   "detail": "ko"
+  },
+  {
+   "name": "worker 390x844 ko light tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko light tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko light tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko light tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko light tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 ko light tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 ko light tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: no un-interpolated {placeholder} in MeTab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: issues KPI shows clean \"문제\" + 0 (no {N})",
+   "ok": true,
+   "detail": "문제 0"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: Total Completed shows a count, not minutes",
+   "ok": true,
+   "detail": "총 완료 0 대"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: profile Korean (NightOps 데모팀 · 작업자)",
+   "ok": true,
+   "detail": "작 작업자 NightOps 데모팀 · 해운대 두산위브더제니스 작업자 데모 세션"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: role line reads \"현재: 작업자\" (no raw worker)",
+   "ok": true,
+   "detail": "현재: 작업자"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: theme button me-theme-dark label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-dark', 'h': 54, 'lines': 1, 'text': '나이트 (지하)'}"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: theme button me-theme-light label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-light', 'h': 54, 'lines': 1, 'text': '데이 (사무실·야외)'}"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: install hint wraps only between words (no o‘/rnatiladi)",
+   "ok": true,
+   "detail": "['공유 → 홈 화면에 추가를 누르면 앱처럼 설치됩니다.']"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: floating dock is a floating pill inside the viewport",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(15, 23, 42, 0.3) 0px 20px 44px -18px, rgba(15, 23, 42, 0.06) 0px 2px 8px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(230, 247, 240)', 'activeText': '내 정보'}"
+  },
+  {
+   "name": "iphone-me 390x844 ko light: dock has frosted glass + shadow + active pill",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(15, 23, 42, 0.3) 0px 20px 44px -18px, rgba(15, 23, 42, 0.06) 0px 2px 8px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(230, 247, 240)', 'activeText': '내 정보'}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-done: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-scratch: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-rework: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-move: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 135.09375, 'btnW': 102.1, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 ko light quality notice-cantwork: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 102.1}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 ko light tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 ko light tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 390x844 uz dark: hero headline exact",
+   "ok": true,
+   "detail": "B1–B5 garaj marshruti — bir soniyada tayyor."
+  },
+  {
+   "name": "landing 390x844 uz dark: hero eyebrow exact",
+   "ok": true,
+   "detail": "Yer osti avtoyuvish OS"
+  },
+  {
+   "name": "landing 390x844 uz dark: hero subhead exact",
+   "ok": true,
+   "detail": "Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn."
+  },
+  {
+   "name": "landing 390x844 uz dark: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 390x844 uz dark: ticker fully Uzbek",
+   "ok": true,
+   "detail": "Qavatma-qavat 3D marshrut\nTirnalishdan ehtiyot\nMum (Wax) yuvish\nBarcha oynalar\nPastki qism"
+  },
+  {
+   "name": "landing 390x844 uz dark: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 390x844 uz dark: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark: app lang applied",
+   "ok": true,
+   "detail": "uz"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz dark tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: no un-interpolated {placeholder} in MeTab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: issues KPI shows clean \"Muammo\" + 0 (no {N})",
+   "ok": true,
+   "detail": "MUAMMO 0"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: Total Completed shows a count, not minutes",
+   "ok": true,
+   "detail": "JAMI BAJARILGAN 0 ta"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: profile localized (no NightOps 데모팀 / 작업자)",
+   "ok": true,
+   "detail": "I Ishchi NightOps demo jamoasi · 해운대 두산위브더제니스 Ishchi Demo sessiya"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: header company localized in UZ",
+   "ok": true,
+   "detail": "NightOps · Demo · KO · UZ · Onlayn · NightOps demo jamoasi"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: role line reads \"Siz: Ishchi\" (no raw worker)",
+   "ok": true,
+   "detail": "Siz: Ishchi"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: theme button me-theme-dark label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-dark', 'h': 54, 'lines': 1, 'text': 'Tungi (garaj)'}"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: theme button me-theme-light label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-light', 'h': 54, 'lines': 1, 'text': 'Kunduzgi (ofis)'}"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: install hint wraps only between words (no o‘/rnatiladi)",
+   "ok": true,
+   "detail": "['Ulashish → Bosh ekranga qoʻshish orqali ilova kabi ', 'oʻrnatiladi.']"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: floating dock is a floating pill inside the viewport",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(0, 0, 0, 0.85) 0px 24px 50px -18px, rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(10, 51, 42)', 'activeText': 'Profilim'}"
+  },
+  {
+   "name": "iphone-me 390x844 uz dark: dock has frosted glass + shadow + active pill",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(0, 0, 0, 0.85) 0px 24px 50px -18px, rgba(255, 255, 255, 0.07) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(10, 51, 42)', 'activeText': 'Profilim'}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-done: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-scratch: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-rework: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-move: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz dark quality notice-cantwork: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz dark tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "landing 390x844 uz light: hero headline exact",
+   "ok": true,
+   "detail": "B1–B5 garaj marshruti — bir soniyada tayyor."
+  },
+  {
+   "name": "landing 390x844 uz light: hero eyebrow exact",
+   "ok": true,
+   "detail": "Yer osti avtoyuvish OS"
+  },
+  {
+   "name": "landing 390x844 uz light: hero subhead exact",
+   "ok": true,
+   "detail": "Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn."
+  },
+  {
+   "name": "landing 390x844 uz light: no legacy hero copy",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "landing 390x844 uz light: ticker fully Uzbek",
+   "ok": true,
+   "detail": "Qavatma-qavat 3D marshrut\nTirnalishdan ehtiyot\nMum (Wax) yuvish\nBarcha oynalar\nPastki qism"
+  },
+  {
+   "name": "landing 390x844 uz light: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': None, 'mainCW': None}"
+  },
+  {
+   "name": "landing 390x844 uz light: zero card-child overflow on landing",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light: app lang applied",
+   "ok": true,
+   "detail": "uz"
+  },
+  {
+   "name": "worker 390x844 uz light tab-today: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-today: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz light tab-today: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-route: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-route: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz light tab-route: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-cars: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-cars: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz light tab-cars: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-learn: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-learn: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz light tab-learn: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-me: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "worker 390x844 uz light tab-me: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "worker 390x844 uz light tab-me: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: no un-interpolated {placeholder} in MeTab",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: issues KPI shows clean \"Muammo\" + 0 (no {N})",
+   "ok": true,
+   "detail": "MUAMMO 0"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: Total Completed shows a count, not minutes",
+   "ok": true,
+   "detail": "JAMI BAJARILGAN 0 ta"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: profile localized (no NightOps 데모팀 / 작업자)",
+   "ok": true,
+   "detail": "I Ishchi NightOps demo jamoasi · 해운대 두산위브더제니스 Ishchi Demo sessiya"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: header company localized in UZ",
+   "ok": true,
+   "detail": "NightOps · Demo · KO · UZ · Onlayn · NightOps demo jamoasi"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: role line reads \"Siz: Ishchi\" (no raw worker)",
+   "ok": true,
+   "detail": "Siz: Ishchi"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: theme button me-theme-dark label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-dark', 'h': 54, 'lines': 1, 'text': 'Tungi (garaj)'}"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: theme button me-theme-light label stays on one line",
+   "ok": true,
+   "detail": "{'id': 'me-theme-light', 'h': 54, 'lines': 1, 'text': 'Kunduzgi (ofis)'}"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: install hint wraps only between words (no o‘/rnatiladi)",
+   "ok": true,
+   "detail": "['Ulashish → Bosh ekranga qoʻshish orqali ilova kabi ', 'oʻrnatiladi.']"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: floating dock is a floating pill inside the viewport",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(15, 23, 42, 0.3) 0px 20px 44px -18px, rgba(15, 23, 42, 0.06) 0px 2px 8px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(230, 247, 240)', 'activeText': 'Profilim'}"
+  },
+  {
+   "name": "iphone-me 390x844 uz light: dock has frosted glass + shadow + active pill",
+   "ok": true,
+   "detail": "{'left': 12, 'right': 378, 'top': 764, 'bottom': 834, 'width': 366, 'height': 70, 'iw': 390, 'ih': 844, 'radius': 26, 'backdrop': 'saturate(1.8) blur(26px)', 'shadow': 'rgba(15, 23, 42, 0.3) 0px 20px 44px -18px, rgba(15, 23, 42, 0.06) 0px 2px 8px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset', 'activeRadius': 20, 'activeBg': 'rgb(230, 247, 240)', 'activeText': 'Profilim'}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-dispatch: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-dispatch: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-dispatch: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-live: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-live: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-live: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-buildings: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-buildings: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-buildings: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light quality: 5 notice cards rendered",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-done: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'done', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-done: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-scratch: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'scratch', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-scratch: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-rework: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'rework', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-rework: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-move: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'move', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-move: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-cantwork: copy button + title + body inside card",
+   "ok": true,
+   "detail": "{'key': 'cantwork', 'cardRight': 374, 'cardLeft': 16, 'innerRight': 358, 'titleH': 20.6, 'titleW': 324, 'btnLeft': 33, 'btnRight': 212.5, 'btnW': 179.5, 'btnH': 40, 'btnInside': True, 'preInside': True, 'titleInside': True}"
+  },
+  {
+   "name": "manager 390x844 uz light quality notice-cantwork: title readable on mobile (<= 2 lines)",
+   "ok": true,
+   "detail": "{'titleH': 20.6, 'btnW': 179.5}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-quality: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-quality: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-quality: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-team: no horizontal overflow",
+   "ok": true,
+   "detail": "{'docOk': True, 'docSW': 390, 'iw': 390, 'mainOk': True, 'mainSW': 390, 'mainCW': 390}"
+  },
+  {
+   "name": "manager 390x844 uz light tab-team: no literal {placeholder} on screen",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "manager 390x844 uz light tab-team: zero card-child overflow",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "logout 1440x900: Landing appears on the FIRST tap (sync logout)",
+   "ok": true,
+   "detail": "84ms"
+  },
+  {
+   "name": "logout 1440x900: stays logged out after slow in-flight /api/state resolves",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "logout 1440x900: localStorage session tokens cleared",
+   "ok": true,
+   "detail": "{'cur': None, 'auth': None, 'user': None}"
+  },
+  {
+   "name": "logout 1440x900: IndexedDB has no stored session snapshot or demo queue after logout",
+   "ok": true,
+   "detail": "{'snaps': [], 'cur': [], 'ops': 0, 'photos': 0}"
+  },
+  {
+   "name": "logout 1440x900: stays logged out after page reload",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout 1440x900: second demo session logs out on the first tap too",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout 1440x900: second logout stays logged out after in-flight /api/live + /api/state resolve",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout 1440x900: landing clean after logout",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "logout 390x844: Landing appears on the FIRST tap (sync logout)",
+   "ok": true,
+   "detail": "412ms"
+  },
+  {
+   "name": "logout 390x844: stays logged out after slow in-flight /api/state resolves",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "logout 390x844: localStorage session tokens cleared",
+   "ok": true,
+   "detail": "{'cur': None, 'auth': None, 'user': None}"
+  },
+  {
+   "name": "logout 390x844: IndexedDB has no stored session snapshot or demo queue after logout",
+   "ok": true,
+   "detail": "{'snaps': [], 'cur': [], 'ops': 0, 'photos': 0}"
+  },
+  {
+   "name": "logout 390x844: stays logged out after page reload",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout 390x844: second demo session logs out on the first tap too",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout 390x844: second logout stays logged out after in-flight /api/live + /api/state resolve",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "logout 390x844: landing clean after logout",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "zero page errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "zero console errors",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "zero card-child overflow offenders anywhere",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "console_errors": [],
+ "page_errors": [],
+ "offenders": [],
+ "screenshots": [
+  "downloads/nightops-v2-landing-ko-hook.png",
+  "downloads/nightops-v2-landing-uz-hook.png",
+  "downloads/nightops-v2-quality-fixed-desktop.png",
+  "downloads/nightops-v2-iphone-metab-ko-dark-390.png",
+  "downloads/nightops-v2-iphone-metab-uz-dark-390.png",
+  "downloads/nightops-v2-iphone-metab-install-uz-390.png",
+  "downloads/nightops-v2-iphone-metab-uz-light-390.png"
+ ],
+ "scans": 90,
+ "hook_copy": {
+  "ko": {
+   "h1": "지하 B1–B5 세차 동선, 한 번에 잡힌다.",
+   "eyebrow": "지하 세차 현장 전용 OS",
+   "sub": "카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지."
+  },
+  "uz": {
+   "h1": "B1–B5 garaj marshruti — bir soniyada tayyor.",
+   "eyebrow": "Yer osti avtoyuvish OS",
+   "sub": "Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn."
+  }
+ },
+ "ok": true
+}

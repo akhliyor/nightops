@@ -21,19 +21,22 @@ export function LiveTab() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const aliveRef = useRef(true);
 
   const fetchLive = useCallback(async () => {
     if (!session || !online || session.token === 'local') return;
     try {
       const data = await liveApi(session.token, shift?.id || '');
+      if (!aliveRef.current) return; // logged out / unmounted mid-poll: drop the stale payload
       setLive(data);
     } catch { /* offline: fall back to local */ }
   }, [session, online, shift?.id]);
 
   useEffect(() => {
+    aliveRef.current = true;
     void fetchLive();
-    const id = window.setInterval(() => { setNow(Date.now()); void fetchLive(); }, 8000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => { setNow(Date.now()); if (aliveRef.current) void fetchLive(); }, 8000);
+    return () => { aliveRef.current = false; window.clearInterval(id); };
   }, [fetchLive]);
 
   const jobs: Job[] = live?.jobs?.length ? live.jobs : localJobs;

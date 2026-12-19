@@ -23,7 +23,7 @@
   {
    "name": "desktop: KO/UZ landing switch changes hero copy",
    "ok": true,
-   "detail": "밤새 비우는 지하 주차장, 한 번에  | Tun bo‘yi garajda is"
+   "detail": "지하 B1–B5 세차 동선, 한 번에 | B1–B5 garaj marshrut"
   },
   {
    "name": "desktop: 1-tap theme toggle switches to Day",
@@ -88,7 +88,7 @@
   {
    "name": "desktop: 1-tap Telegram sheet shows live t.me/nightops_uz_bot flow",
    "ok": true,
-   "detail": "https://t.me/nightops_uz_bot?start=login_0dVeI2z9FK36N8C5IWspwdyL"
+   "detail": "https://t.me/nightops_uz_bot?start=login_OoNbWIomv0N49Zq7hgNNrQEF"
   },
   {
    "name": "desktop: manager 1-tap demo enters app shell",
@@ -108,7 +108,7 @@
   {
    "name": "desktop: manager message appears in live thread",
    "ok": true,
-   "detail": "C07 5512\nMenejer\n20:04\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
+   "detail": "C07 5512\nMenejer\n21:04\n5층 A04 기스 조심하세요\n5-qavat A04 tirnalish xavfi ehtiyot bo'ling\nXabar yuborish\nYangi mashina yuborish"
   },
   {
    "name": "desktop: manager live zero overflow",
@@ -118,7 +118,7 @@
   {
    "name": "desktop: worker joins manager company via invite code",
    "ok": true,
-   "detail": "ZEN-HPE"
+   "detail": "ZEN-JM9"
   },
   {
    "name": "desktop: manager→worker message translated to Uzbek",
@@ -153,7 +153,7 @@
   {
    "name": "mobile: banner shows Korean original + Uzbek translation",
    "ok": true,
-   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n20:03\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
+   "detail": "MENEJERDAN YANGI XABAR · 팀장님\n21:03\nTushunarli\n5층 D12 9090 기스주의 — 천천히 작업해 주세요\n5-q"
   },
   {
    "name": "mobile: HUD zero horizontal overflow",
@@ -242,6 +242,16 @@
   }
  ],
  "console_errors": [
+  {
+   "ctx": "mobile",
+   "text": "Failed to load resource: net::ERR_FAILED",
+   "offline": true
+  },
+  {
+   "ctx": "mobile",
+   "text": "Failed to load resource: net::ERR_FAILED",
+   "offline": true
+  },
   {
    "ctx": "mobile",
    "text": "Failed to load resource: net::ERR_FAILED",

@@ -4,7 +4,7 @@ import { useApp } from '../../lib/store';
 import { LangSwitch, Sheet } from '../../components/ui';
 import { telegramLinkApi } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
-import { copyText, fmtClock, minutes } from '../../lib/utils';
+import { copyText, displayCompanyName, displaySessionName, fmtClock, minutes } from '../../lib/utils';
 
 export function MeTab() {
   const app = useApp();
@@ -35,6 +35,10 @@ export function MeTab() {
 
   if (!session) return null;
 
+  const myName = displaySessionName(session.name, !!session.demo, lang);
+  const companyName = displayCompanyName(company, lang);
+  const roleLabel = viewRole === 'manager' ? t('team.manager') : t('team.worker');
+
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-3">
       <h1 className="mb-3 text-[22px] font-extrabold tracking-[-0.03em]">{t('me.title')}</h1>
@@ -42,13 +46,13 @@ export function MeTab() {
       <div className="card mb-3 p-4">
         <div className="flex items-center gap-3">
           <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-accentSoft text-[22px] font-black text-accent">
-            {(session.name || 'N').slice(0, 1).toUpperCase()}
+            {(myName || 'N').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-extrabold">{session.name}</div>
-            <div className="t-caption truncate text-ink2">{company?.name_ko || company?.name || '—'} · {building?.name_ko || building?.name || '—'}</div>
+            <div className="truncate text-[18px] font-extrabold">{myName}</div>
+            <div className="t-caption truncate text-ink2">{companyName} · {building?.name_ko || building?.name || '—'}</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <span className="chip bg-accentSoft text-accent">{viewRole === 'manager' ? t('team.manager') : t('team.worker')}</span>
+              <span className="chip bg-accentSoft text-accent">{roleLabel}</span>
               {session.demo ? <span className="chip bg-routeSoft text-route">{t('me.demo_session')}</span> : null}
               {authUser ? <span className="chip chip-grey"><UserRound size={11} /> {authUser.via}</span> : null}
             </div>
@@ -59,19 +63,19 @@ export function MeTab() {
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.cars_tonight')}</div><div className="num mt-1 text-2xl font-extrabold" data-testid="me-done">{stats.done}<span className="text-[14px] font-bold text-ink3"> / {stats.total}</span></div></div>
         <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.min_per_car')}</div><div className="num mt-1 text-2xl font-extrabold">{stats.avg ? minutes(stats.avg) : '—'}<span className="text-[12px] font-bold text-ink3"> {t('common.min')}</span></div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.total_done')}</div><div className="num mt-1 text-2xl font-extrabold">{stats.totalSec ? Math.round(stats.totalSec / 60) : 0}<span className="text-[12px] font-bold text-ink3"> {t('common.min')}</span></div></div>
-        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('live.issues')}</div><div className="num mt-1 text-2xl font-extrabold text-bad">{stats.issues}</div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.total_done')}</div><div className="num mt-1 text-2xl font-extrabold">{stats.done}<span className="text-[12px] font-bold text-ink3"> {t('common.cars')}</span></div></div>
+        <div className="card-inset p-3.5"><div className="t-micro text-ink3">{t('me.issues')}</div><div className="num mt-1 text-2xl font-extrabold text-bad">{stats.issues}</div></div>
       </div>
 
       {/* appearance */}
       <div className="card mb-3 p-4">
         <div className="t-micro text-ink3">{t('me.appearance')}</div>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" data-testid="me-theme-dark" onClick={() => theme !== 'dark' && toggle()} className={`tap flex min-h-[54px] items-center justify-center gap-2 rounded-btn border text-[13.5px] font-bold ${theme === 'dark' ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2'}`}>
-            <Moon size={16} /> {t('me.night')}
+          <button type="button" data-testid="me-theme-dark" onClick={() => theme !== 'dark' && toggle()} className={`tap flex min-h-[54px] items-center justify-center gap-2 whitespace-nowrap rounded-btn border px-2 text-[13.5px] font-bold ${theme === 'dark' ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2'}`}>
+            <Moon size={16} className="shrink-0" /> {t('me.night')}
           </button>
-          <button type="button" data-testid="me-theme-light" onClick={() => theme !== 'light' && toggle()} className={`tap flex min-h-[54px] items-center justify-center gap-2 rounded-btn border text-[13.5px] font-bold ${theme === 'light' ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-card text-ink2'}`}>
-            <Sun size={16} /> {t('me.day')}
+          <button type="button" data-testid="me-theme-light" onClick={() => theme !== 'light' && toggle()} className={`tap flex min-h-[54px] items-center justify-center gap-2 whitespace-nowrap rounded-btn border px-2 text-[13.5px] font-bold ${theme === 'light' ? 'border-route bg-routeSoft text-route' : 'border-hairline bg-card text-ink2'}`}>
+            <Sun size={16} className="shrink-0" /> {t('me.day')}
           </button>
         </div>
       </div>
@@ -115,13 +119,13 @@ export function MeTab() {
         </div>
         <div className="t-caption mt-2 space-y-0.5 text-ink3">
           <div>{t('me.queued_photos', { n: pendingPhotos.length })}</div>
-          <div>{t('me.last_synced', { t: lastSync ? fmtClock(lastSync) : t('me.never_synced') })}</div>
+          <div>{lastSync ? t('me.last_synced', { t: fmtClock(lastSync) }) : t('me.never_synced')}</div>
         </div>
       </div>
 
       <div className="card mb-3 p-4">
         <div className="t-micro text-ink3">{t('me.role_switch')}</div>
-        <p className="t-caption mb-3 mt-0.5 text-ink2">{t('common.you')}: {session.name} · {session.role}</p>
+        <p className="t-caption mb-3 mt-0.5 text-ink2">{t('me.current_role')}: {roleLabel}</p>
         <button
           className="btn-quiet w-full"
           data-testid="me-role-switch"
@@ -133,7 +137,7 @@ export function MeTab() {
 
       <div className="card-inset mb-3 p-4">
         <div className="text-[14px] font-bold">📱 {t('me.install_title')}</div>
-        <p className="t-caption mt-1 text-ink2">{t('me.install_sub')}</p>
+        <p className="t-caption mt-1 break-keep text-ink2">{t('me.install_sub')}</p>
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
@@ -148,7 +152,7 @@ export function MeTab() {
           <button
             className="btn-danger flex-1"
             data-testid="me-leave-confirm"
-            onClick={async () => { setLeaveOpen(false); try { localStorage.removeItem('np.currentSession'); } catch { /* ignore */ } await leaveAll(); if (authUser) await logoutAuth(); }}
+            onClick={async () => { setLeaveOpen(false); await leaveAll(); }}
           >
             <LogOut size={15} /> {t('common.confirm')}
           </button>

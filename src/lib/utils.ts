@@ -118,3 +118,20 @@ export function vibrate(pattern: number | number[]) {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(pattern);
   } catch { /* noop */ }
 }
+
+/** Company name that reads cleanly in the active language (demo workspace is localized). */
+export function displayCompanyName(company: { name?: string | null; name_ko?: string | null; preset_key?: string | null } | null | undefined, lang: string): string {
+  if (!company) return '—';
+  const isDemo = company.preset_key === 'demo' || company.name === 'NightOps Demo Crew' || company.name_ko === 'NightOps 데모팀';
+  if (isDemo) return lang === 'uz' ? 'NightOps demo jamoasi' : 'NightOps 데모팀';
+  return lang === 'uz' ? (company.name || company.name_ko || '—') : (company.name_ko || company.name || '—');
+}
+
+/** Session name that never leaks the other language's demo seed word (작업자 / 팀장님). */
+export function displaySessionName(name: string | null | undefined, isDemo: boolean, lang: string): string {
+  const n = (name || '').trim();
+  if (!isDemo) return n || '—';
+  if (n === '작업자' || n === 'Ishchi') return lang === 'uz' ? 'Ishchi' : '작업자';
+  if (n === '팀장님' || n === 'Menejer') return lang === 'uz' ? 'Menejer' : '팀장님';
+  return n || '—';
+}

@@ -15,7 +15,7 @@ import { BuildingsTab } from './screens/manager/BuildingsTab';
 import { QualityTab } from './screens/manager/QualityTab';
 import { TeamTab } from './screens/manager/TeamTab';
 import { BrandMark, LangPill, Logo, OnlinePill, ThemeToggle, Toast } from './components/ui';
-import { cls } from './lib/utils';
+import { cls, displayCompanyName } from './lib/utils';
 
 type WorkerTab = 'today' | 'route' | 'cars' | 'learn' | 'me';
 type ManagerTab = 'dispatch' | 'live' | 'buildings' | 'quality' | 'team';
@@ -109,7 +109,7 @@ function Shell() {
                 {session.demo ? <span className="chip bg-routeSoft text-route px-1.5 py-0 text-[9.5px]">{t('header.demo')}</span> : null}
               </div>
               <div className="t-caption mt-0.5 hidden min-w-0 items-center gap-1.5 text-ink2 sm:flex">
-                <span className="truncate">{company?.name_ko || company?.name} · {building?.name_ko || building?.name}</span>
+                <span className="truncate">{displayCompanyName(company, lang)} · {building?.name_ko || building?.name}</span>
                 {companyUnverified ? (
                   <span data-testid="trust-badge" className="chip chip-grey shrink-0 px-1.5 py-0 text-[9px] leading-[13px]">
                     <ShieldAlert size={9} /> {t('trust.unverified')}
@@ -133,7 +133,7 @@ function Shell() {
         </div>
         <div className="mx-auto flex w-full max-w-[1120px] items-center gap-2 px-3 pb-2 sm:hidden">
           <OnlinePill compact />
-          <span className="t-caption truncate text-ink3">{company?.name_ko || company?.name}</span>
+          <span className="t-caption truncate text-ink3">{displayCompanyName(company, lang)}</span>
           {companyUnverified ? (
             <span data-testid="trust-badge" className="chip chip-grey shrink-0 px-1.5 py-0 text-[9px] leading-[13px]">
               <ShieldAlert size={9} /> {t('trust.unverified')}
@@ -160,11 +160,16 @@ function Shell() {
             {mTab === 'team' && <TeamTab />}
           </>
         )}
-        <div className="h-[92px]" aria-hidden />
+        <div className="h-[128px]" aria-hidden />
       </main>
 
-      <nav className="glassbar absolute inset-x-0 bottom-0 z-50 border-t" aria-label="tabs" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="mx-auto flex w-full max-w-lg gap-1 px-2 pb-1 pt-1.5">
+      {/* floating frosted-glass pill dock — floats above the scroll content, safe-area aware */}
+      <nav
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3"
+        aria-label="tabs"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
+      >
+        <div className="dock pointer-events-auto mx-auto flex w-full max-w-lg items-stretch gap-1 rounded-[26px] border p-1.5">
           {isWorker
             ? workerTabs.map((tb) => (
               <button key={tb.key} data-testid={tb.testid} onClick={() => setWTab(tb.key)} className={cls('tab-btn', wTab === tb.key && 'tab-btn-on')} aria-current={wTab === tb.key ? 'page' : undefined}>

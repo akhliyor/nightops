@@ -136,14 +136,18 @@ export function QualityTab() {
           {RESIDENT_NOTICES.map((tpl) => {
             const text = tpl.build(noticeVars);
             return (
-              <div key={tpl.key} className="card p-4" data-testid={`notice-${tpl.key}`}>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <h3 className="font-extrabold">{t(tpl.titleKey as any)}</h3>
-                  <button className="btn-primary !min-h-[40px] !px-3 text-xs shrink-0" onClick={async () => { await copyText(text); showToast(t('q.copied')); }}>
+              <div key={tpl.key} className="card min-w-0 p-4" data-testid={`notice-${tpl.key}`}>
+                <div className="mb-3 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <h3 className="min-w-0 text-[15px] font-extrabold leading-snug tracking-[-0.01em]">{t(tpl.titleKey as any)}</h3>
+                  <button
+                    className="btn-primary !min-h-[40px] !w-auto shrink-0 self-start !px-3.5 text-xs sm:self-auto"
+                    data-testid={`notice-copy-${tpl.key}`}
+                    onClick={async () => { await copyText(text); showToast(t('q.copied')); }}
+                  >
                     📋 {t('q.copy_notice')}
                   </button>
                 </div>
-                <pre className="text-xs text-ink/85 whitespace-pre-wrap font-sans leading-relaxed bg-inset rounded-[14px] p-3">{text}</pre>
+                <pre className="min-w-0 whitespace-pre-wrap break-words rounded-[14px] bg-inset p-3 font-sans text-xs leading-relaxed text-ink/85">{text}</pre>
               </div>
             );
           })}

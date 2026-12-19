@@ -51,7 +51,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
       >
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center">
-            <BrandMark size={32} tone={scrolled ? 'auto' : 'dark'} sub={T(lang, '지하 세차 운영 OS', 'Yer osti yuvish OS')} />
+            <BrandMark size={32} tone={scrolled ? 'auto' : 'dark'} sub={T(lang, '지하 세차 현장 OS', 'Yer osti avtoyuvish OS')} />
           </div>
           <nav className="hidden items-center gap-6 text-[13px] font-semibold lg:flex" aria-label="sections">
             <a href="#features" className="nav-link transition">{T(lang, '기능', 'Imkoniyatlar')}</a>
@@ -91,19 +91,19 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
           <motion.div initial={reduce ? false : { opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="text-center md:text-left">
             <span className={cls('inline-flex items-center gap-1.5 rounded-full border px-3 py-[6px] text-[11.5px] font-semibold backdrop-blur', light ? 'border-accentEdge bg-white/85 text-[#0F172A]' : 'border-white/15 bg-white/10 text-white/90')}>
               <Sparkles size={12} className={light ? 'text-[#0369A1]' : 'text-[#7DD3FC]'} />
-              {T(lang, '지하 주차장 세차 운영의 새로운 기준', 'Yer osti garaj yuvishining yangi mezoni')}
+              {T(lang, '지하 세차 현장 전용 OS', 'Yer osti avtoyuvish OS')}
             </span>
             <h1 className={cls('balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]', light ? 'text-[#0F172A]' : 'text-white')}>
-              {T(lang, '밤새 비우는 지하 주차장,', 'Tun bo‘yi garajda ishlash —')}{' '}
+              {T(lang, '지하 B1–B5 세차 동선,', 'B1–B5 garaj marshruti —')}{' '}
               <span className={cls('bg-gradient-to-r bg-clip-text text-transparent', light ? 'from-[#047857] via-[#0369A1] to-[#0369A1]' : 'from-[#10E5A3] via-[#38BDF8] to-[#7DD3FC]')}>
-                {T(lang, '한 번에 정리되는 동선', 'bir bosishda tartib')}
+                {T(lang, '한 번에 잡힌다.', 'bir soniyada tayyor.')}
               </span>
             </h1>
             <p className={cls('t-body pretty mx-auto mt-4 max-w-[520px] md:mx-0 md:text-[17px] md:leading-[26px]', light ? 'text-[#475569]' : 'text-white/80')}>
               {T(
                 lang,
-                '팀장님은 카톡·문자 한 통을 붙여넣고, 작업자는 층별 3D 지도와 차량 기억(4483 = BMW 5)으로 바로 움직입니다. 오프라인 지하 B5에서도 끊기지 않습니다.',
-                "Menejer bitta Kakao/xabar matnini qo‘yadi, ishchi esa qavat-baqavat 3D xarita va mashina xotirasi (4483 = BMW 5) bilan darhol ishga tushadi. B5 da oflayn bo‘lsa ham uzilmaydi.",
+                '카톡 목록 붙여넣기 한 번이면 끝. 층별 3D 동선, 차량 기억, B5 오프라인까지.',
+                'Kakao ro‘yxatini joylang: qavatma-qavat 3D xarita, mashina xotirasi va B5 oflayn.',
               )}
             </p>
 
@@ -116,7 +116,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                   ? 'bg-[#0F172A] text-white shadow-[0_20px_44px_-18px_rgba(15,23,42,.55)] hover:bg-[#1E293B]'
                   : 'bg-white text-[#08121C] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]')}
               >
-                <Zap size={17} className={light ? 'text-[#34D399]' : ''} /> {T(lang, '1탭 데모 시작', '1-bosishda demo')} <ArrowRight size={18} />
+                <Zap size={17} className={light ? 'text-[#34D399]' : ''} /> {T(lang, '1탭 데모 시작', 'Bir bosishda demo')} <ArrowRight size={18} />
               </button>
               <button
                 type="button"
@@ -155,7 +155,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
 
             <div className="mt-6 grid grid-cols-3 gap-2" data-testid="landing-pillars">
               {[
-                [T(lang, '층별 3D 지도', 'Qavat-baqavat 3D'), T(lang, 'B5 · A04 · 12m', 'B5 · A04 · 12m'), Layers],
+                [T(lang, '층별 3D 동선', 'Qavatma-qavat'), T(lang, 'B5 · A04 · 12m', 'B5 · A04 · 12m'), Layers],
                 [T(lang, '차량 기억', 'Mashina xotirasi'), '4483 = BMW 5', Car],
                 [T(lang, 'B5 오프라인', 'B5 oflayn'), T(lang, '끊김 없음', 'Uzilmaydi'), WifiOff],
               ].map(([title, sub, Icon]: any) => (
@@ -182,9 +182,15 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
           {[0, 1].map((rep) => (
             <div key={rep} className="flex gap-8">
               {[
-                T(lang, '층별 3D 동선', 'Qavatlab 3D marshrut'), '기스주의 · Tirnalish xavfi', 'Wax 세차 · Mum (Wax) yuvish',
-                '전체유리 · Barcha oynalar', "하단 신경 · Pastki qismiga e'tibor", "휠 집중 · Disklarga alohida e'tibor",
-                '스티커 · Stiker / Ruxsatnoma', T(lang, '점진적 배차 합치기', "Bosqichma-bosqich qo'shish"), 'Telegram Bot',
+                T(lang, '층별 3D 동선', 'Qavatma-qavat 3D marshrut'),
+                T(lang, '기스주의', 'Tirnalishdan ehtiyot'),
+                T(lang, 'Wax 세차', 'Mum (Wax) yuvish'),
+                T(lang, '전체유리', 'Barcha oynalar'),
+                T(lang, '하단 신경', "Pastki qismga e'tibor"),
+                T(lang, '휠 집중', "Diskalarga alohida e'tibor"),
+                T(lang, '스티커', 'Stiker / ruxsatnoma'),
+                T(lang, '배차 합치기', "Marshrutga qo'shish"),
+                T(lang, 'Telegram Bot', 'Telegram bot'),
               ].map((x) => (
                 <span key={x} className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink2">
                   <CheckCircle2 size={13} className="text-accent" /> {x}
@@ -200,18 +206,18 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
         <Reveal className="text-center">
           <p className="t-micro text-accent">NIGHTOPS · BENTO</p>
           <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
-            {T(lang, '현장에서 바로 쓰는 다섯 가지', 'Ish joyida darhol kerak bo‘ladigan besh narsa')}
+            {T(lang, '지하에서 바로 쓰는 다섯 가지', 'Garajda darhol kerak — beshta narsa')}
           </h2>
-          <p className="t-secondary mx-auto mt-2 max-w-[580px] text-ink2">
-            {T(lang, '지하 주차장은 신호도, 조명도, 종이 목록도 없습니다. NightOps는 그 환경에 맞춰 처음부터 설계됐습니다.', 'Yer osti garajda signal ham, yorug‘lik ham, qog‘oz ro‘yxat ham yo‘q. NightOps aynan shu muhit uchun yaratilgan.')}
+          <p className="t-secondary pretty mx-auto mt-2 max-w-[520px] text-ink2">
+            {T(lang, '신호도 조명도 종이 목록도 없는 지하. NightOps는 그곳에 맞춰 설계했습니다.', 'Signal ham, yorug‘lik ham, qog‘oz ro‘yxat ham yo‘q. NightOps shu muhit uchun.')}
           </p>
         </Reveal>
 
         <div className="mt-6 grid grid-cols-1 gap-3.5 md:grid-cols-6 md:gap-4">
           <Reveal delay={0.04} className="md:col-span-4">
-            <FeatureShell badge={T(lang, '층별 3D 지도', 'Qavat-baqavat 3D xarita')} icon={<Layers size={18} />}
-              title={T(lang, '층 하나만, 또렷하게', 'Bitta qavat — aniq va tiniq')}
-              desc={T(lang, 'B5 | B4 | B3 | B2 | B1 칩을 누르면 그 층만 선명한 3D로 열립니다. 구역 A–F, 기둥, 추천 동선, pulsing 작업자 점까지.', 'B5 | B4 | B3 | B2 | B1 chipini bossangiz, faqat shu qavat 3D ochiladi: A–F zonalar, ustunlar, tavsiya marshrut va pulsatsiyalanuvchi ishchi nuqtasi.')}
+            <FeatureShell badge={T(lang, '층별 3D 지도', 'Qavatma-qavat 3D xarita')} icon={<Layers size={18} />}
+              title={T(lang, '한 층만, 선명하게', 'Faqat bitta qavat — tiniq')}
+              desc={T(lang, '층 칩을 누르면 그 층만 3D로 열립니다. 구역 A–F, 기둥, 추천 동선, 내 위치까지.', 'Qavat chipini bosing — faqat shu qavat 3D ochiladi: A–F zonalar, ustunlar, marshrut va sizning joyingiz.')}
               testId="feature-map">
               <BentoMapDemo />
             </FeatureShell>
@@ -220,25 +226,25 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
           <Reveal delay={0.08} className="md:col-span-2">
             <FeatureShell badge="Car Memory" icon={<Car size={18} />}
               title="4483 = BMW 5"
-              desc={T(lang, '번호판 4자리만 입력하면 모델·색상·기스·마지막 위치가 바로 나옵니다.', 'Raqamning 4 xonasini yozsangiz, model, rang, tirnalish va oxirgi joy darhol chiqadi.')}
+              desc={T(lang, '뒤 4자리만 치면 모델·색상·기스 메모가 바로 나옵니다.', 'Oxirgi 4 xonani yozsangiz, model, rang va tirnalish izohi darhol chiqadi.')}
               testId="feature-memory">
               <CarMemoryDemo />
             </FeatureShell>
           </Reveal>
 
           <Reveal delay={0.1} className="md:col-span-2">
-            <FeatureShell badge={T(lang, '점진적 배차 합치기', 'Bosqichma-bosqich qo‘shish')} icon={<Merge size={18} />}
-              title={T(lang, '밤새 오는 카톡을 합칩니다', 'Tun bo‘yi kelgan xabarlarni birlashtiradi')}
-              desc={T(lang, '“5층 -> 이거하고 1층 go” 같은 새 메시지를 붙여넣으면, 이미 끝낸 차는 그대로 두고 남은 동선만 다시 정렬합니다.', '“5층 -> 이거하고 1층 go” kabi yangi xabarni qo‘ysangiz, bajarilgan mashinalar tegmasdan, qolgan marshrut qayta tartiblanadi.')}
+            <FeatureShell badge={T(lang, '배차 합치기', 'Marshrutga qo‘shish')} icon={<Merge size={18} />}
+              title={T(lang, '새 카톡이 와도, 남은 동선만', 'Yangi xabar — qolgan marshrut qayta tartibda')}
+              desc={T(lang, '“5층 이거하고 1층 go”를 붙여넣으면 끝낸 차는 그대로, 남은 동선만 다시 정렬.', '“5층 이거하고 1층 go” kabi xabarni qo‘ysangiz — bajarilganlar joyida, qolgan marshrut qayta tartibda.')}
               testId="feature-merge">
               <MergeDemo />
             </FeatureShell>
           </Reveal>
 
           <Reveal delay={0.14} className="md:col-span-2">
-            <FeatureShell badge={T(lang, 'B5 오프라인 동기화', 'B5 oflayn sinxron')} icon={<CloudOff size={18} />}
+            <FeatureShell badge={T(lang, 'B5 오프라인', 'B5 oflayn')} icon={<CloudOff size={18} />}
               title={T(lang, '신호 없는 곳에서도', 'Signal yo‘q joyda ham')}
-              desc={T(lang, '완료·사진·메모는 기기에 먼저 저장되고, 연결되면 자동으로 한 번만 전송됩니다.', 'Bajarildi, rasm va eslatmalar avval qurilmaga saqlanadi, internet qaytgach avtomatik yuboriladi.')}
+              desc={T(lang, '완료·사진·메모는 기기에 먼저 저장. 신호가 잡히면 자동으로 한 번만 전송.', 'Bajarildi, rasm va izoh avval qurilmada. Internet qaytgach — avtomatik yuboriladi.')}
               testId="feature-offline">
               <OfflineDemo />
             </FeatureShell>
@@ -246,8 +252,8 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
 
           <Reveal delay={0.18} className="md:col-span-2">
             <FeatureShell badge="Telegram Bot" icon={<Send size={18} />}
-              title={T(lang, '주머니 속에서 /today', 'Cho‘ntakda /today')}
-              desc={T(lang, '/today · /done · /cars 4483 — 팀장님이 보낸 새 차량과 메시지가 텔레그램으로 바로 옵니다.', '/today · /done · /cars 4483 — menejer yuborgan yangi mashina va xabarlar Telegramga darhol keladi.')}
+              title={T(lang, '주머니 속에서 /today', 'Cho‘ntakda ham /today')}
+              desc={T(lang, '/today · /done · /cars 4483 — 새 차량과 팀장님 메시지가 텔레그램으로 바로.', '/today · /done · /cars 4483 — yangi mashina va menejer xabari Telegramga darhol keladi.')}
               testId="feature-telegram">
               <TelegramMini />
             </FeatureShell>
@@ -262,15 +268,15 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
             <div>
               <p className="t-micro text-accent">NIGHTOPS TELEGRAM BOT</p>
               <h2 className="mt-1 text-[25px] font-extrabold tracking-[-0.03em] sm:text-[30px]">
-                {T(lang, '앱을 열지 않아도, 한 줄이면 충분합니다', 'Ilovani ochmasangiz ham, bitta satr yetarli')}
+                {T(lang, '앱 없이, 텔레그램 한 줄로', 'Ilovasiz — Telegramda bitta satr kifoya')}
               </h2>
-              <p className="t-body pretty mt-2 max-w-[520px] text-ink2">
-                {T(lang, '작업자가 텔레그램을 연결하면 새 차량 배정과 팀장님 메시지가 번역과 함께 도착합니다. 지하에서 버튼 한 번으로 완료 처리.', 'Ishchi Telegramni ulasa, yangi mashina va menejer xabarlari tarjima bilan keladi. Garajda bitta tugmani bosib bajarildi.')}
+              <p className="t-body pretty mt-2 max-w-[480px] text-ink2">
+                {T(lang, '새 차량과 팀장님 메시지가 번역과 함께 도착. 완료는 버튼 한 번.', 'Yangi mashina va menejer xabari tarjima bilan keladi. Bajarish — bitta tugma.')}
               </p>
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {[
-                  ['/today', T(lang, '다음 차 + 남은 대수', 'Keyingi mashina + qoldi')],
-                  ['/done', T(lang, '인라인 버튼 완료', 'Tugma bilan bajarish')],
+                  ['/today', T(lang, '다음 차 + 남은 대수', 'Keyingi mashina va qolgani')],
+                  ['/done', T(lang, '버튼으로 완료', 'Tugma bilan bajarish')],
                   ['/cars 4483', T(lang, '차량 기억 조회', 'Mashina xotirasi')],
                 ].map(([cmd, desc]) => (
                   <div key={cmd} className="card-inset p-3">
@@ -288,7 +294,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
       {/* ── 4 · multi-building / multi-company ── */}
       <section id="teams" className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 pt-12 sm:px-6 md:pt-16">
         <Reveal className="text-center">
-          <p className="t-micro text-accent">{T(lang, '1인 팀부터 대형 업체까지', '1 kishilik jamoadan yirik kompaniyagacha')}</p>
+          <p className="t-micro text-accent">{T(lang, '1인 팀부터 대형 업체까지', '1 kishidan yirik kompaniyagacha')}</p>
           <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
             {T(lang, '하나의 계정, 여러 건물·여러 팀', 'Bitta hisob, bir nechta bino va jamoa')}
           </h2>
@@ -308,9 +314,9 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
         <Reveal delay={0.1}>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
-              [T(lang, '대표 건물', 'Yetakchi bino'), T(lang, '해운대 두산위브더제니스', 'Haeundae Doosan We’ve Zenith'), T(lang, 'B1–B5 · 4,469면 · 구역 A–F', 'B1–B5 · 4 469 joy · A–F zonalar')],
-              [T(lang, '건물 카탈로그', 'Bino katalogi'), '12+', T(lang, '프리셋 + 직접 추가', 'tayyor + o‘zingiz qo‘shasiz')],
-              [T(lang, '작업자 초대', 'Ishchi taklifi'), 'XXX-XXX', T(lang, '6자리 초대 코드', '6 belgili taklif kodi')],
+              [T(lang, '대표 건물', 'Asosiy bino'), T(lang, '해운대 두산위브더제니스', 'Haeundae Doosan We’ve Zenith'), T(lang, 'B1–B5 · 4,469면 · 구역 A–F', 'B1–B5 · 4 469 joy · A–F zonalar')],
+              [T(lang, '건물 카탈로그', 'Binolar katalogi'), '12+', T(lang, '프리셋 + 직접 추가', 'Tayyor + o‘zingiz qo‘shasiz')],
+              [T(lang, '작업자 초대', 'Ishchi taklif qilish'), 'XXX-XXX', T(lang, '6자리 초대 코드', '6 belgili taklif kodi')],
               [T(lang, '언어', 'Tillar'), 'KO · UZ', T(lang, '한국어 · O‘zbekcha', '한국어 · O‘zbekcha')],
             ].map(([k, v, s]) => (
               <div key={k} className="card p-4">
@@ -333,10 +339,10 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
               ? 'radial-gradient(500px 200px at 20% 0%, rgba(2,132,199,.10), transparent 70%), radial-gradient(400px 200px at 90% 100%, rgba(5,150,105,.10), transparent 70%)'
               : 'radial-gradient(500px 200px at 20% 0%, rgba(56,189,248,.35), transparent 70%), radial-gradient(400px 200px at 90% 100%, rgba(16,229,163,.28), transparent 70%)' }} />
             <h2 className="relative text-[27px] font-extrabold tracking-[-0.03em] sm:text-[34px]">
-              {T(lang, '오늘 밤 첫 차부터 NightOps와', 'Bugun tundagi birinchi mashinadan NightOps bilan')}
+              {T(lang, '오늘 밤 첫 차, NightOps와 함께', 'Bugungi birinchi mashina — NightOps bilan')}
             </h2>
-            <p className={cls('relative mx-auto mt-2 max-w-[520px] text-[15px]', light ? 'text-[#475569]' : 'text-white/90')}>
-              {T(lang, '로그인 없이 1탭 데모로 먼저 체험해 보세요. 팀장님·작업자 화면을 바로 오갈 수 있습니다.', 'Ro‘yxatdan o‘tmasdan 1 bosishda demoni sinab ko‘ring — menejer va ishchi ekranlarini darhol almashtirasiz.')}
+            <p className={cls('relative mx-auto mt-2 max-w-[480px] text-[15px]', light ? 'text-[#475569]' : 'text-white/90')}>
+              {T(lang, '로그인 없이 1탭 데모. 팀장님·작업자 화면을 바로 오갑니다.', 'Ro‘yxatdan o‘tmasdan bir bosishda demo — menejer va ishchi ekranlari darhol almashinadi.')}
             </p>
             <div className="relative mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row">
               <button type="button" data-testid="cta-demo-worker" onClick={() => onDemo('worker')} className={cls('tap inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-[15px] font-bold', light ? 'bg-[#0F172A] text-white hover:bg-[#1E293B]' : 'bg-white text-[#08121C]')}>
@@ -357,9 +363,9 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
       <footer className="mt-12 border-t border-hairline bg-card">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-5 py-9 sm:px-6 md:grid-cols-[1.1fr_1.4fr]">
           <div>
-            <BrandMark size={34} sub={T(lang, '지하 세차 운영 OS', 'Yer osti yuvish OS')} />
+            <BrandMark size={34} sub={T(lang, '지하 세차 현장 OS', 'Yer osti avtoyuvish OS')} />
             <p className="t-secondary pretty mt-3 max-w-[360px] text-ink2">
-              {T(lang, 'NightOps — 지하 주차장 출장 세차팀을 위한 오프라인 우선 동선·배차·차량 기억 앱. 한국어와 우즈벡어로.', 'NightOps — yer osti garajlarda yuvish jamoalari uchun oflayn marshrut, topshiriq va mashina xotirasi ilovasi. Koreyscha va o‘zbekcha.')}
+              {T(lang, '지하 출장 세차팀을 위한 동선·배차·차량 기억 앱. 한국어 · O‘zbekcha.', 'Yer osti yuvish jamoalari uchun marshrut, topshiriq va mashina xotirasi. Koreyscha · O‘zbekcha.')}
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <span className="chip chip-grey"><ShieldCheck size={12} /> HTTPS · TLS</span>
@@ -394,7 +400,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
           </div>
         </div>
         <div className="border-t border-hairline px-5 py-4 text-center text-[11.5px] text-ink3">
-          © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha 전용', '한국어 · O‘zbekcha uchun')}
+          © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha', 'Koreyscha · O‘zbekcha')}
         </div>
       </footer>
     </div>
@@ -523,7 +529,7 @@ function HeroHudPreview() {
         >
           <CheckCircle2 size={19} /> {T(lang, '완료 → 다음 차', 'Bajarildi → Keyingi')}
         </button>
-        <p className={cls('mt-2 text-center text-[11px]', light ? 'text-ink2' : 'text-white/60')}>{T(lang, '눌러서 직접 체험해 보세요 — 실제 앱과 동일한 흐름입니다.', 'Bosing va sinab ko‘ring — ilovadagi kabi ishlaydi.')}</p>
+        <p className={cls('mt-2 text-center text-[11px]', light ? 'text-ink2' : 'text-white/60')}>{T(lang, '눌러서 체험해 보세요 — 실제 앱과 같은 흐름.', 'Bosing va sinang — ilovadagidek ishlaydi.')}</p>
       </div>
     </div>
   );
@@ -555,7 +561,7 @@ function BentoMapDemo() {
             className={cls('tap min-w-[52px] shrink-0 rounded-[13px] border px-2.5 py-1.5 text-center', floor === f ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink')}
           >
             <span className="num block text-[13px] font-extrabold leading-none">{f}</span>
-            <span className={cls('num mt-0.5 block text-[9.5px] leading-none', floor === f ? 'on-accent-sub' : 'opacity-70')}>{floors[f].length}대</span>
+            <span className={cls('num mt-0.5 block text-[9.5px] leading-none', floor === f ? 'on-accent-sub' : 'opacity-70')}>{floors[f].length}{T(lang, '대', ' ta')}</span>
           </button>
         ))}
       </div>
@@ -624,7 +630,7 @@ function CarMemoryDemo() {
             {car.scratch && <span className="chip chip-bad mt-2">⚠ {T(lang, '기스주의 · Tirnalish xavfi', '기스주의 · Tirnalish xavfi')}</span>}
           </>
         ) : (
-          <p className="t-caption pt-5 text-center text-ink3">{T(lang, '4자리를 입력해 보세요 (예: 4483)', '4 xonani yozib ko‘ring (masalan: 4483)')}</p>
+          <p className="t-caption pt-5 text-center text-ink3">{T(lang, '뒤 4자리를 입력해 보세요 (예: 4483)', 'Oxirgi 4 xonani yozing (masalan: 4483)')}</p>
         )}
       </div>
       <div className="mt-2 flex gap-1.5">
@@ -660,7 +666,7 @@ function MergeDemo() {
             <div className="t-caption text-ink3">{T(lang, '이미 완료된 4483(B5 A04)은 그대로 유지', 'Bajarilgan 4483 (B5 A04) o‘zgarmadi')}</div>
           </>
         ) : (
-          <div className="t-caption text-ink3">{T(lang, '새 카톡을 붙여넣으면 남은 동선만 다시 정렬됩니다.', 'Yangi xabarni qo‘ysangiz, faqat qolgan marshrut qayta tartiblanadi.')}</div>
+          <div className="t-caption text-ink3">{T(lang, '새 카톡 → 남은 동선만 다시 정렬.', 'Yangi xabar → faqat qolgan marshrut qayta tartibda.')}</div>
         )}
       </div>
     </div>
@@ -682,7 +688,7 @@ function OfflineDemo() {
         </button>
       </div>
       <div className="mt-2.5 space-y-1.5">
-        {[ 'B5 A04 4483 · Done', 'Photo before · 2.1 MB', 'Note · 기스주의' ].map((row, i) => (
+        {[ T(lang, 'B5 A04 4483 · 완료', 'B5 A04 4483 · Bajarildi'), T(lang, '사진 (전) · 2.1 MB', 'Rasm (oldin) · 2.1 MB'), T(lang, '메모 · 기스주의', 'Izoh · Tirnalish xavfi') ].map((row, i) => (
           <div key={row} className={cls('flex items-center justify-between rounded-xl border px-2.5 py-2 text-[11.5px] font-semibold', off ? 'border-hairline bg-card text-ink2' : 'border-good/30 bg-goodSoft text-good')}>
             <span className="num truncate">{row}</span>
             <span>{off ? <span className="num text-warn">⏳ {i + 1}</span> : <Check size={13} />}</span>
@@ -725,11 +731,7 @@ function TelegramChatMock() {
       <div className="space-y-2 bg-canvas p-3.5">
         {rows.map((r, i) => (
           <div key={i} className={cls('max-w-[86%] whitespace-pre-line rounded-2xl px-3 py-2 text-[12px] leading-[17px]', r.side === 'in' ? 'ml-auto rounded-br-sm bg-accent text-white' : 'rounded-bl-sm border border-hairline bg-card text-ink')}>
-            {r.side === 'in' ? (lang === 'ko' ? r.ko : r.uz) : (
-              <>
-                <span lang="ko">{lang === 'uz' && r.ko?.includes('Tirnalish') ? r.uz : r.ko}</span>
-              </>
-            )}
+            <span lang={lang === 'ko' ? 'ko' : undefined}>{lang === 'ko' ? r.ko : r.uz}</span>
           </div>
         ))}
         <div className="flex gap-1.5">

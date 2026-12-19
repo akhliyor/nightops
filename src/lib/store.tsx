@@ -144,6 +144,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toastTimer = useRef<number | null>(null);
   const syncingRef = useRef(false);
   const sessionRef = useRef<Session | null>(null);
+  // Bumped on every logout. Any in-flight /api/state or /api/sync response captured
+  // before the bump is ignored, so a slow response can never log the demo back in.
+  const sessionGenRef = useRef(0);
   const authTokenRef = useRef<string | null>(null);
   authTokenRef.current = authToken;
   const stateRef = useRef({ shift, jobs, vehicles, photos, messages, building, workerPos, viewRole, lang, company, buildings });
@@ -171,6 +174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const persistSnap = useCallback(async (over?: Partial<Snapshot>) => {
     const s = sessionRef.current;
     if (!s) return;
+    const gen = sessionGenRef.current;
     const cur = stateRef.current;
     const snap: Snapshot = {
       session: over?.session ?? s,
@@ -187,10 +191,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lastSync: over?.lastSync ?? lastSync,
     };
     try { await kvSet(snapKey(s.id), snap); } catch { /* ignore */ }
+    // If logout happened while the write was in flight, remove the snapshot again.
+    if (gen !== sessionGenRef.current) { try { await kvDel(snapKey(s.id)); } catch { /* ignore */ } }
   }, [lastSync]);
 
-  const applyServerState = useCallback((data: any, opts: { keepRole?: boolean } = {}) => {
+  const applyServerState = useCallback((data: any, opts: { keepRole?: boolean; gen?: number } = {}) => {
     if (!data?.session) return;
+    // Stale response from before a logout → drop it instead of re-hydrating the dead session.
+    if (opts.gen !== undefined && opts.gen !== sessionGenRef.current) return;
+    const genAtApply = sessionGenRef.current;
     const s: Session = data.session;
     sessionRef.current = s;
     setSession(s);
@@ -218,19 +227,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       photos: data.photos ?? [], messages: data.messages ?? [],
       workerPos: cur.workerPos, viewRole: s.role, lastSync: Date.now(),
     };
-    kvSet(snapKey(s.id), snap).catch(() => {});
+    kvSet(snapKey(s.id), snap).then(() => {
+      if (genAtApply !== sessionGenRef.current) kvDel(snapKey(s.id)).catch(() => {});
+    }).catch(() => {});
   }, []);
 
   const refresh = useCallback(async (silent = false) => {
     const s = sessionRef.current;
     if (!s || s.token === 'local') return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const gen = sessionGenRef.current;
     try {
       const db = await getDB();
       const opsPending = await db.count('ops');
       if (silent && opsPending > 0) return;
+      if (gen !== sessionGenRef.current || sessionRef.current?.id !== s.id) return;
       const data = await stateApi(s.token);
-      applyServerState(data, { keepRole: silent });
+      if (gen !== sessionGenRef.current || sessionRef.current?.id !== s.id) return; // logged out mid-flight
+      applyServerState(data, { keepRole: silent, gen });
       await bumpQueue();
     } catch { /* offline: keep snapshot */ }
   }, [applyServerState, bumpQueue]);
@@ -264,6 +278,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!s || s.token === 'local') return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     if (syncingRef.current) { syncAgainRef.current = true; return; }
+    const gen = sessionGenRef.current;
     syncingRef.current = true;
     setSyncing(true);
     try {
@@ -283,19 +298,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await bumpQueue();
       } while ((syncAgainRef.current || (await db.count('ops')) > 0 && rounds === 1) && rounds < 6 && typeof navigator !== 'undefined' && navigator.onLine);
       const remainingOps = await db.count('ops');
+      if (gen !== sessionGenRef.current) return; // logged out while syncing
       if (hadWork && remainingOps === 0 && !syncAgainRef.current) {
         setLastSync(Date.now());
         try {
           const data = await stateApi(s.token);
-          applyServerState(data, { keepRole: true });
+          if (gen === sessionGenRef.current) applyServerState(data, { keepRole: true, gen });
         } catch { /* ignore */ }
       }
-      setLastSync((prev) => prev ?? Date.now());
+      if (gen === sessionGenRef.current) setLastSync((prev) => prev ?? Date.now());
     } catch { /* stay queued */ } finally {
       syncingRef.current = false;
       setSyncing(false);
-      await bumpQueue();
-      if (syncAgainRef.current && typeof navigator !== 'undefined' && navigator.onLine) {
+      if (gen === sessionGenRef.current) await bumpQueue();
+      if (syncAgainRef.current && typeof navigator !== 'undefined' && navigator.onLine && gen === sessionGenRef.current) {
         syncAgainRef.current = false;
         void syncNow();
       }
@@ -456,23 +472,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [applyServerState]);
 
-  const logoutAuth = useCallback(async () => {
-    const tok = authTokenRef.current;
-    if (tok) { try { await authLogoutApi(tok); } catch { /* ignore */ } }
+  /** Synchronous local teardown: invalidates in-flight responses, wipes tokens and resets React state
+   *  so the first tap on Logout / Boshidan boshlash lands on Landing immediately. */
+  const clearLocalSession = useCallback((cur: Session | null) => {
+    sessionGenRef.current += 1;
+    sessionRef.current = null;
+    authTokenRef.current = null;
     try {
+      localStorage.removeItem(K_CURRENT);
       localStorage.removeItem(K_AUTH);
       localStorage.removeItem(K_USER);
     } catch { /* ignore */ }
-    authTokenRef.current = null;
+    setSession(null);
     setAuthToken(null);
     setAuthUser(null);
-    const cur = sessionRef.current;
-    if (cur) { try { localStorage.removeItem(K_CURRENT); await kvDel(snapKey(cur.id)); } catch { /* ignore */ } }
-    sessionRef.current = null;
-    setSession(null);
     setCompany(null); setBuilding(null); setBuildings([]); setShift(null); setJobs([]); setVehicles([]);
     setPhotos([]); setMessages([]); setWorkerPosState(null); setLastSync(null);
+    syncingRef.current = false; syncAgainRef.current = false; setSyncing(false);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    setToast(null);
+    if (cur?.demo) { setQueueCount(0); setPendingPhotos([]); }
   }, []);
+
+  /** Asynchronous cleanup of IndexedDB: every session snapshot, plus demo ops/photos so nothing
+   *  from a demo shift can leak into the next login. */
+  const purgeLocalPersistence = useCallback(async (cur: Session | null) => {
+    try {
+      const db = await getDB();
+      if (cur) await db.delete('kv', snapKey(cur.id));
+      const keys = await db.getAllKeys('kv');
+      for (const k of keys) {
+        if (String(k).startsWith('np.snap.')) await db.delete('kv', k);
+      }
+      if (cur?.demo) {
+        await db.clear('ops');
+        await db.clear('photos');
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const logoutAuth = useCallback(async () => {
+    const tok = authTokenRef.current;
+    const cur = sessionRef.current;
+    clearLocalSession(cur); // sync: UI leaves the app on the first tap
+    await purgeLocalPersistence(cur); // IDB snapshots + demo queue wiped
+    if (tok) { try { await authLogoutApi(tok); } catch { /* ignore */ } }
+  }, [clearLocalSession, purgeLocalPersistence]);
 
   const onboard = useCallback(async (p: OnboardPayload) => {
     const data = await onboardApi({ ...p, auth_token: authTokenRef.current || undefined });
@@ -535,14 +580,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const mergeDispatch = useCallback(async (shiftId: string, text: string, workerSessionId?: string | null): Promise<{ added_count: number; unresolved: string[]; tail_count?: number }> => {
     const s = sessionRef.current;
     if (!s) throw new Error('no session');
+    const gen = sessionGenRef.current;
     const res = await mergeApi(s.token, shiftId, { text, worker_session_id: workerSessionId ?? null });
+    if (gen !== sessionGenRef.current) return { added_count: 0, unresolved: [], tail_count: 0 };
     if (Array.isArray(res?.jobs)) {
       const sorted = [...(res.jobs as Job[])].sort((a, b) => a.route_order - b.route_order);
       setJobs(sorted);
       persistSnap({ jobs: sorted });
     }
     // pull fresh state so messages + vehicles are in step
-    try { const data = await stateApi(s.token); applyServerState(data, { keepRole: true }); } catch { /* local merge already applied */ }
+    try { const data = await stateApi(s.token); applyServerState(data, { keepRole: true, gen }); } catch { /* local merge already applied */ }
     return { added_count: Number(res?.added_count ?? 0), unresolved: res?.unresolved ?? [], tail_count: Number(res?.tail_count ?? 0) };
   }, [applyServerState, persistSnap]);
 
@@ -734,9 +781,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const switchBuilding = useCallback(async (id: string) => {
     const s = sessionRef.current;
     if (!s) return;
+    const gen = sessionGenRef.current;
     try {
       const data = await switchBuildingApi(s.token, id);
-      if (data?.session) applyServerState(data, { keepRole: true });
+      if (gen !== sessionGenRef.current) return;
+      if (data?.session) applyServerState(data, { keepRole: true, gen });
       else await refresh();
       showToast(i18nTranslate(stateRef.current.lang, 'bld.active'));
     } catch { showToast(i18nTranslate(stateRef.current.lang, 'bld.save_error')); }
@@ -745,8 +794,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addBuilding = useCallback(async (name: string, levels: number) => {
     const s = sessionRef.current;
     if (!s) return;
+    const gen = sessionGenRef.current;
     const res = await buildingCreateApi(s.token, { name, levels });
-    if (res?.state) applyServerState(res.state, { keepRole: true });
+    if (gen !== sessionGenRef.current) return;
+    if (res?.state) applyServerState(res.state, { keepRole: true, gen });
     else await refresh();
     showToast(i18nTranslate(stateRef.current.lang, 'bld.created'));
   }, [applyServerState, refresh, showToast]);
@@ -764,8 +815,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const rotateInvite = useCallback(async (): Promise<string | null> => {
     const s = sessionRef.current;
     if (!s) return null;
+    const gen = sessionGenRef.current;
     try {
       const res = await rotateInviteApi(s.token);
+      if (gen !== sessionGenRef.current) return null;
       if (res?.code) {
         const ns = { ...s, invite_code: res.code };
         sessionRef.current = ns;
@@ -810,16 +863,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const leaveAll = useCallback(async () => {
-    try {
-      const cur = sessionRef.current;
-      if (cur) await kvDel(snapKey(cur.id));
-      localStorage.removeItem(K_CURRENT);
-    } catch { /* ignore */ }
-    sessionRef.current = null;
-    setSession(null);
-    setCompany(null); setBuilding(null); setBuildings([]); setShift(null); setJobs([]); setVehicles([]);
-    setPhotos([]); setMessages([]); setWorkerPosState(null); setLastSync(null);
-  }, []);
+    // One clean exit: local tokens + React state first, then IDB purge and auth logout.
+    await logoutAuth();
+  }, [logoutAuth]);
 
   const value = useMemo<AppContextValue>(() => ({
     ready, lang, setLang, session, authToken, authUser, authChecked, company, building, buildings, shift, jobs, vehicles, photos,
