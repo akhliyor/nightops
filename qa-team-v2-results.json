@@ -50,7 +50,7 @@
   {
    "name": "attendance: worker row present in manager Jamoa",
    "ok": true,
-   "detail": "{'id': 'se_b66a2ae78621b9c3e645', 'st': {'chip': 'Keldi', 'name': '작'}}"
+   "detail": "{'id': 'se_<redacted>', 'st': {'chip': 'Keldi', 'name': '작'}}"
   },
   {
    "name": "attendance: Kasallik flips status chip + payroll counts in < 50 ms (server stalled 900 ms)",

@@ -47,6 +47,14 @@ function Shell() {
     return () => window.removeEventListener('np:onboard-new', onNew);
   }, []);
 
+  // Each tab/role starts at the top: the app frame keeps its own scroll container,
+  // so a new screen must not inherit the previous one's offset.
+  useEffect(() => {
+    const el = document.querySelector('[data-testid="main-content"]');
+    if (el) el.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }, [wTab, mTab, viewRole, session?.id]);
+
   if (!ready || !authChecked) {
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-canvas">

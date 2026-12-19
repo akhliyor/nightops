@@ -178,12 +178,12 @@
     {
       "name": "desktop: weekly report URLs wired (xlsx + hwpx)",
       "ok": true,
-      "detail": "/api/reports/weekly.xlsx?token=tk_218352cafe664563cea6f76378"
+      "detail": "/api/reports/weekly.xlsx?token=tk_<redacted>"
     },
     {
       "name": "desktop: monthly report URLs wired (xlsx + hwpx)",
       "ok": true,
-      "detail": "/api/reports/monthly.xlsx?token=tk_218352cafe664563cea6f7637"
+      "detail": "/api/reports/monthly.xlsx?token=tk_<redacted>"
     },
     {
       "name": "desktop: manager NightOps AI responds grounded in live data",

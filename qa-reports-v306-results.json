@@ -75,7 +75,7 @@
   {
    "name": "report HTML Download PDF link points at real .pdf endpoint with lang=uz",
    "ok": true,
-   "detail": "/api/reports/weekly.pdf?token=tk_0852bb889733a553218de42399d3a243b293abd2&week=2026-12-14&lang=uz"
+   "detail": "/api/reports/weekly.pdf?token=tk_<redacted>&week=2026-12-14&lang=uz"
   },
   {
    "name": "ko report: Korean title & labels when lang=ko",
@@ -185,12 +185,12 @@
   {
    "name": "ui 390: TeamTab reports card has Daily/Weekly/Monthly + Excel/HWPX/PDF/Print",
    "ok": true,
-   "detail": "3 | /api/reports/daily.pdf?token=tk_dfcfe366505a04408f231103981720bbc14f3a54&date=20 | /api/reports/daily.html?token=tk_dfcfe366505a04408f231103981720bbc14f3a54&date=2"
+   "detail": "3 | /api/reports/daily.pdf?token=tk_<redacted>&date=20 | /api/reports/daily.html?token=tk_<redacted>&date=2"
   },
   {
    "name": "ui 390: monthly PDF link carries month=2026-12 & lang=uz",
    "ok": true,
-   "detail": "/api/reports/monthly.pdf?token=tk_dfcfe366505a04408f231103981720bbc14f3a54&month=2026-12&lang=uz"
+   "detail": "/api/reports/monthly.pdf?token=tk_<redacted>&month=2026-12&lang=uz"
   },
   {
    "name": "ui 390: report page toolbar shows Back + Download PDF + Print, Uzbek title & breakdown tables",
@@ -215,12 +215,12 @@
   {
    "name": "ui 1440: TeamTab reports card has Daily/Weekly/Monthly + Excel/HWPX/PDF/Print",
    "ok": true,
-   "detail": "3 | /api/reports/daily.pdf?token=tk_dc5ad01500e81e342ba49d5a5e64738ed70fd316&date=20 | /api/reports/daily.html?token=tk_dc5ad01500e81e342ba49d5a5e64738ed70fd316&date=2"
+   "detail": "3 | /api/reports/daily.pdf?token=tk_<redacted>&date=20 | /api/reports/daily.html?token=tk_<redacted>&date=2"
   },
   {
    "name": "ui 1440: monthly PDF link carries month=2026-12 & lang=uz",
    "ok": true,
-   "detail": "/api/reports/monthly.pdf?token=tk_dc5ad01500e81e342ba49d5a5e64738ed70fd316&month=2026-12&lang=uz"
+   "detail": "/api/reports/monthly.pdf?token=tk_<redacted>&month=2026-12&lang=uz"
   },
   {
    "name": "ui 1440: report page toolbar shows Back + Download PDF + Print, Uzbek title & breakdown tables",

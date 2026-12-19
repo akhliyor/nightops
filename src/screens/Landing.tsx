@@ -58,10 +58,10 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
             <BrandMark size={32} tone={scrolled ? 'auto' : 'dark'} sub={T(lang, '지하 세차 현장 OS', 'Yer osti avtoyuvish OS')} />
           </div>
           <nav className="hidden items-center gap-6 text-[13px] font-semibold lg:flex" aria-label={T(lang, '섹션', 'Bo‘limlar')}>
-            <a href="#features" className="nav-link transition">{T(lang, '기능', 'Imkoniyatlar')}</a>
-            <a href="#bots" className="nav-link transition">Telegram</a>
-            <a href="#teams" className="nav-link transition">{T(lang, '팀·건물', 'Jamoalar')}</a>
-            <a href="#preview" className="nav-link transition">Demo</a>
+            <a href="#features" className="nav-link inline-flex min-h-[44px] min-w-[24px] items-center justify-center transition">{T(lang, '기능', 'Imkoniyatlar')}</a>
+            <a href="#bots" className="nav-link inline-flex min-h-[44px] min-w-[24px] items-center justify-center transition">Telegram</a>
+            <a href="#teams" className="nav-link inline-flex min-h-[44px] min-w-[24px] items-center justify-center transition">{T(lang, '팀·건물', 'Jamoalar')}</a>
+            <a href="#preview" className="nav-link inline-flex min-h-[44px] min-w-[24px] items-center justify-center transition">Demo</a>
           </nav>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <LangPill tone={scrolled ? 'auto' : 'light'} />
@@ -108,13 +108,13 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
               )}
             </p>
 
-            <div className="mt-6 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center md:justify-start">
+            <div className="mt-6 flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center md:justify-start">
               <SpringButton
                 type="button"
                 data-testid="landing-demo"
                 onClick={() => onDemo('worker')}
                 reduce={reduce}
-                className={cls('inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-[16px] font-bold', light
+                className={cls('inline-flex min-h-[54px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[15px] font-bold sm:px-6 sm:text-[16px]', light
                   ? 'bg-[#0F172A] text-white shadow-[0_20px_44px_-18px_rgba(15,23,42,.55)] hover:bg-[#1E293B]'
                   : 'bg-white text-[#08121C] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]')}
               >
@@ -126,7 +126,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 onClick={() => onStart('signup')}
                 reduce={reduce}
                 lift={false}
-                className={cls('inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border px-5 text-[13.5px] font-semibold transition', light
+                className={cls('inline-flex min-h-[54px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 text-[13.5px] font-semibold transition', light
                   ? 'border-[#0F172A]/15 bg-white/85 text-[#0F172A] hover:bg-white'
                   : 'border-white/25 bg-white/10 text-white hover:bg-white/15')}
               >
@@ -662,7 +662,7 @@ function BentoMapDemo() {
         ))}
       </div>
       <div className={cls('relative overflow-hidden rounded-[16px] border border-hairline p-3', light ? 'bg-[#E9EFF5]' : 'bg-[#0C121C]')}>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-6">
           {zones.map((z) => (
             <div key={z} className={cls('relative flex h-[74px] flex-col justify-between rounded-[10px] border p-1.5', light ? 'border-[#0284C7]/30 bg-[#E0F2FE]' : 'border-[#38BDF8]/40 bg-[#0E2B3B]')}>
               <span className={cls('text-[13px] font-bold', light ? 'text-[#0369A1]' : 'text-[#7DD3FC]')}>{z}</span>
@@ -671,7 +671,7 @@ function BentoMapDemo() {
                   <span
                     key={j.code}
                     className={cls(
-                      'inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold',
+                      'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[9.5px] font-bold',
                       j.status === 'next'
                         ? (light ? 'bg-accent text-white shadow-[0_0_0_3px_rgba(4,120,87,.22)]' : 'bg-[#10E5A3] text-[#04201F] shadow-[0_0_0_3px_rgba(16,229,163,.28)]')
                         : j.status === 'done'
@@ -679,7 +679,7 @@ function BentoMapDemo() {
                           : (light ? 'border border-hairline bg-white text-ink2' : 'bg-white/10 text-white/80'),
                     )}
                   >
-                    <span>{j.code}</span><span className="truncate">{j.plate}</span>
+                    <span className="shrink-0">{j.code}</span><span>{j.plate}</span>
                   </span>
                 ))}
               </div>

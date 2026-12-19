@@ -247,12 +247,12 @@
   {
    "name": "Manager merge assigns a car to Worker A (assigned_session_id)",
    "ok": true,
-   "detail": "se_a942ee0d25440f75b74d"
+   "detail": "se_<redacted>"
   },
   {
    "name": "Manager merge assigns a car to Worker B",
    "ok": true,
-   "detail": "se_c97601eee2679fbe1bf8"
+   "detail": "se_<redacted>"
   },
   {
    "name": "Manager merge without worker leaves a car unassigned (team pool)",

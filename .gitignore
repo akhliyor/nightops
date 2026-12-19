@@ -8,3 +8,13 @@ scripts/__pycache__
 __pycache__
 tmp-report-check
 tmp-hw
+
+# local secrets — never commit
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# local scratch
+tmp/
+downloads/

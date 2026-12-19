@@ -350,6 +350,9 @@ export function buildSystemPrompt(ctx: AiContext, lang: string, withImage: boole
   const roleRule = ctx.role === 'manager'
     ? 'You are the MANAGER assistant: summarize live worker progress/KPIs, flag slow or stuck cars (in_progress started >20 min, issue, cant_find), draft Korean HQ/resident notices when asked (draft in Korean inside the reply), and compare against the 30-day history.'
     : "You are the WORKER assistant: answer route/car/tag/SOP questions, compare tonight to last week's rotation, guide the next car, and if the worker asks to re-optimize the remaining route from a named pillar, return action {\"type\":\"reroute\",\"floor\":\"B5\",\"pillar\":\"A12\"}.";
+  const hudTruth = ctx.role === 'worker' && ctx.current_job
+    ? `HUD GROUND TRUTH: the worker's "Next car" HUD currently shows current_job = ${ctx.current_job.floor_code} · ${ctx.current_job.pillar_code} ${ctx.current_job.plate || ''} (route_order ${ctx.current_job.route_order}). If asked which car is next ("keyingi mashina qaysi?" / 다음 차량), name THIS car as the current/next car and treat the other queued jobs as coming after it.`
+    : '';
   const photoRule = [
     'You ARE multimodal and you CAN see and read photos the user attaches: car photos (number plate — keep ONLY the last 4 digits, make/model, colour, body size), parking pillar signs (e.g. "B5 · A04" or "A04"), wall/floor maps, KakaoTalk/iMessage dispatch screenshots and paper notes.',
     'NEVER say that you cannot view, open, read or process images, and never mention models, APIs, quotas or Workers AI limits. If an image is attached, just read it.',
@@ -367,6 +370,7 @@ export function buildSystemPrompt(ctx: AiContext, lang: string, withImage: boole
     'Respond with STRICT JSON only, no markdown: {"reply":"<string>","action":null | {"type":"reroute","floor":"B<n>","pillar":"<A-F><nn>"} | {"type":"save_car","vehicle":{...},"car":{...}}}',
     'Use action reroute only when the user explicitly asks to reroute/re-order remaining cars. Use action save_car when a car is identified from a photo or from the user message and the user wants to save it to Car Memory or add it to tonight\'s shift (also when an image is attached and the user gives no instruction — offer the save card).',
     ctx.holidays_note ? `Holiday note: ${ctx.holidays_note}` : '',
+    hudTruth,
     withImage ? 'An image is attached to this message — read it carefully (plate last 4 digits, model, colour, size, pillar/floor signs).' : '',
     `CONTEXT:\n${JSON.stringify({
       role: ctx.role, name: ctx.name, company: ctx.company, building: ctx.building, today: ctx.today,
@@ -435,6 +439,18 @@ const extractAiText = (out: any): string => {
   return '';
 };
 
+/** Next-car question guard: the worker HUD always shows current_job as the next car.
+ *  Small LLMs occasionally jump to a later queued car; rewrite only that mis-grounded reply. */
+export function groundWorkerNextCar(reply: string, ctx: AiContext, userText: string, lang: string): string {
+  if (ctx.role !== 'worker' || !ctx.current_job) return reply;
+  if (!/(keyingi\s+mashina|next\s+car|다음\s*(?:차량|차)|navbatdagi\s+mashina)/i.test(userText)) return reply;
+  const cur = ctx.current_job;
+  const low = reply.toLowerCase();
+  const mentionsCur = (!!cur.plate && reply.includes(cur.plate)) || (!!cur.pillar_code && low.includes(cur.pillar_code.toLowerCase()));
+  if (mentionsCur) return reply;
+  return localAiReply(ctx, userText, lang).reply;
+}
+
 export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lang: string, opts: AiChatOpts = {}): Promise<AiResult> {
   const rrIntent = detectRerouteRequest(message);
   const image = opts.image && opts.image.data ? opts.image : null;
@@ -475,10 +491,11 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
     } catch { /* try next model */ }
     return null;
   };
+  const finish = (r: AiResult): AiResult => ({ ...r, reply: groundWorkerNextCar(r.reply, ctx, userText, lang) });
   const primaryOrder = image ? [tryGemini] : (koreanHeavy ? [tryUpstage, tryGemini] : [tryGemini, tryUpstage]);
   for (const attempt of primaryOrder) {
     const hit = await attempt();
-    if (hit) return hit;
+    if (hit) return finish(hit);
   }
 
   // 2) Workers AI — vision model for image turns (llama-3.2-11b-vision), text model otherwise.
@@ -503,7 +520,7 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
         if (raw && raw.trim().length > 1) {
           const { reply, action } = parseModelOutput(raw, ctx, rrIntent);
           const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
-          return { reply, action: rerouteOk ? action : null, model: 'workers-ai-vision', fallback: false };
+          return finish({ reply, action: rerouteOk ? action : null, model: 'workers-ai-vision', fallback: false });
         }
       } else {
         const model = env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -516,10 +533,10 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
         if (raw && raw.trim().length > 1) {
           const { reply, action } = parseModelOutput(raw, ctx, rrIntent);
           const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
-          return { reply, action: rerouteOk ? action : null, model: 'workers-ai', fallback: false };
+          return finish({ reply, action: rerouteOk ? action : null, model: 'workers-ai', fallback: false });
         }
       }
     } catch { /* fall back below */ }
   }
-  return localAiReply(ctx, userText, lang, opts);
+  return finish(localAiReply(ctx, userText, lang, opts));
 }

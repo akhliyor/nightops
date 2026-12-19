@@ -1,0 +1,526 @@
+{
+ "url": "https://nightops.useclasspilot.com",
+ "mode": "flow",
+ "combo": "820-dark-uz",
+ "timestamp": "2026-12-20 03:06:14",
+ "checks": {
+  "landing: theme + lang applied": {
+   "ok": true,
+   "detail": "{'theme': 'dark', 'lang': None, 'role': None, 'scroll': None, 'winScroll': 0}"
+  },
+  "landing: hero HUD preview Done advances to next car": {
+   "ok": true,
+   "detail": "Keyingi mashina\n1/5\nB5 · B19\n7000\nGrandeur · White\nMashina x"
+  },
+  "landing: marquee strip present (≥8 tags; animates unless reduced motion)": {
+   "ok": true,
+   "detail": "{'anim': 'none', 'dur': '1e-06s', 'w': 1632, 'tags': 36, 'reduce': True}"
+  },
+  "landing: bento 2D map floor switch B5→B4 updates zones": {
+   "ok": true,
+   "detail": "B5\n3 ta\nB4\n3 ta\nB3\n1 ta\nB2\n1 ta\nB1\n1 ta\nA\nB\nC\nC23\n5721\nD\nE\nF\nF69\n4483\nF60\n1120\nM"
+  },
+  "landing: Car Memory lookup 7000 → Grandeur": {
+   "ok": true,
+   "detail": "Grandeur\nWhite\n\nRampa kirishida\n\n4483\n7000\n3824"
+  },
+  "landing: incremental merge demo appends a new car": {
+   "ok": true,
+   "detail": "5층 -> 이거하고 1층 go\n5층 D12 9090 기스주의\nQo‘yish\nBajarilganlar tegmasdan\nYangi xabar → "
+  },
+  "landing: offline queue demo toggles": {
+   "ok": true,
+   "detail": "Oflayn · navbat 1\nSignalni yoqish\nB5 A04 4483 · Ba"
+  },
+  "landing: footer support card names @nightops_uz_bot + t.me link": {
+   "ok": true,
+   "detail": "https://t.me/nightops_uz_bot"
+  },
+  "landing modal footer-about: opens with title + content": {
+   "ok": true,
+   "detail": "('Biz haqimizda', 'Nima qilamiz\\n\\nNightOps — Busan va Koreya kvartira hamda savd')"
+  },
+  "landing modal footer-about: Escape closes": {
+   "ok": true,
+   "detail": ""
+  },
+  "landing modal legal-link-privacy: opens with title + content": {
+   "ok": true,
+   "detail": "('Maxfiylik siyosati', 'Kuchga kirgan sana: 2026-yil 19-dekabr · NightOps\\n\\n1. Qanday')"
+  },
+  "landing modal legal-link-privacy: Escape closes": {
+   "ok": true,
+   "detail": ""
+  },
+  "landing modal legal-link-terms: opens with title + content": {
+   "ok": true,
+   "detail": "('Foydalanish shartlari', 'Kuchga kirgan sana: 2026-yil 19-dekabr · NightOps\\n\\n1. Xizmat')"
+  },
+  "landing modal legal-link-terms: Escape closes": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth: Sign In default (Google/Kakao/Telegram + demo + invite)": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth: invite-code join form opens": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth: join submit enables with a 6-char code + name": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth signup: Worker role default + invite code input visible": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth signup: Manager role hides invite code + persists": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: demo lands on Bugun HUD with pillar + plate": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: 5 tabs in dock": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: timer is running (elapsed increases)": {
+   "ok": true,
+   "detail": "('1', '2')"
+  },
+  "worker: car-size chips rendered": {
+   "ok": true,
+   "detail": "4"
+  },
+  "worker: car-size chip selectable (aria-pressed)": {
+   "ok": true,
+   "detail": "true"
+  },
+  "worker: Car Memory card shown under plate": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: 기스주의 Done opens plate-confirm sheet with same plate": {
+   "ok": true,
+   "detail": "('4483', '4483')"
+  },
+  "worker: cancel keeps job open (0/5)": {
+   "ok": true,
+   "detail": "0 / 5"
+  },
+  "worker: confirm completes → progress 1/5": {
+   "ok": true,
+   "detail": "1 / 5"
+  },
+  "worker: undo bar appears after Done": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: undo restores progress to 0": {
+   "ok": true,
+   "detail": "0 / 5"
+  },
+  "worker: Skip opens reason sheet (≥4 reasons)": {
+   "ok": true,
+   "detail": "4"
+  },
+  "worker: Issue opens sheet (scratch/cantwork/photo)": {
+   "ok": true,
+   "detail": "3"
+  },
+  "worker: Issue scratch marks job & shows undo bar": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: Skip with reason works + undo available": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: before-photo upload accepted (no error)": {
+   "ok": true,
+   "detail": ""
+  },
+  "worker: next-car route hint button present (≥44px)": {
+   "ok": true,
+   "detail": "1"
+  },
+  "worker: next-car hint opens Marshut tab": {
+   "ok": true,
+   "detail": ""
+  },
+  "scroll: tab change resets main scroll to 0": {
+   "ok": true,
+   "detail": "{'theme': 'dark', 'lang': 'uz', 'role': 'worker', 'scroll': 0, 'winScroll': 0}"
+  },
+  "route: 2D map canvas + floor tabs render": {
+   "ok": true,
+   "detail": ""
+  },
+  "route: all 5 floors B1–B5 available": {
+   "ok": true,
+   "detail": "5"
+  },
+  "route: floor switch works (B4 active)": {
+   "ok": true,
+   "detail": ""
+  },
+  "route: zoom in/out/reset controls respond": {
+   "ok": true,
+   "detail": ""
+  },
+  "route: car pins on map": {
+   "ok": true,
+   "detail": "2"
+  },
+  "route: pillar snap sheet opens with preview + apply": {
+   "ok": true,
+   "detail": ""
+  },
+  "route: snap apply closes sheet": {
+   "ok": true,
+   "detail": ""
+  },
+  "route: re-sort from here works (no error)": {
+   "ok": true,
+   "detail": ""
+  },
+  "cars: search field + cards/add": {
+   "ok": true,
+   "detail": ""
+  },
+  "cars: search 4483 filters to a card": {
+   "ok": true,
+   "detail": "1"
+  },
+  "cars: add note sheet validates + saves": {
+   "ok": true,
+   "detail": ""
+  },
+  "cars: add-car editor opens": {
+   "ok": true,
+   "detail": ""
+  },
+  "learn: SOP card + stepper render": {
+   "ok": true,
+   "detail": ""
+  },
+  "learn: Next advances SOP step": {
+   "ok": true,
+   "detail": "('Tayyorgarlik · joy', 'Asboblarni tayyorlash')"
+  },
+  "learn: SOP TTS calls /api/tts": {
+   "ok": true,
+   "detail": "[200]"
+  },
+  "learn: 6 SOP/guide segments": {
+   "ok": true,
+   "detail": "6"
+  },
+  "learn: segment switch changes step content": {
+   "ok": true,
+   "detail": "Kalit · qimmatbaho buyumlar"
+  },
+  "learn: speed-levers segment shows levers": {
+   "ok": true,
+   "detail": "11"
+  },
+  "learn: Phrases segment shows KO phrase cards": {
+   "ok": true,
+   "detail": "15"
+  },
+  "learn: phrase TTS calls /api/tts": {
+   "ok": true,
+   "detail": "[200, 200]"
+  },
+  "learn: phrase copy gives feedback (aria-label copied or toast)": {
+   "ok": true,
+   "detail": ""
+  },
+  "learn: safety segment renders SOP card": {
+   "ok": true,
+   "detail": ""
+  },
+  "me: tab opens at top": {
+   "ok": true,
+   "detail": "{'theme': 'dark', 'lang': 'uz', 'role': 'worker', 'scroll': 0, 'winScroll': 0}"
+  },
+  "me: stats card (me-done) + theme/lang controls": {
+   "ok": true,
+   "detail": ""
+  },
+  "me: theme switch → light": {
+   "ok": true,
+   "detail": ""
+  },
+  "me: theme switch back → dark": {
+   "ok": true,
+   "detail": ""
+  },
+  "me: holiday calendar with .ics / Apple / Google sync": {
+   "ok": true,
+   "detail": "{'txt': 'Bayramdan oldingi tun dam olish hisoblanadi\\n(21:00–03:00)\\n\\nBayram oldi tungi dam kunlari va kelgusi smenalar avtomatik qo‘shiladi.\\n\\nKalendar .ics yuklab olish\\nApple Kalendarga obun', 'google': 6, 'apple': 'webcal://nightops.useclasspilot.com/api/calendar.ics?token=<redacted>"
+  },
+  "me: .ics download link returns valid calendar": {
+   "ok": true,
+   "detail": "(200, 'text/calendar; charset=utf-8')"
+  },
+  "me: role switch opens Manager view": {
+   "ok": true,
+   "detail": ""
+  },
+  "header: role switch back to Worker": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai: ChatGPT-style sheet: empty state + 3 quick prompts + composer": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai: live reply rendered with model": {
+   "ok": true,
+   "detail": "model=gemini:gemini-3.5-flash-lite reply=Keyingi navbatdagi mashina: B5 qavat, A04 ustun, 4"
+  },
+  "ai: reply has copy button (≥44px)": {
+   "ok": true,
+   "detail": "{'x': 139, 'y': 409, 'width': 44, 'height': 44}"
+  },
+  "ai: New Chat clears thread to empty state": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai: Recent Chats drawer lists saved chats": {
+   "ok": true,
+   "detail": "2"
+  },
+  "ai: delete chat calls API 200 and removes row": {
+   "ok": true,
+   "detail": "(200, 2, 1)"
+  },
+  "ai: photo attach shows thumbnail preview with remove + extract": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai: remove photo clears preview": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai: close returns to app": {
+   "ok": true,
+   "detail": ""
+  },
+  "manager: role switch resets scroll to top": {
+   "ok": true,
+   "detail": "{'theme': 'dark', 'lang': 'uz', 'role': 'manager', 'scroll': 0, 'winScroll': 0}"
+  },
+  "manager: 5 manager tabs in dock": {
+   "ok": true,
+   "detail": ""
+  },
+  "dispatch: paste textarea + sample chips visible": {
+   "ok": true,
+   "detail": ""
+  },
+  "dispatch: sample parses into job cards": {
+   "ok": true,
+   "detail": "5"
+  },
+  "dispatch: edit parsed job sheet opens with tag chips": {
+   "ok": true,
+   "detail": "7"
+  },
+  "dispatch: second sample parses (8-car message)": {
+   "ok": true,
+   "detail": "8"
+  },
+  "dispatch: assignment picker present": {
+   "ok": true,
+   "detail": ""
+  },
+  "dispatch: save builds route and lands on Live board": {
+   "ok": true,
+   "detail": "manager"
+  },
+  "scroll: manager tab change resets scroll to top": {
+   "ok": true,
+   "detail": "{'theme': 'dark', 'lang': 'uz', 'role': 'manager', 'scroll': 0, 'winScroll': 0}"
+  },
+  "live: KPI live-done + worker card + messages panel": {
+   "ok": true,
+   "detail": ""
+  },
+  "live: KO quick chip fills composer": {
+   "ok": true,
+   "detail": "기스주의"
+  },
+  "live: send message posts to thread": {
+   "ok": true,
+   "detail": "(0, 1)"
+  },
+  "live: copy daily summary works": {
+   "ok": true,
+   "detail": ""
+  },
+  "dispatch: active shift card + merge panel visible": {
+   "ok": true,
+   "detail": ""
+  },
+  "dispatch merge: sample fills merge textarea": {
+   "ok": true,
+   "detail": "5층 -> 이거하고 1층 go\n5층 D12 9090 기스주의\n1층 C07"
+  },
+  "dispatch merge: appends new cars and shows result": {
+   "ok": true,
+   "detail": "2 ta mashina qoʻshildi"
+  },
+  "buildings: 2D map + floor chips + calibrate button + portfolio": {
+   "ok": true,
+   "detail": ""
+  },
+  "buildings: calibrator opens board": {
+   "ok": true,
+   "detail": ""
+  },
+  "buildings: calibrator saves & closes": {
+   "ok": true,
+   "detail": ""
+  },
+  "buildings: add-building sheet opens": {
+   "ok": true,
+   "detail": ""
+  },
+  "buildings: add-building submit enables with a name": {
+   "ok": true,
+   "detail": ""
+  },
+  "buildings: portfolio building card(s)": {
+   "ok": true,
+   "detail": "1"
+  },
+  "quality: filters + resident notices render": {
+   "ok": true,
+   "detail": ""
+  },
+  "quality: notice car picker lists jobs": {
+   "ok": true,
+   "detail": "11"
+  },
+  "quality: picking a car fills template placeholders": {
+   "ok": true,
+   "detail": "('B5 · A04 · 3824', 'Yuvish tugadi xabarnomasi\\nNusxalash\\n[해운대 두산위브더제니스] 안녕하세요. 입주민 차량 3824 (B5 A04) 출장 세차가 완료되었습니다.\\n\\n• 작업 일시: 2026년')"
+  },
+  "quality: copy notice feedback shown": {
+   "ok": true,
+   "detail": ""
+  },
+  "team: opens at top": {
+   "ok": true,
+   "detail": "{'theme': 'dark', 'lang': 'uz', 'role': 'manager', 'scroll': 0, 'winScroll': 0}"
+  },
+  "team: invite code (XXX-XXX) + setup checklist + affiliate card": {
+   "ok": true,
+   "detail": "ZEN-AF7"
+  },
+  "team: copy invite code feedback": {
+   "ok": true,
+   "detail": ""
+  },
+  "team: reports card with daily/weekly/monthly + 4 export links": {
+   "ok": true,
+   "detail": ""
+  },
+  "team reports: daily export links have token + period": {
+   "ok": true,
+   "detail": "/api/reports/daily.xlsx?token=<redacted>"
+  },
+  "team reports: weekly export links have token + period": {
+   "ok": true,
+   "detail": "/api/reports/weekly.xlsx?token=<redacted>"
+  },
+  "team reports: monthly export links have token + period": {
+   "ok": true,
+   "detail": "/api/reports/monthly.xlsx?token=<redacted>"
+  },
+  "team reports: daily xlsx link returns 200 with file": {
+   "ok": true,
+   "detail": "200 application/vnd.openxmlformats-officedoc bytes>400"
+  },
+  "team reports: daily hwpx link returns 200 with file": {
+   "ok": true,
+   "detail": "200 application/hwp+zip bytes>400"
+  },
+  "team reports: daily pdf link returns 200 with file": {
+   "ok": true,
+   "detail": "200 application/pdf bytes>400"
+  },
+  "team reports: daily print link returns 200 with file": {
+   "ok": true,
+   "detail": "200 text/html; charset=utf-8 bytes>400"
+  },
+  "team: KPI cards or table render": {
+   "ok": true,
+   "detail": ""
+  },
+  "team: attendance buttons present (Keldi / Kasallik / Kelmadi)": {
+   "ok": true,
+   "detail": "3"
+  },
+  "team: marking absent updates payroll deduction (optimistic)": {
+   "ok": true,
+   "detail": ""
+  },
+  "team: payroll renders (mobile cards or desktop table)": {
+   "ok": true,
+   "detail": "(1, 1)"
+  },
+  "team: Korean holiday calendar with .ics / Google sync": {
+   "ok": true,
+   "detail": "Bayramdan oldingi tun dam olish hisoblanadi\n(21:00–03:00)\n\nBayram oldi tungi dam"
+  },
+  "settings: sheet opens with account + logout": {
+   "ok": true,
+   "detail": ""
+  },
+  "settings: logout leaves the app (Landing or Auth screen)": {
+   "ok": true,
+   "detail": "(0, 1)"
+  },
+  "settings: logout clears session storage": {
+   "ok": true,
+   "detail": ""
+  }
+ },
+ "errors": [],
+ "shots": [
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-footer.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-auth-invite.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-auth-signup.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-scratch-confirm.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-skip-sheet.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-pillar-snap.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-cars-editor.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-me-light.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-me-holidays.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-ai-empty.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-ai-reply.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-ai-drawer.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-ai-photo.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-dispatch-parsed.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-live-composer.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-dispatch-merge.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-calibrator.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-team-payroll.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-team-holidays.png",
+  "/workspace/downloads/qa-overnight/820-dark-uz/820-settings.png"
+ ],
+ "summary": {
+  "passed": 122,
+  "failed": 0,
+  "total": 122,
+  "errors": 0,
+  "tts_calls": 2
+ }
+}

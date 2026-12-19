@@ -98,10 +98,10 @@ export function CarEditor({ open, onClose, vehicle, defaultPlate, onSaved }: {
                 type="button"
                 data-testid={`car-size-${s.key}`}
                 onClick={() => setSizeClass(s.key)}
-                className={cls('rounded-[13px] border px-1.5 py-2 text-center text-[11px] font-bold leading-tight', sizeClass === s.key ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2')}
+                className={cls('rounded-[13px] border px-1.5 py-2 text-center text-[11px] font-bold leading-tight', sizeClass === s.key ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink')}
               >
                 <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
-                <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>
+                <span className={cls('block text-[9.5px] font-bold', sizeClass === s.key ? '' : 'text-ink2')}>{s.range}</span>
               </button>
             ))}
           </div>

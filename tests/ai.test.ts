@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSystemPrompt, localAiReply, parseAction, type AiContext } from '../worker/src/ai';
+import { buildSystemPrompt, groundWorkerNextCar, localAiReply, parseAction, type AiContext } from '../worker/src/ai';
 import { parseAiImage, aiConversationTitle } from '../worker/src/index';
 
 const ctx = (): AiContext => ({
@@ -64,5 +64,21 @@ describe('NightOps AI — multimodal car photo → Car Memory / shift action', (
     expect(aiConversationTitle('', true, 'ko')).toBe('사진으로 차량 찾기');
     expect(aiConversationTitle('   ', true, 'uz')).toBe('Rasm bilan mashina topish');
     expect(aiConversationTitle('a'.repeat(200), false, 'ko').length).toBe(60);
+  });
+
+  it('next-car answers stay grounded in the HUD current_job, not a later queued car', () => {
+    const c = ctx();
+    c.jobs = [c.jobs[0], { ...c.jobs[0], id: 'j2', pillar_code: 'B19', plate: '7000', route_order: 2, tags: [] }];
+    const sys = buildSystemPrompt(c, 'uz', false);
+    expect(sys).toMatch(/HUD GROUND TRUTH/);
+    expect(sys).toMatch(/B5 · A04 4483/);
+    const wrong = 'Keyingi navbatdagi mashina: B5, B19 ustun, 7000 raqamli Grandeur.';
+    const fixed = groundWorkerNextCar(wrong, c, 'Keyingi mashina qaysi?', 'uz');
+    expect(fixed).toContain('4483');
+    expect(fixed).toMatch(/A04/);
+    const good = 'Hozirgi mashina: B5 · A04 4483 (BMW 5), keyingi B5 · B19 7000.';
+    expect(groundWorkerNextCar(good, c, 'Keyingi mashina qaysi?', 'uz')).toBe(good);
+    // non-next questions are left untouched
+    expect(groundWorkerNextCar(wrong, c, 'Bugun nechta mashina qoldi?', 'uz')).toBe(wrong);
   });
 });

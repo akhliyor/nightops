@@ -439,7 +439,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           </div>
 
           {next ? (
-            <button className="relative mt-3.5 flex w-full items-center justify-between gap-2 border-t border-hairline pt-3 text-left text-[12px] text-ink2" data-allow-wrap="true" onClick={onOpenRoute}>
+            <button data-testid="today-see-route" className="relative mt-3.5 flex min-h-[44px] w-full items-center justify-between gap-2 border-t border-hairline pt-3 text-left text-[12px] text-ink2" data-allow-wrap="true" onClick={onOpenRoute}>
               <span className="min-w-0 flex-1 text-left leading-snug">
                 {next.floor_code !== current.floor_code
                   ? t('today.next_hint_floor_change', { floor: next.floor_code })

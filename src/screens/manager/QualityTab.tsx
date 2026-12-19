@@ -38,10 +38,12 @@ export function QualityTab() {
   }, [jobs]);
 
   const noticeJob: Job | null = jobs.find((j) => j.id === noticeJobId) || null;
+  // With no car picked yet the notice stays a clean fill-in template (Korean brackets)
+  // instead of a row of broken-looking em dashes.
   const noticeVars = {
-    plate: noticeJob?.plate || '—',
-    floor: noticeJob?.floor_code || '—',
-    pillar: noticeJob?.pillar_code || '—',
+    plate: noticeJob?.plate || '[차량번호]',
+    floor: noticeJob?.floor_code || '[층]',
+    pillar: noticeJob?.pillar_code || '[기둥]',
     building: building?.name_ko || building?.name || '',
     date: noticeDateNow(),
   };

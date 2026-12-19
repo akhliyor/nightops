@@ -66,7 +66,7 @@ export function Calibrator({ building, onClose }: { building: BuildingMap; onClo
             <div className="text-[12px] font-semibold text-route">{t('bld.calibrating')}</div>
             <h2 className="text-xl font-bold">{building.name_ko || building.name}</h2>
           </div>
-          <button className="btn-quiet" onClick={onClose}>{t('common.close')}</button>
+          <button className="btn-quiet" onClick={onClose} data-testid="calibrator-close">{t('common.close')}</button>
         </div>
 
         <div className="flex gap-2 mb-3 overflow-x-auto no-scrollbar">
@@ -101,14 +101,16 @@ export function Calibrator({ building, onClose }: { building: BuildingMap; onClo
               style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%`, touchAction: 'none' }}
               onPointerDown={(e) => onPointerDown(e, z, 'move')}
             >
-              <span className="m-1.5 px-2 py-0.5 rounded-lg bg-card/85 text-sm font-bold text-ink pointer-events-none">{z.code}</span>
-              <span className="absolute bottom-1 left-2 text-[10px] font-semibold text-ink/70 pointer-events-none">{z.pillar_start}–{z.pillar_end}</span>
+              <span className="m-1.5 px-2 py-0.5 rounded-lg bg-[#0d141d]/85 text-sm font-bold text-white pointer-events-none">{z.code}</span>
+              <span className="absolute bottom-1 left-2 text-[10px] font-semibold text-white/80 pointer-events-none">{z.pillar_start}–{z.pillar_end}</span>
               <div
                 role="button"
-                className="absolute -right-2 -bottom-2 h-8 w-8 rounded-full border-2 border-canvas bg-accent cursor-nwse-resize"
+                className="absolute -right-3 -bottom-3 grid h-11 w-11 cursor-nwse-resize place-items-center"
                 onPointerDown={(e) => onPointerDown(e, z, 'resize')}
                 aria-label={lang === 'ko' ? `${z.code} 구역 크기 조절` : `${z.code} zonasini o‘lchash`}
-              />
+              >
+                <span className="block h-8 w-8 rounded-full border-2 border-canvas bg-accent pointer-events-none" aria-hidden />
+              </div>
             </div>
           ))}
         </div>

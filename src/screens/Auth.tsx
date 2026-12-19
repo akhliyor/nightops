@@ -291,9 +291,9 @@ export function Auth({ onBack }: { onBack: () => void }) {
               <ShieldCheck size={12} className="mt-0.5 shrink-0" /> {t('auth.terms')}
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-[11.5px] font-bold">
-              <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap inline-flex min-h-[44px] items-center text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+              <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
               <span className="text-ink3">·</span>
-              <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap inline-flex min-h-[44px] items-center text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+              <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
             </div>
           </div>
         </div>
