@@ -99,11 +99,13 @@ export function AiAssistant() {
 
   useEffect(() => {
     if (!storageKey) return;
+    // Server D1 history is the source of truth; only offline-local sessions rehydrate from sessionStorage.
+    if (session?.token !== 'local') { setMessages([]); return; }
     try {
       const raw = sessionStorage.getItem(`${storageKey}.${conversationId || 'new'}`);
       setMessages(raw ? JSON.parse(raw) : []);
     } catch { setMessages([]); }
-  }, [storageKey, conversationId]);
+  }, [storageKey, conversationId, session?.token]);
 
   useEffect(() => {
     if (!storageKey) return;
@@ -131,6 +133,7 @@ export function AiAssistant() {
     : [t('ai.q_next'), t('ai.q_remaining'), t('ai.q_lastweek'), t('ai.q_reroute')]), [isManager, t]);
 
   const newChat = () => {
+    try { if (storageKey) sessionStorage.removeItem(`${storageKey}.new`); } catch { /* ignore */ }
     setConversationId(null);
     setMessages([]);
     setExtract(null);
@@ -240,9 +243,12 @@ export function AiAssistant() {
         c.note_original || '', m.action.vehicle?.model ? `= ${m.action.vehicle.model}` : (c.model_text ? `= ${c.model_text}` : ''),
       ].filter(Boolean).join(' ');
       const res = await mergeDispatch(shift.id, line, null);
-      if (res.added_count > 0 || res.added_count === 0) {
+      if (res.added_count > 0) {
         patchMsg(m.id, { actionState: { addedShift: true, busy: null } });
         showToast(t('ai.add_shift_done'));
+      } else {
+        patchMsg(m.id, { actionState: { busy: null } });
+        showToast(t('merge.none'));
       }
     } catch (e: any) {
       patchMsg(m.id, { actionState: { busy: null } });
@@ -600,7 +606,7 @@ export function AiAssistant() {
             />
             <button
               type="button"
-              className="btn-primary !min-h-[44px] !w-auto shrink-0 !px-3.5 text-[13.5px]"
+              className="btn-primary !min-h-[44px] !w-auto shrink-0 !min-w-[44px] !px-3.5 text-[13.5px]"
               data-testid="ai-send"
               aria-label={t('ai.send')}
               onClick={() => void send()}

@@ -1,0 +1,214 @@
+{
+ "statuses": {
+  "D-01": {
+   "status": "PASS",
+   "reason": "DESIGN.md declared before UI polish and validated",
+   "proof": "DESIGN.md (6 sections, tokens, blur budget, icon scale); `unprompted validate-design DESIGN.md` -> PASS"
+  },
+  "D-02": {
+   "status": "PASS",
+   "reason": "Every colour has a token role; single accent; no gradient-clipped text",
+   "proof": "src/styles.css --c-* tokens (night/light); DESIGN.md §2; live gradientText=0 (qa-v304-live.json)"
+  },
+  "D-04": {
+   "status": "PASS",
+   "reason": "Display tracking/leading defined; body measure bounded",
+   "proof": "DESIGN.md §3 (.t-display 32/38 -0.03em, .num -0.04..-0.05em; max-w-[520px] body measure)"
+  },
+  "D-06": {
+   "status": "PASS",
+   "reason": "3-surface blur budget documented; surfaces neutral; <=2 shadows",
+   "proof": "DESIGN.md §4 Blur Budget (header glassbar, dock, sheet); Landing backdrop-blur count 0; --shadow-pill/lift only"
+  },
+  "D-07": {
+   "status": "PASS",
+   "reason": "Radius scale documented with outer=inner+padding",
+   "proof": "DESIGN.md §4 (22/13/16/12/14/26/19); tailwind.config borderRadius tokens"
+  },
+  "D-08": {
+   "status": "PASS",
+   "reason": "No stock imagery, fake people or fabricated avatars; only brand glyphs, icons and user photos",
+   "proof": "grep src: no stock/unsplash URLs; worker initials are deterministic, not photos; Quality proof photos are user uploads with lazy+aspect"
+  },
+  "D-10": {
+   "status": "PASS",
+   "reason": "Density chosen and held (High-Density Operational with 44px targets)",
+   "proof": "DESIGN.md §1/§4; 390/1440 screenshots in downloads/nightops-v304-audit"
+  },
+  "D-12": {
+   "status": "PASS",
+   "reason": "Ownable element: floor pillar map + giant B5·A04/plate HUD + 3-stack beacon mark",
+   "proof": "screenshots v304-worker-today-390-dark.png, v304-worker-route-390-dark.png; public/icons/favicon-source.svg"
+  },
+  "S-01": {
+   "status": "PASS",
+   "reason": "Each screen has one focal point (Today plate 66px; Landing hero HUD)",
+   "proof": "v304-worker-today-390-dark.png; v304-landing-1440-dark.png"
+  },
+  "S-04": {
+   "status": "PASS",
+   "reason": "Section padding varies with weight (pt-12 / md:pt-16, bento grid, tag strip)",
+   "proof": "src/screens/Landing.tsx sections #features/#bots/#teams; screenshots"
+  },
+  "S-05": {
+   "status": "PASS",
+   "reason": "Shared max-w-6xl / px-5 sm:px-6 grid; optical alignment",
+   "proof": "Landing.tsx; audit_modes 1440/390 screenshots"
+  },
+  "S-06": {
+   "status": "PASS",
+   "reason": "DOM, visual and keyboard order match; single h1",
+   "proof": "qa-v304-live.json keyboardLanding order = DOM order; h1Count=1 on landing & app tabs"
+  },
+  "S-07": {
+   "status": "PASS",
+   "reason": "Container sizes match data density (compact HUD cards, full-width tables in scroll containers)",
+   "proof": "TeamTab tables min-w-[min(640px,100%)] in -mx-2 overflow-x-auto; v304-manager-team-1440-dark.png"
+  },
+  "S-08": {
+   "status": "PASS",
+   "reason": "Tabular numerals + right-aligned numerics + explicit units",
+   "proof": "styles.css .num/.tabular; TeamTab th text-right; i18n units 분/대/ta"
+  },
+  "S-09": {
+   "status": "PASS",
+   "reason": "Narrow layouts stack/wrap; tables bound-scroll; nothing clipped",
+   "proof": "overflow=0 at 320/390/768/1440/1920; TeamTab overflow-x-auto; LearnTab dots wrap"
+  },
+  "S-10": {
+   "status": "PASS",
+   "reason": "No horizontal overflow 320–1920",
+   "proof": "qa-v304-live.json overflow: 320/768/1440/1920 sw==iw; audit_modes 60 scans overflow_screens=[]"
+  },
+  "S-11": {
+   "status": "PASS",
+   "reason": "z-index layering sane; overlays never clip (AI FAB 60, sheet/dock layers; toast)",
+   "proof": "AiAssistant.tsx z-[60]; Sheet in ui.tsx; screenshots ai-car-action + toast"
+  },
+  "S-12": {
+   "status": "PASS",
+   "reason": "Empty/loading/error/disabled states present; N/A: none",
+   "proof": "qa-v304-live.json: ai thinking spinner, disabled save/add after action, toast errors, empty history; audit_modes has no empty views"
+  },
+  "W-02": {
+   "status": "PASS",
+   "reason": "No invented metrics/testimonials; example invite code labelled as example",
+   "proof": "Landing.tsx caption '6자리 초대 코드 예시'; stats shown as plain numbers"
+  },
+  "W-03": {
+   "status": "PASS",
+   "reason": "CTAs are verb + object + outcome",
+   "proof": "i18n: '1탭 데모 시작', '무료로 시작하기', '근무조에 추가 및 배정'"
+  },
+  "W-07": {
+   "status": "PASS",
+   "reason": "Errors say what happened and next step",
+   "proof": "i18n ai.error / auth.error; extract_failed; toast copy"
+  },
+  "W-08": {
+   "status": "PASS",
+   "reason": "Empty states say what is empty + next action",
+   "proof": "ui.tsx Empty default icon+copy; i18n q.no_photos_sub, ai.no_chats, cars empty copy; screenshots"
+  },
+  "W-09": {
+   "status": "PASS",
+   "reason": "KO/UZ key parity, no hardcoded L/R, no idioms breaking translation",
+   "proof": "tests/v2.test.ts i18n parity test passes (65 tests); messages.ts"
+  },
+  "W-10": {
+   "status": "PASS",
+   "reason": "Sentence-case voice, no exclamation hype, no emoji in UI",
+   "proof": "qa-v304-live.json emojiNodes=[] on landing; copy edits in messages.ts"
+  },
+  "A-01": {
+   "status": "PASS",
+   "reason": "Contrast >=4.5 body / >=3 UI verified live incl. day/night",
+   "proof": "audit_modes: 60 scans contrast_failures=0 (tmp-a1440.json, tmp-a390.json); DESIGN.md pair table"
+  },
+  "A-07": {
+   "status": "PASS",
+   "reason": "State never color-only: aria-pressed + icon/text/border shifts; links underlined",
+   "proof": "segmented/chips aria-pressed; CrossfadeIcon check; Legal links underline"
+  },
+  "A-08": {
+   "status": "PASS",
+   "reason": "Touch targets >=44 and mobile inputs >=16px",
+   "proof": "qa-v304-live.json badCount=0 landing + all tabs + AI sheet; .field 16px; input-font offenders 0"
+  },
+  "A-10": {
+   "status": "PASS",
+   "reason": "No video; TTS audio is a read-aloud of visible on-screen step text and user-initiated",
+   "proof": "LearnTab.tsx sop-tts button plays deepTtsApi over visible step text; no <video>; no autoplay"
+  },
+  "A-12": {
+   "status": "PASS",
+   "reason": "Content reflows at 200% zoom / 320px without clipping or horizontal scroll",
+   "proof": "overflow 320 sw=iw=320 landing+worker; v304-landing-320-dark.png; rem/fluid layout"
+  },
+  "M-04": {
+   "status": "PASS",
+   "reason": "Images reserve dimensions; CLS measured on demo swap only",
+   "proof": "img width/height in Auth/Quality/AiAssistant; CLS worker 0.16 / manager 0.11 (qa-v304-live.json) from initial state swap, 0 asset shift"
+  },
+  "M-06": {
+   "status": "PASS",
+   "reason": "Assets within DESIGN budget; images lazy; unused 1024px logo removed",
+   "proof": "DESIGN.md budgets; QualityTab loading=lazy; git rm nightops-logo-1024.png; build output"
+  },
+  "M-08": {
+   "status": "PASS",
+   "reason": "No background animation loops; single Spinner only while in-flight; reduced-motion kills all",
+   "proof": "styles.css prefers-reduced-motion @media; audit D-11 pass; Spinner used only during busy"
+  },
+  "M-09": {
+   "status": "PASS",
+   "reason": "One dominant motion idea per view (riseIn entrance + single Spinner)",
+   "proof": "audit D-11 pass; no marquee/pulse; Map2D worker dot only for live GPS"
+  },
+  "M-10": {
+   "status": "PASS",
+   "reason": "Within JS/CSS budget: 213KB gz JS (<=320), 92KB gz CSS incl. font ranges (<=100)",
+   "proof": "vite build output; DESIGN.md Performance budget"
+  },
+  "E-02": {
+   "status": "PASS",
+   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440",
+   "proof": "downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
+  },
+  "E-03": {
+   "status": "PASS",
+   "reason": "Contrast proof incl. hover/focus/disabled pairs",
+   "proof": "DESIGN.md §2 pairs + tmp-a1440.json/tmp-a390.json (0 failures); accent-fg utility for on-accent states"
+  },
+  "E-04": {
+   "status": "PASS",
+   "reason": "Keyboard tab order + focus ring screenshot",
+   "proof": "qa-v304-live.json keyboardLanding (lang-ko..hero-kakao, outline solid 2px rgb(16,229,163)); v304-focus-landing.png"
+  },
+  "E-05": {
+   "status": "PASS",
+   "reason": "Horizontal overflow checked at narrowest width (320)",
+   "proof": "qa-v304-live.json overflow.320: landing/workerToday/workerRoute sw=320=iw; audit_modes"
+  },
+  "E-06": {
+   "status": "PASS",
+   "reason": "State proofs: loading/thinking, disabled, error, empty, toast, action done",
+   "proof": "qa-v304-live.json aiText/aiActions/aiHistory/aiNewChatCleared; v304-ai-*.png screenshots"
+  },
+  "E-07": {
+   "status": "PASS",
+   "reason": "Console clean on all live passes",
+   "proof": "qa-v304-live.json errors=[]; audit_modes 60 scans errors=0"
+  },
+  "E-08": {
+   "status": "PASS",
+   "reason": "Layout stability checked",
+   "proof": "qa-v304-live.json clsWorker=0.16 clsManager=0.11 (demo content swap); images reserve width/height"
+  },
+  "A-02": {
+   "status": "PASS",
+   "reason": "Every control is a native button/a/input/select; tab order recorded and operable with Enter/Space",
+   "proof": "qa-v304-live.json keyboardLanding (8 steps record) + focus ring solid 2px accent; native controls throughout src/"
+  }
+ }
+}

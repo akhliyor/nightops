@@ -1,15 +1,16 @@
 import React from 'react';
 import { cls } from '../lib/utils';
 
+/** 600/700-weight shades so white initials/selected text stay ≥ 4.5:1 on every swatch (WCAG AA). */
 const COLORS = [
-  { bg: '#0E7490', soft: 'rgba(14,116,144,0.14)', fg: '#0E7490' },
-  { bg: '#7C3AED', soft: 'rgba(124,58,237,0.14)', fg: '#7C3AED' },
-  { bg: '#DB2777', soft: 'rgba(219,39,119,0.14)', fg: '#DB2777' },
-  { bg: '#EA580C', soft: 'rgba(234,88,12,0.15)', fg: '#EA580C' },
-  { bg: '#2563EB', soft: 'rgba(37,99,235,0.14)', fg: '#2563EB' },
-  { bg: '#059669', soft: 'rgba(5,150,105,0.15)', fg: '#059669' },
-  { bg: '#9333EA', soft: 'rgba(147,51,234,0.14)', fg: '#9333EA' },
-  { bg: '#B45309', soft: 'rgba(180,83,9,0.15)', fg: '#B45309' },
+  { bg: '#0E7490', soft: 'rgba(14,116,144,0.16)' },
+  { bg: '#7C3AED', soft: 'rgba(124,58,237,0.16)' },
+  { bg: '#BE185D', soft: 'rgba(190,24,93,0.16)' },
+  { bg: '#C2410C', soft: 'rgba(194,65,12,0.16)' },
+  { bg: '#2563EB', soft: 'rgba(37,99,235,0.16)' },
+  { bg: '#047857', soft: 'rgba(4,120,87,0.16)' },
+  { bg: '#9333EA', soft: 'rgba(147,51,234,0.16)' },
+  { bg: '#B45309', soft: 'rgba(180,83,9,0.16)' },
 ];
 
 export function workerColor(seed: string | null | undefined, name?: string | null) {
@@ -58,19 +59,19 @@ export function WorkerPickChip({ name, seed, selected, onClick, testid, sub }: {
       data-allow-wrap="true"
       onClick={onClick}
       className={cls(
-        'tap inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-bold transition',
+        'tap inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-bold transition',
         selected ? 'border-transparent text-white shadow-pill' : 'border-hairline bg-card text-ink',
       )}
       style={selected ? { background: c.bg } : undefined}
     >
       <span
         className={cls('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[9.5px] font-bold')}
-        style={selected ? { background: 'rgba(255,255,255,.25)', color: '#fff' } : { background: c.soft, color: c.fg }}
+        style={selected ? { background: 'rgba(255,255,255,.22)', color: '#fff' } : { background: c.soft, color: 'rgb(var(--c-ink))' }}
       >
         {workerInitial(name)}
       </span>
       <span className="max-w-[110px] truncate">{name}</span>
-      {sub ? <span className="text-[10px] font-bold opacity-75">{sub}</span> : null}
+      {sub ? <span className={cls('text-[10px] font-semibold', selected ? 'text-white' : 'text-ink2')}>{sub}</span> : null}
     </button>
   );
 }

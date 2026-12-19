@@ -65,7 +65,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
               type="button"
               data-testid="landing-signin"
               onClick={() => onStart('signin')}
-              className="nav-cta tap inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold shadow-pill sm:h-10 sm:px-4 sm:text-[13px]"
+              className="nav-cta tap inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold shadow-pill sm:px-4 sm:text-[13px]"
             >
               {T(lang, '로그인', 'Kirish')}
             </button>
@@ -139,7 +139,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                   type="button"
                   data-testid={`hero-${s.key}`}
                   onClick={() => onStart('signin')}
-                  className={cls('tap inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-semibold transition', light
+                  className={cls('tap inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-semibold transition', light
                     ? 'border-[#0F172A]/12 bg-white/85 text-[#0F172A] shadow-[0_4px_14px_-8px_rgba(15,23,42,.35)] hover:bg-white'
                     : 'border-white/20 bg-white/10 text-white hover:bg-white/15')}
                 >
@@ -336,7 +336,7 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 <Command size={16} /> {T(lang, '팀장님 데모', 'Menejer demo')}
               </button>
             </div>
-            <button type="button" onClick={() => onStart('signin')} className={cls('relative mt-4 text-[13px] font-semibold underline underline-offset-4', light ? 'text-accent' : 'text-[#E0F2FE]')}>
+            <button type="button" onClick={() => onStart('signin')} className={cls('tap-text relative mt-4 text-[13px] font-semibold underline underline-offset-4', light ? 'text-accent' : 'text-[#E0F2FE]')}>
               {T(lang, 'Google · KakaoTalk · Telegram으로 로그인', 'Google · KakaoTalk · Telegram bilan kirish')}
             </button>
           </div>
@@ -370,9 +370,9 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
             <div>
               <p className="t-micro text-ink3">{T(lang, '시작하기', 'Boshlash')}</p>
               <div className="mt-2 flex flex-col items-start gap-2 text-ink2">
-                <button type="button" onClick={() => onStart('signup')} className="tap">{T(lang, '무료 시작', 'Bepul boshlash')}</button>
-                <button type="button" onClick={() => onStart('signin')} className="tap">{T(lang, '로그인', 'Kirish')}</button>
-                <button type="button" onClick={() => onDemo('manager')} className="tap">{T(lang, '팀장님 데모', 'Menejer demo')}</button>
+                <button type="button" onClick={() => onStart('signup')} className="tap-text">{T(lang, '무료 시작', 'Bepul boshlash')}</button>
+                <button type="button" onClick={() => onStart('signin')} className="tap-text">{T(lang, '로그인', 'Kirish')}</button>
+                <button type="button" onClick={() => onDemo('manager')} className="tap-text">{T(lang, '팀장님 데모', 'Menejer demo')}</button>
               </div>
             </div>
             <div>
@@ -381,17 +381,17 @@ export function Landing({ onStart, onDemo }: { onStart: (mode: 'signin' | 'signu
                 <span>{T(lang, '번호판은 뒤 4자리만 저장', 'Raqamning oxirgi 4 xonasi saqlanadi')}</span>
                 <span>{T(lang, '사진은 비공개 저장', 'Rasmlar yopiq saqlanadi')}</span>
                 <span>{T(lang, '데모는 체험마다 새로 시작', 'Demo har safar boshidan boshlanadi')}</span>
-                <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
-                <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+                <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap-text text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+                <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap-text text-left font-semibold text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
               </div>
             </div>
           </div>
         </div>
         <div className="border-t border-hairline px-5 py-4 text-center text-[11.5px] text-ink3">
           © 2026 NightOps · {T(lang, '한국어 · O‘zbekcha', 'Koreyscha · O‘zbekcha')} ·{' '}
-          <button type="button" onClick={() => setLegal('privacy')} className="tap underline underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+          <button type="button" onClick={() => setLegal('privacy')} className="tap-text underline underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
           {' · '}
-          <button type="button" onClick={() => setLegal('terms')} className="tap underline underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+          <button type="button" onClick={() => setLegal('terms')} className="tap-text underline underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
         </div>
       </footer>
       <LegalSheet kind={legal} onClose={() => setLegal(null)} />
@@ -500,7 +500,7 @@ function HeroHudPreview() {
                 const i = PREVIEW_CARS.findIndex((c) => c.floor === f);
                 if (i >= 0) setIdx(i);
               }}
-              className={cls('tap rounded-xl border px-1 py-1.5 text-center', f === car.floor
+              className={cls('tap min-h-[44px] rounded-xl border px-1 py-1.5 text-center', f === car.floor
                 ? (light ? 'border-accent bg-accentSoft text-accent' : 'border-[#10E5A3] bg-[#10E5A3]/20 text-[#7DD3FC]')
                 : (light ? 'border-hairline bg-white text-ink2' : 'border-white/10 bg-white/5 text-white/55'))}
             >
@@ -549,7 +549,7 @@ function BentoMapDemo() {
             type="button"
             data-testid={`bento-floor-${f}`}
             onClick={() => setFloor(f)}
-            className={cls('tap min-w-[52px] shrink-0 rounded-[13px] border px-2.5 py-1.5 text-center', floor === f ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink')}
+            className={cls('tap min-h-[44px] min-w-[52px] shrink-0 rounded-[13px] border px-2.5 py-1.5 text-center', floor === f ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink')}
           >
             <span className="num block text-[13px] font-bold leading-none">{f}</span>
             <span className={cls('num mt-0.5 block text-[9.5px] leading-none', floor === f ? 'on-accent-sub' : 'opacity-70')}>{floors[f].length}{T(lang, '대', ' ta')}</span>
@@ -626,7 +626,7 @@ function CarMemoryDemo() {
       </div>
       <div className="mt-2 flex gap-1.5">
         {['4483', '7000', '3824'].map((p) => (
-          <button key={p} type="button" onClick={() => setQ(p)} className="chip chip-grey tap">{p}</button>
+          <button key={p} type="button" onClick={() => setQ(p)} className="chip chip-grey tap min-h-[44px] px-3">{p}</button>
         ))}
       </div>
     </div>
@@ -644,7 +644,7 @@ function MergeDemo() {
         {step === 0 && <div className="text-ink3">…</div>}
       </div>
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" data-testid="bento-merge-next" onClick={() => setStep((s) => Math.min(lines.length, s + 1))} className="btn-ghost">
+        <button type="button" data-testid="bento-merge-next" onClick={() => setStep((s) => Math.min(lines.length, s + 1))} className="btn-ghost !min-h-[44px]">
           <Merge size={14} /> {step >= lines.length ? T(lang, '완료', 'Tayyor') : T(lang, '붙여넣기', 'Qo‘yish')}
         </button>
         <span className="t-caption ml-auto text-ink3">{T(lang, '완료된 차는 그대로', 'Bajarilganlar tegmasdan')}</span>
@@ -674,7 +674,7 @@ function OfflineDemo() {
         <span className={cls('chip', off ? 'chip-warn' : 'chip-good')}>
           {off ? <><WifiOff size={12} /> {T(lang, `오프라인 · 대기 ${queued}`, `Oflayn · navbat ${queued}`)}</> : <><CheckCircle2 size={12} /> {T(lang, '온라인 · 동기화됨', 'Onlayn · sinxron')}</>}
         </span>
-        <button type="button" data-testid="bento-offline-toggle" onClick={() => { setOff((v) => !v); if (off) setQueued(0); }} className="btn-ghost text-[12px]">
+        <button type="button" data-testid="bento-offline-toggle" onClick={() => { setOff((v) => !v); if (off) setQueued(0); }} className="btn-ghost !min-h-[44px] text-[12px]">
           {off ? T(lang, '신호 켜기', 'Signalni yoqish') : T(lang, '끊기', 'Uzish')}
         </button>
       </div>

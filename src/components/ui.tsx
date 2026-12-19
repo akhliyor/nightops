@@ -127,7 +127,7 @@ export function LangPill({ tone = 'auto', onChange }: { tone?: 'auto' | 'light';
       role="group"
       aria-label="Til / 언어"
       data-testid="lang-pill"
-      className={cls('flex h-11 shrink-0 items-center rounded-full p-0.5', tone === 'light' ? 'on-hero-pill' : 'nav-pill')}
+      className={cls('flex shrink-0 items-center rounded-full p-0.5', tone === 'light' ? 'on-hero-pill' : 'nav-pill')}
     >
       {(['ko', 'uz'] as Lang[]).map((l) => (
         <button
@@ -137,7 +137,7 @@ export function LangPill({ tone = 'auto', onChange }: { tone?: 'auto' | 'light';
           aria-pressed={lang === l}
           onClick={() => { setLang(l); onChange?.(); }}
           className={cls(
-            'tap h-10 min-w-[44px] rounded-full px-2.5 text-[11.5px] font-bold transition-colors',
+            'tap h-11 min-w-[44px] rounded-full px-2.5 text-[11.5px] font-bold transition-colors',
             lang === l && (tone === 'light' ? 'on-hero-lang-on' : 'bg-accent text-white'),
             lang !== l && 'opacity-70',
           )}

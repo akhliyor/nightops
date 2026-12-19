@@ -23,6 +23,7 @@
     --c-ink2: 71 85 105;
     --c-ink3: 93 107 126;
     --c-accent: 4 120 87;
+    --c-accent-fg: 255 255 255;
     --c-accent-soft: 230 247 240;
     --c-accent-edge: 191 231 216;
     --c-route: 3 99 153;
@@ -79,6 +80,7 @@
     --c-ink2: 148 163 184;
     --c-ink3: 138 154 176;
     --c-accent: 16 229 163;
+    --c-accent-fg: 4 37 27;
     --c-accent-soft: 10 51 42;
     --c-accent-edge: 16 79 65;
     --c-route: 56 189 248;
@@ -490,7 +492,18 @@
     background: rgb(var(--c-accent));
     color: #fff;
   }
-  /* secondary label riding on an accent-coloured fill (dark text on mint / white on emerald) */
+  /* text on an accent-coloured fill: dark ink on mint (dark theme) / white on emerald (light theme) */
+  .text-accent-fg {
+    color: rgb(var(--c-accent-fg));
+  }
+  /* inline text button that still meets the 44px touch height */
+  .tap-text {
+    display: inline-flex;
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+    justify-content: center;
+  }
   .on-accent-sub {
     color: rgba(255, 255, 255, 0.92);
   }

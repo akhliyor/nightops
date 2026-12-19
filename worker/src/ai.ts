@@ -63,8 +63,8 @@ export interface AiEnv {
   UPSTAGE_MODEL?: string;
 }
 
-export const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash';
-export const UPSTAGE_DEFAULT_MODEL = 'solar-pro';
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+export const UPSTAGE_DEFAULT_MODEL = 'solar-pro-4';
 const AI_TAG_KEYS = ['scratch_caution', 'wax', 'sticker', 'all_glass', 'glass_coating', 'lower_body', 'wheel', 'interior', 'trunk', 'mats', 'key_handover', 'ev_caution'];
 
 function normPlate4(v: any): string | null {

@@ -76,12 +76,12 @@ function SopView({ steps, stepIdx, setStepIdx, lang, t, speak, speakingId }: {
     <div>
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
         <span className="t-caption shrink-0 whitespace-nowrap text-ink3">{t('learn.total_time', { n: Math.round(totalSec / 60) })}</span>
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
           {steps.map((_, i) => (
             <button
               key={i}
               onClick={() => setStepIdx(i)}
-              className="flex h-11 min-w-[14px] max-w-[28px] flex-1 items-center px-0.5"
+              className="flex h-11 w-11 shrink-0 items-center justify-center px-1.5"
               aria-label={t('learn.step', { n: i + 1 })}
               aria-current={i === stepIdx ? 'step' : undefined}
             >
@@ -120,7 +120,7 @@ function SopView({ steps, stepIdx, setStepIdx, lang, t, speak, speakingId }: {
             onClick={() => setStepIdx(Math.max(0, stepIdx - 1))}
           ><ChevronLeft size={14} className="shrink-0" /> {t('learn.prev')}</button>
           <button
-            className={cls('btn-quiet shrink-0 !min-h-[46px] !px-3', speaking && 'border-accent bg-accentSoft text-accent')}
+            className={cls('btn-quiet shrink-0 !min-h-[46px] !min-w-[44px] !px-3', speaking && 'border-accent bg-accentSoft text-accent')}
             data-testid="sop-tts"
             data-speaking={speaking ? 'true' : 'false'}
             aria-label={speaking ? t('learn.tts_stop') : t('learn.tts')}

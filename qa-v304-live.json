@@ -1,0 +1,230 @@
+{
+ "url": "https://nightops.useclasspilot.com",
+ "timestamp": "2026-12-19 23:26:01",
+ "shots": [
+  "/workspace/downloads/nightops-v304-audit/v304-landing-320-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-landing-768-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-landing-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-landing-1440-dark-scrolled.png",
+  "/workspace/downloads/nightops-v304-audit/v304-landing-1920-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-landing-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-focus-landing.png",
+  "/workspace/downloads/nightops-v304-audit/v304-auth-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-worker-today-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-worker-route-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-worker-cars-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-worker-learn-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-worker-me-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-ai-open-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-ai-photo-preview-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-ai-car-action-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-ai-action-done-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-ai-recent-chats-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-ai-new-chat-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-worker-cars-after-save-390-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-dispatch-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-live-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-buildings-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-quality-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-team-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-ai-open-1440-dark.png",
+  "/workspace/downloads/nightops-v304-audit/v304-manager-ai-reply-1440-dark.png"
+ ],
+ "errors": [],
+ "checks": {
+  "overflow": {
+   "320": {
+    "landing": {
+     "sw": 320,
+     "iw": 320
+    },
+    "workerToday": {
+     "sw": 320,
+     "iw": 320
+    },
+    "workerRoute": {
+     "sw": 320,
+     "iw": 320
+    }
+   },
+   "768": {
+    "landing": {
+     "sw": 768,
+     "iw": 768
+    },
+    "workerToday": {
+     "sw": 768,
+     "iw": 768
+    },
+    "workerRoute": {
+     "sw": 768,
+     "iw": 768
+    }
+   },
+   "1440": {
+    "landing": {
+     "sw": 1440,
+     "iw": 1440
+    }
+   },
+   "1920": {
+    "landing": {
+     "sw": 1920,
+     "iw": 1920
+    }
+   }
+  },
+  "landing390": {
+   "badTargets": [],
+   "badCount": 0,
+   "noName": [],
+   "h1Count": 1,
+   "mainCount": 1,
+   "gradientText": 0,
+   "emojiNodes": [],
+   "sw": 390,
+   "iw": 390
+  },
+  "keyboardLanding": [
+   {
+    "tag": "BUTTON",
+    "testid": "lang-ko",
+    "text": "KO한국어",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "lang-uz",
+    "text": "UZO'zbekcha",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "theme-toggle",
+    "text": "Kunduzgi rejimga o‘tish",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "landing-signin",
+    "text": "Kirish",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "landing-demo",
+    "text": "Bir bosishda demo",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "landing-start",
+    "text": "Bepul boshlash",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "hero-google",
+    "text": "Google",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   },
+   {
+    "tag": "BUTTON",
+    "testid": "hero-kakao",
+    "text": "KakaoTalk",
+    "outline": "solid 2px rgb(16, 229, 163)",
+    "visible": true
+   }
+  ],
+  "focusRingVisible": true,
+  "workerToday390": {
+   "badCount": 0,
+   "bad": [],
+   "h1": 1,
+   "gradientText": 0,
+   "emoji": []
+  },
+  "worker-route-390": {
+   "badCount": 0,
+   "bad": [],
+   "h1": 1
+  },
+  "worker-cars-390": {
+   "badCount": 0,
+   "bad": [],
+   "h1": 1
+  },
+  "worker-learn-390": {
+   "badCount": 0,
+   "bad": [],
+   "h1": 1
+  },
+  "worker-me-390": {
+   "badCount": 0,
+   "bad": [],
+   "h1": 1
+  },
+  "aiSheet390": {
+   "badCount": 0,
+   "bad": []
+  },
+  "aiText": {
+   "model": "upstage:solar-pro-4",
+   "fallback": false,
+   "conversation_id": true,
+   "reply": "Hozirgi mashina B5-A04 ustida, raqami 4483 (BMW 5, qora). U scratch_caution belgilangan. Keyingi mashina B5-B19, raqami 7000 (Grandeur, oq) "
+  },
+  "aiPhoto": {
+   "model": "gemini:gemini-3.5-flash-lite",
+   "fallback": false,
+   "action_type": "save_car",
+   "plate": "7000",
+   "model_car": "BMW 5",
+   "color": "Black",
+   "size_class": "sedan",
+   "floor": "B5",
+   "pillar": "A04",
+   "card_plate_text": "7000"
+  },
+  "aiActions": {
+   "toastAfterSave": "Mashina xotirasiga saqlandi",
+   "saveNowDisabled": true,
+   "toastAfterAdd": "Smenaga qoʻshildi",
+   "addNowDisabled": true
+  },
+  "aiHistory": {
+   "count": 1,
+   "loadedConversation": true
+  },
+  "aiNewChatCleared": true,
+  "carMemorySavedVisible": true,
+  "clsWorker": 0.1613527602250796,
+  "aiManagerText": {
+   "model": "upstage:solar-pro-4",
+   "fallback": false,
+   "reply": "2026-12-19 (B5·B4) 현황 요약:\n\n• 총 5대 배정, 현재 0대 완료. 첫 작업(B5-A, 4483 BMW 5, scratch_caution)은 아직 시작 전(queued).\n• 순서: 1) B5-A 4483 (BMW 5, 기스주의) →"
+  },
+  "clsManager": 0.10706137226455333,
+  "assets": {
+   "/": 200,
+   "/manifest.webmanifest": 200,
+   "/icons/icon.svg": 200,
+   "/icons/favicon-16.png": 200,
+   "/icons/favicon-32.png": 200,
+   "/icons/favicon-64.png": 200,
+   "/icons/icon-192.png": 200,
+   "/icons/icon-512.png": 200,
+   "/icons/icon-maskable-192.png": 200,
+   "/icons/icon-maskable-512.png": 200,
+   "/icons/apple-touch-icon.png": 200,
+   "/sw.js": 200
+  }
+ }
+}

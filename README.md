@@ -184,7 +184,7 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 
 **API additions:** `GET|POST /api/tts`, `GET /api/buildings`, `POST /api/telegram/sync-commands`.
 
-### v3.0.4 — Unslop + 67-check QA audit, multimodal NightOps AI (Gemini 2.5 Flash + Upstage Solar), AI chat history, 1-person=1-account linking
+### v3.0.4 — Unslop + 67-check QA audit, multimodal NightOps AI (Gemini (Gemini 3.5 Flash Lite — `gemini-2.5-flash` is retired for new keys) + Upstage Solar), AI chat history, 1-person=1-account linking
 
 **Design audit (unslop · icon-design · logo-design · llm-ui-smells · unprompted 67 checks)**
 - **`DESIGN.md`** added as the direction source (Nocturnal Precision, tokens, 4-weight type scale, concentric radii, 3-surface blur budget, one easing curve, 1.75 Lucide stroke, budget). Automated unprompted audit: **25/25 automated checks pass, 0 errors / 0 warnings, Craft Score 100/100**.
@@ -194,11 +194,11 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 - **Copy (KO/UZ):** welcome/login/AI greetings rewritten plain, no exclamation marks, `3D` → 지도, AI footer user-facing, `settings.signout_sub` explains what it does.
 
 **NightOps AI — photo + custom prompt → Car Memory / shift, conversation history (Worker & Manager)**
-- `/api/ai/chat` now accepts `image_data` (data URL or base64, ≤ ~4.8 MB) + `image_mime` with any custom prompt; **Gemini 2.5 Flash** is primary for image turns and general chat; **Upstage Solar (`solar-pro`)** is primary/preferred for Korean-heavy text (Hangul / KO UI / dispatch wording) with automatic cross-fallback (Gemini ↔ Solar ↔ Workers AI vision/text → deterministic rules) so it never falls back to a refusal.
+- `/api/ai/chat` now accepts `image_data` (data URL or base64, ≤ ~4.8 MB) + `image_mime` with any custom prompt; **Gemini (Gemini 3.5 Flash Lite — `gemini-2.5-flash` is retired for new keys)** is primary for image turns and general chat; **Upstage Solar Pro (`solar-pro-4` — `solar-pro` is retired)** is primary/preferred for Korean-heavy text (Hangul / KO UI / dispatch wording) with automatic cross-fallback (Gemini ↔ Solar ↔ Workers AI vision/text → deterministic rules) so it never falls back to a refusal.
 - System prompt is explicitly multimodal: reads car photos (plate last-4, model, colour, size `small|sedan|suv`), pillar/floor signs, wall maps and dispatch screenshots; returns a structured `save_car` action. The client shows a **1-tap action card** — *차량 기억에 저장* (writes `vehicles` via the existing offline-safe `saveVehicle`) and *근무조에 추가* (repairs/appends the car into tonight's shift via `mergeDispatch`).
 - Photo pick in `AiAssistant` now **attaches to the composer** with a preview + optional prompt (plus a "차량 목록으로 추출" shortcut for lists); XLSX/CSV/PDF/TXT still use `/api/ai/extract`; image extraction uses Gemini structured JSON when the key is set.
 - **+ New Chat** and **Recent Chats** (per `user_key + company_id + building_slug + role`) persisted in D1 (`ai_conversations` + `ai_messages.conversation_id`, migration `0007_ai_conversations.sql`), with the 30-day rolling memory context kept; `GET /api/ai/conversations` and `GET /api/ai/conversations/:id`.
-- `UPSTAGE_API_KEY` also powers a Korean-text dispatch fallback in `/api/ai/extract` when the deterministic parser finds nothing. `GEMINI_API_KEY` + `UPSTAGE_API_KEY` pushed as Worker secrets; models configurable via `GEMINI_MODEL` / `UPSTAGE_MODEL` vars.
+- `UPSTAGE_API_KEY` also powers a Korean-text dispatch fallback in `/api/ai/extract` when the deterministic parser finds nothing. `GEMINI_API_KEY` + `UPSTAGE_API_KEY` pushed as Worker secrets; models configurable via `GEMINI_MODEL=gemini-3.5-flash-lite` / `UPSTAGE_MODEL=solar-pro-4` vars.
 
 **1-person = 1-account (Google · KakaoTalk · Telegram · Email)**
 - Signed HttpOnly `np_uid` cookie (HMAC-SHA256 with `SESSION_SECRET`, fails closed) remembers the active account: signing in with another provider while it is valid **links that provider to the current `user_id`** instead of creating a second account (OAuth start mints a link nonce; callbacks and `/api/auth/telegram-init` also honour the cookie/bearer).
@@ -206,5 +206,8 @@ Public-ready product: no personal data is hardcoded in code, seed data, screensh
 - Linked Accounts section lists **Google / KakaoTalk / Telegram / Email** (account email row); Telegram links in 1 tap.
 - Prod D1 (`nightops-db`) checked for the user's accounts: no duplicates exist (1 Kakao account "알리", 14 Telegram QA test users, 0 Google rows, no `609448848`) — nothing merged.
 
-**Verification:** `npm test` 65/65 (adds `tests/ai.test.ts`, `tests/account.test.ts`), `tsc -b`, worker typecheck, remote D1 migration `0007_ai_conversations.sql`, live Playwright QA (`scripts/qa_v304_live.py`) across Landing/Auth/Worker/Manager × Day/Night × 390/1440 (+320/768/1920 overflow), unprompted audit with evidence JSON.
+**Verification (live, 2026-12-19):** `npm test` 65/65 (adds `tests/ai.test.ts`, `tests/account.test.ts`), `tsc -b`, worker typecheck, remote D1 migration `0007_ai_conversations.sql`, Worker secrets `GEMINI_API_KEY` + `UPSTAGE_API_KEY` set (`wrangler secret list`), `wrangler deploy` v3.0.4.
+- `scripts/audit_modes.py` live Day+Night × 1440×900 + 390×844: **60 scans, 0 contrast failures, 0 overflow, 0 console errors** (`qa-results-v304-modes.json`).
+- `scripts/qa_v304_live.py` live: overflow 320/768/1440/1920 all `scrollWidth == innerWidth`; **0 touch-target/input-font offenders** on Landing, Worker Today/Route/Cars/Learn/Me and the AI sheet; focus ring `solid 2px` visible; keyboard order recorded; **AI live:** Korean text → `upstage:solar-pro-4`, photo+prompt → `gemini:gemini-3.5-flash-lite` `save_car` (plate 7000 · BMW 5 · Black · sedan · B5·A04) → one-tap Save to Car Memory + Add to Shift → toast + Cars tab shows 7000; Recent Chats loads; New Chat clears; manager AI replies (`qa-v304-live.json`, 27 screenshots in `downloads/nightops-v304-audit/`).
+- **Unprompted 67-check audit with evidence:** Craft Score **100/100 (A)** · 0 errors / 0 warnings · **Automated 22 PASS + 3 proven N/A (M-05, E-09, E-11)** · **Evidence 42/42 PASS** · **Verdict PASS** (`unprompted-evidence.json`). `DESIGN.md` validation PASS; **8 LLM UI smells: 8/8 cleared**. Note: model names were updated to the currently available `gemini-3.5-flash-lite` and `solar-pro-4` because `gemini-2.5-flash` / `solar-pro` now return 404/invalid-model for these keys.
 

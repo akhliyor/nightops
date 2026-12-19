@@ -204,10 +204,10 @@ export function Map3D(props: Map3DProps) {
                 data-testid={`map2d-floor-${f.code}`}
                 data-allow-wrap="true"
                 onClick={() => setFloor(f.code)}
-                className={`tap min-h-[44px] shrink-0 rounded-[12px] border px-3 py-1.5 text-left transition-colors ${on ? 'border-accent bg-accent text-white' : 'border-hairline bg-card text-ink2'}`}
+                className={`tap min-h-[44px] shrink-0 rounded-[12px] border px-3 py-1.5 text-left transition-colors ${on ? 'border-accent bg-accent text-accent-fg' : 'border-hairline bg-card text-ink2'}`}
               >
                 <span className="num text-[14px] font-bold leading-none">{f.code}</span>
-                <span className={`num ml-1.5 text-[10.5px] font-bold ${on ? 'text-white/90' : 'text-ink3'}`}>{done}/{list.length}</span>
+                <span className={`num ml-1.5 text-[10.5px] font-bold ${on ? 'text-accent-fg' : 'text-ink2'}`}>{done}/{list.length}</span>
               </button>
             );
           })}

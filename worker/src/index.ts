@@ -2951,8 +2951,16 @@ async function handleAiExtract(env: Env, request: Request, sess: any): Promise<R
     if (!cars.length) message = ko ? '지원하지 않는 형식입니다. PNG·JPG·XLSX·CSV·PDF·TXT를 올려주세요.' : "Qo'llab-quvvatlanmaydigan format. PNG·JPG·XLSX·CSV·PDF·TXT yuklang.";
   }
 
-  // PIPA: never echo full plates back
-  cars = cars.map((c) => ({ ...c, plate: c.plate ? c.plate.replace(/[^0-9]/g, '').slice(-4) : null }));
+  // PIPA: never echo full plates back + de-duplicate identical floor·pillar·plate rows (guards vision hallucination loops)
+  const seenKeys = new Set<string>();
+  cars = cars.map((c) => ({ ...c, plate: c.plate ? c.plate.replace(/[^0-9]/g, '').slice(-4) : null }))
+    .filter((c) => {
+      const k = `${c.floor}|${c.pillar}|${c.plate || ''}`;
+      if (seenKeys.has(k)) return false;
+      seenKeys.add(k);
+      return true;
+    });
+  if (source === 'image' && cars.length > 40) cars = cars.slice(0, 40);
   return json({ ok: true, source, cars, preview, message, vision_error: visionError || undefined, server_time: nowMs() });
 }
 

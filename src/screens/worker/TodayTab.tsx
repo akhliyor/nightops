@@ -345,10 +345,10 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
                       });
                       showToast(t('today.size_saved'));
                     }}
-                    className={cls('tap min-h-[44px] rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-bold leading-tight', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-inset text-ink2', pulse === `size-${s.key}` && 'np-confirm')}
+                    className={cls('tap min-h-[44px] rounded-[12px] border px-1.5 py-2 text-center text-[11px] font-bold leading-tight', on ? 'border-accent bg-accent text-accent-fg' : 'border-hairline bg-inset text-ink', pulse === `size-${s.key}` && 'np-confirm')}
                   >
                     <span className="block">{lang === 'ko' ? s.ko : s.uz}</span>
-                    <span className="block text-[9.5px] font-bold opacity-75">{s.range}</span>
+                    <span className={cls('block text-[9.5px] font-semibold', on ? 'text-accent-fg' : 'text-ink2')}>{s.range}</span>
                   </button>
                 );
               })}
@@ -566,7 +566,7 @@ export function MessageBanner({ msg, onDismiss }: { msg: ChatMessage; onDismiss:
           <div className="t-micro text-accent">{msg.kind === 'new_car' ? t('msg.new_car') : t('msg.banner')} · {msg.from_name}</div>
           <div className="num t-caption text-ink3">{fmtClock(msg.created_at)}</div>
         </div>
-        <button className="btn-ghost shrink-0 text-[12px]" data-testid="msg-banner-dismiss" onClick={() => { onDismiss(); showToast(t('msg.dismiss')); }}>{t('msg.dismiss')}</button>
+        <button className="btn-ghost shrink-0 !min-h-[44px] text-[12px]" data-testid="msg-banner-dismiss" onClick={() => { onDismiss(); showToast(t('msg.dismiss')); }}>{t('msg.dismiss')}</button>
       </div>
       {ko ? <div className="mt-2 text-[16px] font-bold leading-snug" lang="ko" data-testid="msg-banner-ko">{ko}</div> : null}
       {lang === 'uz' && uz && uz !== ko ? <div className="mt-1 text-[14px] font-semibold text-ink" data-testid="msg-banner-uz">{uz}</div> : null}
