@@ -1,0 +1,33 @@
+name = "nightops"
+main = "worker/src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nightops-db"
+database_id = "178704fe-0789-460e-9475-a08252a23548"
+migrations_dir = "worker/migrations"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "nightops-photos"
+
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
+
+[vars]
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+[[routes]]
+pattern = "nightops.useclasspilot.com"
+custom_domain = true

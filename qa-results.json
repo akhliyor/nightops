@@ -1,0 +1,377 @@
+{
+  "checks": [
+    {
+      "name": "mobile: onboarding loads live",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "language KO renders translated onboarding",
+      "ok": true,
+      "detail": "NightOps를 어떻게 사용하시나요?"
+    },
+    {
+      "name": "language KO no horizontal overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "language UZ renders translated onboarding",
+      "ok": true,
+      "detail": "NightOps dan qanday foydalanasiz?"
+    },
+    {
+      "name": "language UZ no horizontal overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "language EN renders translated onboarding",
+      "ok": true,
+      "detail": "How will you use NightOps?"
+    },
+    {
+      "name": "language EN no horizontal overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "language RU renders translated onboarding",
+      "ok": true,
+      "detail": "Как вы будете использовать NightOps?"
+    },
+    {
+      "name": "language RU no horizontal overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "onboarding: Zenith seeded in building catalog",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "onboarding: worker lands in app shell",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "worker: 5 tabs present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "worker tab-route: no overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "worker tab-cars: no overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "worker tab-learn: no overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "worker tab-me: no overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "learn: 10-step exterior SOP card visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "learn: 15 Korean phrase cards",
+      "ok": true,
+      "detail": "15"
+    },
+    {
+      "name": "learn: speed levers render",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "parser: Zenith paste → 5 car cards",
+      "ok": true,
+      "detail": "5"
+    },
+    {
+      "name": "parser: summary chip shows 5 cars",
+      "ok": true,
+      "detail": "5 cars"
+    },
+    {
+      "name": "HUD: giant floor·pillar B5 · A04",
+      "ok": true,
+      "detail": "B5 · A04"
+    },
+    {
+      "name": "HUD: giant plate 4483",
+      "ok": true,
+      "detail": "4483"
+    },
+    {
+      "name": "HUD: orange warning pill for 기스주의",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offline: status pill switches to Offline",
+      "ok": true,
+      "detail": "Offline"
+    },
+    {
+      "name": "offline: Done succeeds immediately (1 / 5)",
+      "ok": true,
+      "detail": "1 / 5"
+    },
+    {
+      "name": "offline: queued badge shows pending ops",
+      "ok": true,
+      "detail": "Offline · Queued 2"
+    },
+    {
+      "name": "screenshot worker-390 saved",
+      "ok": true,
+      "detail": "/workspace/downloads/nightops-live-worker-390.png"
+    },
+    {
+      "name": "offline reload: state restored from IndexedDB (1 / 5)",
+      "ok": true,
+      "detail": "1 / 5"
+    },
+    {
+      "name": "online: queue drains and pill returns to Online",
+      "ok": true,
+      "detail": "Online"
+    },
+    {
+      "name": "online: synced progress kept (1 / 5)",
+      "ok": true,
+      "detail": "1 / 5"
+    },
+    {
+      "name": "cars: Car Memory card added for 4483",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cars: Car Memory persists after reload (BMW 5)",
+      "ok": true,
+      "detail": "4483 | BMW 5 · 검은색 | ✎ Edit | 📍 Near elevator | Last location: B5 A04 | 1 visits | Last washed: Sat, Dec 19 | ✎ Add note"
+    },
+    {
+      "name": "D1: vehicle 4483 stored with BMW 5 in server state",
+      "ok": true,
+      "detail": "{'id': 'vh_966b60a3522890e5e307', 'company_id': 'co_a78ea9ea7bd47b9a7788', 'building_id': 'haeundae-zenith', 'plate_key': '4483', 'plate_display': '4483', 'model': 'BMW 5', 'color': '검은색', 'notes': 'Near elevator', 'scratch_notes': [], 'last_floor_code': 'B5', 'last_pillar_code': 'A04', 'last_washed"
+    },
+    {
+      "name": "3D map: canvas rendered",
+      "ok": true,
+      "detail": "renderer=webgl box={'x': 17, 'y': 128.5, 'width': 356, 'height': 400}"
+    },
+    {
+      "name": "3D map: no overflow after floor focus (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "screenshot 3d-map saved",
+      "ok": true,
+      "detail": "/workspace/downloads/nightops-live-3d-map.png"
+    },
+    {
+      "name": "hybrid location: Pillar Snap sets \"At pillar\" position",
+      "ok": true,
+      "detail": "PILLAR SNAP 📍 At pillar [B19] GPS Underground — no GPS B2–B5 underground HEADING Listen compass CURRENT FLOOR B5 · B19"
+    },
+    {
+      "name": "hybrid location: live distance to next car shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manager: lands on Dispatch with 5 tabs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manager dispatch: no overflow (1440)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "manager parse: 5 car cards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manager: dispatch → Live tab with 0 / 5",
+      "ok": true,
+      "detail": "0 / 5"
+    },
+    {
+      "name": "manager Live: worker card shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "manager Live: no overflow (1440)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "screenshot manager saved",
+      "ok": true,
+      "detail": "/workspace/downloads/nightops-live-manager.png"
+    },
+    {
+      "name": "manager buildings: no overflow (1440)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "calibrator: B4 zone A moved and saved to D1",
+      "ok": true,
+      "detail": "{'code': 'A', 'x': 0.28456521739130436, 'y': 0.18190433730335648, 'w': 0.28, 'h': 0.38, 'pillar_start': 'A01', 'pillar_end': 'A30', 'sort_order': 0}"
+    },
+    {
+      "name": "manager: invite code present",
+      "ok": true,
+      "detail": "HZN-T9N"
+    },
+    {
+      "name": "quality: 5 Korean resident notice templates",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quality: notice auto-fills plate + position",
+      "ok": true,
+      "detail": "Wash complete notice 📋 Copy notice [해운대 두산위브더제니스] 안녕하세요. 입주민 차량 4483 (B5 A04) 출장 세차가 완료되었습니다.  • 작업 일시: 2026년 12월 19일 • "
+    },
+    {
+      "name": "manager quality: no overflow (1440)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "team: invite code shown",
+      "ok": true,
+      "detail": "HZN-T9N vs HZN-T9N"
+    },
+    {
+      "name": "team: roster lists manager",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "team: CSV settlement export downloads",
+      "ok": true,
+      "detail": "nightops-settlement-2026-12-19.csv"
+    },
+    {
+      "name": "manager team: no overflow (1440)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 1440, 'iw': 1440}"
+    },
+    {
+      "name": "invite join: worker sees manager shift immediately (4483)",
+      "ok": true,
+      "detail": "4483"
+    },
+    {
+      "name": "manager Live: Not-Found alert appears within polling",
+      "ok": true,
+      "detail": "⚠ Not found B5 · A04 4483 ⚠ Scratch caution ↩ Reply"
+    },
+    {
+      "name": "manager Live: reply input prefilled from Car Memory (BMW 5 검은색)",
+      "ok": true,
+      "detail": "BMW 5 검은색"
+    },
+    {
+      "name": "worker: manager reply banner appears on Not-Found car",
+      "ok": true,
+      "detail": "⚠ Not found B5 · A04 4483 ↻ Next car MANAGER REPLY Manager: BMW 5 검은색 BMW 5, black"
+    },
+    {
+      "name": "worker: reply translated (BMW 5, black) with Korean kept",
+      "ok": true,
+      "detail": "⚠ Not found B5 · A04 4483 ↻ Next car MANAGER REPLY Manager: BMW 5 검은색 BMW 5, black"
+    },
+    {
+      "name": "demo: 1-tap demo opens worker HUD with Zenith shift",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "demo: Car Memory auto-fills BMW 5 · Black",
+      "ok": true,
+      "detail": "BMW 5 · Black 📍 Near elevator · small scratch on rear bumper ✎"
+    },
+    {
+      "name": "demo: route advances B5 A04 → B5 B19 → B4 F69",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "demo: Korean note shown with 4-language translation (하단 → lower body)",
+      "ok": true,
+      "detail": "NEXT CAR Stop 3 / 5 B4 · F69 4483 BMW 5 · Black 📍 Near elevator · small scratch on rear bumper ✎ ⚠ 2026-12-10 rear bumper scratch ◆ Sticker ▾ Lower body ◎ Wheel"
+    },
+    {
+      "name": "demo: role switch shows Manager Live with worker progress (2 / 5)",
+      "ok": true,
+      "detail": "2 / 5"
+    },
+    {
+      "name": "demo: no overflow (390)",
+      "ok": true,
+      "detail": "{'ok': True, 'sw': 390, 'iw': 390}"
+    },
+    {
+      "name": "zero page errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero console errors outside offline window",
+      "ok": true,
+      "detail": "[]"
+    }
+  ],
+  "console_errors": [
+    {
+      "ctx": "mobile-worker",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+      "offline": true
+    }
+  ],
+  "page_errors": [],
+  "offline_expected_net": [
+    {
+      "ctx": "mobile-worker",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+      "offline": true
+    }
+  ],
+  "screenshots": [
+    "/workspace/downloads/nightops-live-worker-390.png",
+    "/workspace/downloads/nightops-live-3d-map.png",
+    "/workspace/downloads/nightops-live-manager.png"
+  ],
+  "languages_ok": true,
+  "map_renderer": "webgl",
+  "real_console_errors": [],
+  "summary": {
+    "passed": 69,
+    "total": 69,
+    "failed": []
+  }
+}

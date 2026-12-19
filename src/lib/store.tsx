@@ -1,0 +1,772 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  BuildingMap, Job, JobPhoto, Lang, LivePayload, ParsedJob, Role, Session, Shift, SyncOp, TagKey, Vehicle,
+} from '../shared/types';
+import { translate as i18nTranslate, type MessageKey } from '../i18n/messages';
+import { glossaryTranslate } from '../shared/glossary';
+import { optimizeRoute } from '../shared/route';
+import { zonesByFloor } from '../shared/catalog';
+import { getDB, kvGet, kvSet, kvDel, getOps, deleteOps, getPendingPhotos, putPendingPhoto, deletePendingPhoto, type PendingPhotoRecord } from './db';
+import { createOp, enqueueOp, drainOps } from './queue';
+import {
+  onboardApi, joinApi, stateApi, syncApi, translateApi, photoUploadApi, buildingCreateApi, switchBuildingApi,
+  rotateInviteApi, closeShiftApi, replyApi, type OnboardPayload,
+} from './api';
+import { uid, uuid, fmtDateISO } from './utils';
+
+export interface WorkerPos {
+  floor_code: string;
+  pillar_code: string;
+  ts: number;
+  source: 'snap' | 'gps';
+  gps?: { lat: number; lng: number; accuracy?: number };
+}
+
+export interface CompanyInfo { id: string; name: string; name_ko?: string | null }
+
+interface AppContextValue {
+  ready: boolean;
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  session: Session | null;
+  company: CompanyInfo | null;
+  building: BuildingMap | null;
+  buildings: BuildingMap[];
+  shift: Shift | null;
+  jobs: Job[];
+  vehicles: Vehicle[];
+  photos: JobPhoto[];
+  pendingPhotos: PendingPhotoRecord[];
+  workerPos: WorkerPos | null;
+  viewRole: Role;
+  setViewRole: (r: Role) => void;
+  online: boolean;
+  queueCount: number;
+  syncing: boolean;
+  lastSync: number | null;
+  toast: string | null;
+  showToast: (msg: string) => void;
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  onboard: (p: OnboardPayload) => Promise<void>;
+  join: (code: string, name: string) => Promise<'ok' | 'invalid'>;
+  startDemo: (role: Role, name?: string) => Promise<void>;
+  refresh: (silent?: boolean) => Promise<void>;
+  syncNow: () => Promise<void>;
+  saveDispatch: (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string) => Promise<string>;
+  jobEvent: (jobId: string, patch: Partial<Job>, opts?: { message?: { kind: string; original_text: string; original_lang?: string } }) => Promise<void>;
+  undoDone: (jobId: string) => Promise<void>;
+  saveVehicle: (v: Partial<Vehicle> & { plate_display: string; plate_key?: string }) => Promise<Vehicle>;
+  addVehicleNote: (vehicleId: string, text: string, kind?: 'note' | 'scratch') => Promise<void>;
+  addPhoto: (jobId: string, kind: 'before' | 'after' | 'scratch' | 'issue' | 'key', blob: Blob) => Promise<void>;
+  managerReply: (jobId: string, text: string) => Promise<void>;
+  setWorkerPos: (pos: WorkerPos | null) => Promise<void>;
+  resortFromHere: () => Promise<void>;
+  closeShift: () => Promise<void>;
+  switchBuilding: (id: string) => Promise<void>;
+  addBuilding: (name: string, levels: number) => Promise<void>;
+  saveCalibration: (floorCode: string, zones: BuildingMap['floors'][number]['zones']) => Promise<void>;
+  rotateInvite: () => Promise<string | null>;
+  translateText: (text: string, target: Lang) => Promise<string | null>;
+  leaveAll: () => Promise<void>;
+}
+
+const Ctx = createContext<AppContextValue | null>(null);
+
+const K_CURRENT = 'np.currentSession';
+const K_LANG = 'np.lang';
+const snapKey = (id: string) => `np.snap.${id}`;
+const trKey = (lang: string) => `np.tr.${lang}`;
+
+interface Snapshot {
+  session: Session;
+  company: CompanyInfo | null;
+  building: BuildingMap | null;
+  buildings: BuildingMap[];
+  shift: Shift | null;
+  jobs: Job[];
+  vehicles: Vehicle[];
+  photos: JobPhoto[];
+  workerPos: WorkerPos | null;
+  viewRole: Role;
+  lastSync: number | null;
+}
+
+function applyRoute(jobs: Job[], building: BuildingMap, policy: 'default' | 'my_floor', workerPos: WorkerPos | null): Job[] {
+  const floorOrder = building.floor_order ?? [...building.floors.map((f) => f.code)].reverse();
+  const res = optimizeRoute({
+    jobs: jobs.map((j) => ({ ...j, id: j.id })),
+    floorOrder,
+    zonesByFloor: zonesByFloor(building),
+    serpentine: true,
+    workerStart: workerPos ? { floor_code: workerPos.floor_code, pillar_code: workerPos.pillar_code } : null,
+    startFromMyFloor: policy === 'my_floor',
+  });
+  const byId = new Map(res.ordered.map((o) => [o.job.id, o]));
+  return jobs.map((j) => {
+    const r = byId.get(j.id);
+    return r ? { ...j, route_order: r.route_order, route_section: r.route_section, walk_seconds_est: r.walk_seconds_est } : j;
+  }).sort((a, b) => a.route_order - b.route_order);
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [lang, setLangState] = useState<Lang>('en');
+  const [session, setSession] = useState<Session | null>(null);
+  const [company, setCompany] = useState<CompanyInfo | null>(null);
+  const [building, setBuilding] = useState<BuildingMap | null>(null);
+  const [buildings, setBuildings] = useState<BuildingMap[]>([]);
+  const [shift, setShift] = useState<Shift | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [photos, setPhotos] = useState<JobPhoto[]>([]);
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhotoRecord[]>([]);
+  const [workerPos, setWorkerPosState] = useState<WorkerPos | null>(null);
+  const [viewRole, setViewRoleState] = useState<Role>('worker');
+  const [online, setOnline] = useState<boolean>(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [queueCount, setQueueCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const syncingRef = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
+  const stateRef = useRef({ shift, jobs, vehicles, photos, building, workerPos, viewRole, lang, company, buildings });
+  stateRef.current = { shift, jobs, vehicles, photos, building, workerPos, viewRole, lang, company, buildings };
+  const trCache = useRef<Record<string, Record<string, string>>>({});
+  const trMem = useRef<Record<string, string>>({});
+
+  const t = useCallback((key: MessageKey, vars?: Record<string, string | number>) => i18nTranslate(lang, key, vars), [lang]);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const bumpQueue = useCallback(async () => {
+    try {
+      const db = await getDB();
+      const ops = await db.count('ops');
+      const pend = (await getPendingPhotos(db)).length;
+      setQueueCount(ops + pend);
+      setPendingPhotos(await getPendingPhotos(db));
+    } catch { /* ignore */ }
+  }, []);
+
+  const persistSnap = useCallback(async (over?: Partial<Snapshot>) => {
+    const s = sessionRef.current;
+    if (!s) return;
+    const cur = stateRef.current;
+    const snap: Snapshot = {
+      session: over?.session ?? s,
+      company: over?.company ?? cur.company,
+      building: over?.building ?? cur.building,
+      buildings: over?.buildings ?? cur.buildings,
+      shift: over?.shift ?? cur.shift,
+      jobs: over?.jobs ?? cur.jobs,
+      vehicles: over?.vehicles ?? cur.vehicles,
+      photos: over?.photos ?? cur.photos,
+      workerPos: over?.workerPos ?? cur.workerPos,
+      viewRole: over?.viewRole ?? cur.viewRole,
+      lastSync: over?.lastSync ?? lastSync,
+    };
+    try { await kvSet(snapKey(s.id), snap); } catch { /* ignore */ }
+  }, [lastSync]);
+
+  const applyServerState = useCallback((data: any, opts: { keepRole?: boolean } = {}) => {
+    if (!data?.session) return;
+    const s: Session = data.session;
+    sessionRef.current = s;
+    setSession(s);
+    setCompany(data.company ?? null);
+    setBuilding(data.building ?? null);
+    setBuildings(data.buildings ?? (data.building ? [data.building] : []));
+    setShift(data.shift ?? null);
+    setJobs(data.jobs ?? []);
+    setVehicles(data.vehicles ?? []);
+    setPhotos(data.photos ?? []);
+    setLastSync(Date.now());
+    if (!opts.keepRole || !stateRef.current.viewRole) setViewRoleState(s.role);
+    const nextLang = (s.lang as Lang) || stateRef.current.lang;
+    setLangState(nextLang);
+    try {
+      localStorage.setItem(K_LANG, nextLang);
+      localStorage.setItem(K_CURRENT, s.id);
+    } catch { /* ignore */ }
+    const cur = stateRef.current;
+    const snap: Snapshot = {
+      session: s,
+      company: data.company ?? null,
+      building: data.building ?? null,
+      buildings: data.buildings ?? (data.building ? [data.building] : []),
+      shift: data.shift ?? null,
+      jobs: data.jobs ?? [],
+      vehicles: data.vehicles ?? [],
+      photos: data.photos ?? [],
+      workerPos: cur.workerPos,
+      viewRole: s.role,
+      lastSync: Date.now(),
+    };
+    kvSet(snapKey(s.id), snap).catch(() => {});
+  }, []);
+
+  const refresh = useCallback(async (silent = false) => {
+    const s = sessionRef.current;
+    if (!s || s.token === 'local') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    try {
+      const db = await getDB();
+      const opsPending = await db.count('ops');
+      if (silent && opsPending > 0) return; // never clobber unsynced local actions
+      const data = await stateApi(s.token);
+      applyServerState(data, { keepRole: silent });
+      await bumpQueue();
+    } catch {
+      if (!silent) { /* offline: keep local snapshot */ }
+    }
+  }, [applyServerState, bumpQueue]);
+
+  const uploadPhotoRecord = useCallback(async (p: PendingPhotoRecord): Promise<boolean> => {
+    const s = sessionRef.current;
+    if (!s || s.token === 'local') return false;
+    try {
+      const form = new FormData();
+      const ext = p.blob.type.includes('png') ? 'png' : 'jpg';
+      form.append('file', p.blob, `${p.client_uuid}.${ext}`);
+      form.append('job_id', p.job_id);
+      form.append('shift_id', p.shift_id ?? stateRef.current.shift?.id ?? '');
+      form.append('kind', p.kind);
+      form.append('taken_at', String(p.taken_at));
+      form.append('client_uuid', p.client_uuid);
+      const res = await photoUploadApi(s.token, form);
+      if (res?.photo) {
+        setPhotos((prev) => [...prev.filter((x) => x.id !== res.photo.id), res.photo]);
+        setJobs((prev) => prev.map((j) => (j.id === p.job_id ? { ...j, photo_count: (j.photo_count || 0) + 1 } : j)));
+      }
+      const db = await getDB();
+      await deletePendingPhoto(p.client_uuid, db);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const syncAgainRef = useRef(false);
+  const syncNow = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s || s.token === 'local') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    // An op queued while a sync is already running must not be dropped: flag a follow-up pass.
+    if (syncingRef.current) { syncAgainRef.current = true; return; }
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      const db = await getDB();
+      let hadWork = false;
+      let rounds = 0;
+      do {
+        syncAgainRef.current = false;
+        rounds++;
+        const ops = await getOps(db);
+        if (ops.length > 0) {
+          hadWork = true;
+          await drainOps(db, async (batch) => {
+            await syncApi(s.token, batch);
+          });
+        }
+        const pending = await getPendingPhotos(db);
+        for (const p of pending) {
+          hadWork = true;
+          await uploadPhotoRecord(p);
+        }
+        await bumpQueue();
+      } while ((syncAgainRef.current || (await db.count('ops')) > 0 && rounds === 1) && rounds < 6 && typeof navigator !== 'undefined' && navigator.onLine);
+      const remainingOps = await db.count('ops');
+      if (hadWork && remainingOps === 0 && !syncAgainRef.current) {
+        setLastSync(Date.now());
+        try {
+          const data = await stateApi(s.token);
+          // Preserve local view role; server state is authoritative after clean drain
+          applyServerState(data, { keepRole: true });
+        } catch { /* ignore */ }
+      }
+      setLastSync((prev) => prev ?? Date.now());
+    } catch {
+      // stay queued; retried on next online event / action
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+      await bumpQueue();
+      if (syncAgainRef.current && typeof navigator !== 'undefined' && navigator.onLine) {
+        syncAgainRef.current = false;
+        void syncNow();
+      }
+    }
+  }, [applyServerState, bumpQueue, uploadPhotoRecord]);
+
+  const queueOp = useCallback(async (op: SyncOp) => {
+    const db = await getDB();
+    await enqueueOp(db, op);
+    await bumpQueue();
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      void syncNow();
+    }
+  }, [bumpQueue, syncNow]);
+
+  // ── boot ────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const savedLang = (localStorage.getItem(K_LANG) as Lang) || 'en';
+        if (['ko', 'uz', 'en', 'ru'].includes(savedLang)) setLangState(savedLang);
+      } catch { /* ignore */ }
+      try {
+        const curId = localStorage.getItem(K_CURRENT);
+        if (curId) {
+          const snap = await kvGet<Snapshot>(snapKey(curId));
+          if (snap?.session) {
+            sessionRef.current = snap.session;
+            setSession(snap.session);
+            setCompany(snap.company ?? null);
+            setBuilding(snap.building ?? null);
+            setBuildings(snap.buildings ?? []);
+            setShift(snap.shift ?? null);
+            setJobs(snap.jobs ?? []);
+            setVehicles(snap.vehicles ?? []);
+            setPhotos(snap.photos ?? []);
+            setWorkerPosState(snap.workerPos ?? null);
+            setViewRoleState(snap.viewRole ?? snap.session.role);
+            setLastSync(snap.lastSync ?? null);
+            if (snap.session.lang) setLangState(snap.session.lang as Lang);
+          }
+        }
+      } catch { /* ignore */ }
+      await bumpQueue();
+      setReady(true);
+    })();
+  }, [bumpQueue]);
+
+  // online/offline listeners
+  useEffect(() => {
+    const on = () => { setOnline(true); void syncNow(); void refresh(true); };
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, [syncNow, refresh]);
+
+  // after ready: initial sync + silent polling
+  useEffect(() => {
+    if (!ready || !session) return;
+    const kick = () => { void syncNow(); void refresh(true); };
+    if (navigator.onLine) kick();
+    const poll = window.setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') void refresh(true);
+    }, 20000);
+    const onVis = () => { if (document.visibilityState === 'visible' && navigator.onLine) void refresh(true); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.clearInterval(poll); document.removeEventListener('visibilitychange', onVis); };
+  }, [ready, session?.id, syncNow, refresh]);
+
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    try { localStorage.setItem(K_LANG, l); } catch { /* ignore */ }
+    if (sessionRef.current) {
+      const s = { ...sessionRef.current, lang: l };
+      sessionRef.current = s;
+      setSession(s);
+      persistSnap({ session: s });
+    }
+  }, [persistSnap]);
+
+  const setViewRole = useCallback((r: Role) => {
+    setViewRoleState(r);
+    persistSnap({ viewRole: r });
+  }, [persistSnap]);
+
+  const onboard = useCallback(async (p: OnboardPayload) => {
+    const data = await onboardApi(p);
+    applyServerState(data);
+    setWorkerPosState(null);
+    setViewRoleState(data.session.role);
+  }, [applyServerState]);
+
+  const join = useCallback(async (code: string, name: string): Promise<'ok' | 'invalid'> => {
+    try {
+      const data = await joinApi(code.trim().toUpperCase(), name, stateRef.current.lang);
+      applyServerState(data);
+      return 'ok';
+    } catch (e: any) {
+      if (e?.status === 404) return 'invalid';
+      throw e;
+    }
+  }, [applyServerState]);
+
+  const startDemo = useCallback(async (role: Role, name?: string) => {
+    const data = await onboardApi({
+      role, name: name?.trim() || 'Demo', lang: stateRef.current.lang, demo: true,
+      company: {}, building: {},
+    });
+    applyServerState(data);
+    setViewRoleState(role);
+  }, [applyServerState]);
+
+  const saveDispatch = useCallback(async (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string): Promise<string> => {
+    const b = stateRef.current.building;
+    const s = sessionRef.current;
+    if (!b || !s) throw new Error('no session');
+    const now = Date.now();
+    const d = new Date();
+    const startsAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 21, 0, 0).getTime();
+    const endsAt = startsAt + 6 * 3600 * 1000;
+    const shiftId = uid('sh');
+    let newJobs: Job[] = parsed.map((p, idx) => ({
+      id: uid('jb'),
+      shift_id: shiftId,
+      company_id: s.company_id,
+      building_id: b.slug,
+      floor_code: p.floor,
+      pillar_code: p.pillar,
+      plate: p.plate,
+      plate_key: p.plate_key,
+      model_text: p.model_text,
+      tags: p.tags as TagKey[],
+      note_original: p.note_original,
+      route_order: idx + 1,
+      status: 'queued',
+      source: 'dispatch_parse',
+      raw_line: p.raw_line,
+      needs_review: p.needs_review,
+      confidence: p.confidence,
+      assigned_worker_id: null,
+      assigned_name: null,
+      client_uuid: uid('cu'),
+      created_at: now,
+      updated_at: now,
+    }));
+    if (policy !== 'text') {
+      newJobs = applyRoute(newJobs, b, policy, stateRef.current.workerPos);
+    }
+    const newShift: Shift = {
+      id: shiftId, company_id: s.company_id, building_id: b.slug, date: fmtDateISO(d),
+      starts_at: startsAt, ends_at: endsAt, status: 'dispatched', raw_dispatch_text: rawText,
+      floor_order: b.floor_order, created_at: now,
+    };
+    setShift(newShift);
+    setJobs(newJobs);
+    persistSnap({ shift: newShift, jobs: newJobs });
+    await queueOp(createOp('shift_save', 'insert', {
+      shift: newShift, jobs: newJobs, shift_message: shiftMessage ?? '',
+    }));
+    return shiftId;
+  }, [persistSnap, queueOp]);
+
+  const jobEvent = useCallback(async (jobId: string, patch: Partial<Job>, opts?: { message?: { kind: string; original_text: string; original_lang?: string } }) => {
+    const now = Date.now();
+    const finalPatch: Partial<Job> = { ...patch, updated_at: now };
+    const curJobs = stateRef.current.jobs;
+    const job = curJobs.find((j) => j.id === jobId);
+    if (job) {
+      if (finalPatch.status === 'done') {
+        finalPatch.done_at = finalPatch.done_at ?? now;
+        const started = finalPatch.started_at ?? job.started_at ?? now - 600000;
+        finalPatch.started_at = started;
+        finalPatch.duration_sec = Math.max(1, Math.round((finalPatch.done_at - started) / 1000));
+      }
+      if (finalPatch.started_at && !finalPatch.status && job.status === 'queued') {
+        finalPatch.status = 'in_progress';
+      }
+      // first crew member who touches a job claims it (multi-worker attribution in Live)
+      const nextStatus = finalPatch.status || job.status;
+      const actor = sessionRef.current;
+      if (!job.assigned_worker_id && actor && nextStatus !== 'queued') {
+        finalPatch.assigned_worker_id = actor.id;
+        finalPatch.assigned_name = actor.name;
+      }
+    }
+    const nextJobs = curJobs.map((j) => (j.id === jobId ? { ...j, ...finalPatch } : j));
+    setJobs(nextJobs);
+    // local Car Memory enrichment on done
+    let nextVehicles = stateRef.current.vehicles;
+    if (job && finalPatch.status === 'done') {
+      const key = job.plate_key || (job.plate ?? '').replace(/[^0-9]/g, '');
+      if (key) {
+        const existing = nextVehicles.find((v) => v.plate_key === key);
+        if (existing) {
+          nextVehicles = nextVehicles.map((v) => v.id === existing.id ? {
+            ...v, last_floor_code: job.floor_code, last_pillar_code: job.pillar_code,
+            last_washed_at: now, seen_count: (v.seen_count || 0) + 1, updated_at: now,
+          } : v);
+        } else {
+          nextVehicles = [...nextVehicles, {
+            id: uid('vh'), company_id: sessionRef.current?.company_id, building_id: job.building_id,
+            plate_key: key, plate_display: job.plate || key, model: job.model_text || '', color: '',
+            notes: '', scratch_notes: [], last_floor_code: job.floor_code, last_pillar_code: job.pillar_code,
+            last_washed_at: now, seen_count: 1, updated_at: now,
+          }];
+        }
+        setVehicles(nextVehicles);
+      }
+    }
+    persistSnap({ jobs: nextJobs, vehicles: nextVehicles });
+    const op = createOp('job_event', 'update', { job_id: jobId, patch: finalPatch, message: opts?.message, client_ts: now });
+    await queueOp(op);
+  }, [persistSnap, queueOp]);
+
+  const undoDone = useCallback(async (jobId: string) => {
+    await jobEvent(jobId, { status: 'queued', done_at: null, duration_sec: null });
+  }, [jobEvent]);
+
+  const saveVehicle = useCallback(async (input: Partial<Vehicle> & { plate_display: string; plate_key?: string }): Promise<Vehicle> => {
+    const now = Date.now();
+    const key = input.plate_key || input.plate_display.replace(/[^0-9]/g, '');
+    const existing = stateRef.current.vehicles.find((v) => (input.id && v.id === input.id) || (!input.id && v.plate_key === key));
+    const v: Vehicle = {
+      id: existing?.id ?? input.id ?? uid('vh'),
+      company_id: sessionRef.current?.company_id,
+      building_id: stateRef.current.building?.slug,
+      plate_key: key,
+      plate_display: input.plate_display.trim(),
+      model: input.model ?? existing?.model ?? '',
+      color: input.color ?? existing?.color ?? '',
+      notes: input.notes ?? existing?.notes ?? '',
+      scratch_notes: input.scratch_notes ?? existing?.scratch_notes ?? [],
+      last_floor_code: input.last_floor_code ?? existing?.last_floor_code ?? null,
+      last_pillar_code: input.last_pillar_code ?? existing?.last_pillar_code ?? null,
+      last_washed_at: input.last_washed_at ?? existing?.last_washed_at ?? null,
+      seen_count: input.seen_count ?? existing?.seen_count ?? 0,
+      created_at: existing?.created_at ?? now,
+      updated_at: now,
+      client_uuid: uuid(),
+    };
+    const next = existing ? stateRef.current.vehicles.map((x) => (x.id === existing.id ? v : x)) : [...stateRef.current.vehicles, v];
+    setVehicles(next);
+    persistSnap({ vehicles: next });
+    await queueOp(createOp('vehicle_save', existing ? 'update' : 'insert', { vehicle: v }));
+    return v;
+  }, [persistSnap, queueOp]);
+
+  const addVehicleNote = useCallback(async (vehicleId: string, text: string, kind: 'note' | 'scratch' = 'note') => {
+    const now = Date.now();
+    const cur = stateRef.current.vehicles;
+    const v = cur.find((x) => x.id === vehicleId);
+    if (!v) return;
+    const next = cur.map((x) => x.id === vehicleId ? {
+      ...x,
+      notes: kind === 'note' ? (x.notes ? `${x.notes} · ${text}` : text) : x.notes,
+      scratch_notes: kind === 'scratch' ? [...(x.scratch_notes || []), `${new Date(now).toLocaleDateString()} ${text}`] : x.scratch_notes,
+      updated_at: now,
+    } : x);
+    setVehicles(next);
+    persistSnap({ vehicles: next });
+    await queueOp(createOp('vehicle_note', 'insert', { vehicle_id: vehicleId, kind, text, created_at: now }));
+  }, [persistSnap, queueOp]);
+
+  const addPhoto = useCallback(async (jobId: string, kind: 'before' | 'after' | 'scratch' | 'issue' | 'key', blob: Blob) => {
+    const rec: PendingPhotoRecord = {
+      client_uuid: uuid(), job_id: jobId, shift_id: stateRef.current.shift?.id, kind,
+      taken_at: Date.now(), blob,
+    };
+    const db = await getDB();
+    await putPendingPhoto(rec, db);
+    await bumpQueue();
+    if (navigator.onLine) await uploadPhotoRecord(rec);
+    await bumpQueue();
+  }, [bumpQueue, uploadPhotoRecord]);
+
+  const managerReply = useCallback(async (jobId: string, text: string) => {
+    const s = sessionRef.current;
+    if (!s) return;
+    const nextJobs = stateRef.current.jobs.map((j) => (j.id === jobId ? { ...j, manager_reply: text, updated_at: Date.now() } : j));
+    setJobs(nextJobs);
+    persistSnap({ jobs: nextJobs });
+    try {
+      if (navigator.onLine && s.token !== 'local') {
+        await replyApi(s.token, jobId, text);
+        await queueOp(createOp('job_event', 'update', {
+          job_id: jobId, patch: { manager_reply: text, updated_at: Date.now() },
+          message: { kind: 'reply', original_text: text, original_lang: 'ko' }, client_ts: Date.now(),
+        }));
+      } else {
+        await queueOp(createOp('job_event', 'update', {
+          job_id: jobId, patch: { manager_reply: text, updated_at: Date.now() },
+          message: { kind: 'reply', original_text: text, original_lang: 'ko' }, client_ts: Date.now(),
+        }));
+      }
+    } catch {
+      await queueOp(createOp('job_event', 'update', {
+        job_id: jobId, patch: { manager_reply: text, updated_at: Date.now() },
+        message: { kind: 'reply', original_text: text, original_lang: 'ko' }, client_ts: Date.now(),
+      }));
+    }
+  }, [persistSnap, queueOp]);
+
+  const setWorkerPos = useCallback(async (pos: WorkerPos | null) => {
+    setWorkerPosState(pos);
+    persistSnap({ workerPos: pos });
+  }, [persistSnap]);
+
+  const resortFromHere = useCallback(async () => {
+    const b = stateRef.current.building;
+    const s = sessionRef.current;
+    const pos = stateRef.current.workerPos;
+    if (!b || !s) return;
+    const shifted = stateRef.current.jobs.map((j) => ({ ...j, route_order: j.status === 'queued' || j.status === 'in_progress' ? j.route_order : j.route_order }));
+    const queued = shifted.filter((j) => j.status === 'queued' || j.status === 'in_progress');
+    const rest = shifted.filter((j) => !(j.status === 'queued' || j.status === 'in_progress'));
+    const routed = applyRoute(queued, b, pos ? 'my_floor' : 'default', pos);
+    const maxOrder = rest.reduce((m, j) => Math.max(m, j.route_order), 0);
+    const rerouted = routed.map((j, i) => ({ ...j, route_order: maxOrder + i + 1 }));
+    const all = [...rest, ...rerouted].sort((a, b2) => a.route_order - b2.route_order).map((j, i) => ({ ...j, route_order: i + 1 }));
+    setJobs(all);
+    persistSnap({ jobs: all });
+    if (all.length) {
+      await queueOp(createOp('shift_save', 'update', {
+        shift: stateRef.current.shift, jobs: all, route_only: true,
+      }));
+    }
+  }, [persistSnap, queueOp]);
+
+  const closeShift = useCallback(async () => {
+    const sh = stateRef.current.shift;
+    const s = sessionRef.current;
+    if (!sh || !s) return;
+    const closed: Shift = { ...sh, status: 'closed' };
+    setShift(closed);
+    persistSnap({ shift: closed });
+    try {
+      if (navigator.onLine && s.token !== 'local') await closeShiftApi(s.token, sh.id);
+      else await queueOp(createOp('shift_save', 'update', { shift: closed, jobs: [] }));
+    } catch {
+      await queueOp(createOp('shift_save', 'update', { shift: closed, jobs: [] }));
+    }
+  }, [persistSnap, queueOp]);
+
+  const switchBuilding = useCallback(async (id: string) => {
+    const s = sessionRef.current;
+    if (!s) return;
+    try {
+      const data = await switchBuildingApi(s.token, id);
+      if (data?.session) applyServerState(data, { keepRole: true });
+      else await refresh();
+      showToast(i18nTranslate(stateRef.current.lang, 'bld.active'));
+    } catch {
+      showToast(i18nTranslate(stateRef.current.lang, 'bld.save_error'));
+    }
+  }, [applyServerState, refresh, showToast]);
+
+  const addBuilding = useCallback(async (name: string, levels: number) => {
+    const s = sessionRef.current;
+    if (!s) return;
+    const res = await buildingCreateApi(s.token, { name, levels });
+    if (res?.state) applyServerState(res.state, { keepRole: true });
+    else await refresh();
+    showToast(i18nTranslate(stateRef.current.lang, 'bld.created'));
+  }, [applyServerState, refresh, showToast]);
+
+  const saveCalibration = useCallback(async (floorCode: string, zones: BuildingMap['floors'][number]['zones']) => {
+    const b = stateRef.current.building;
+    if (!b) return;
+    const nextBuilding: BuildingMap = {
+      ...b,
+      floors: b.floors.map((f) => (f.code === floorCode ? { ...f, zones } : f)),
+    };
+    setBuilding(nextBuilding);
+    persistSnap({ building: nextBuilding });
+    await queueOp(createOp('calibration', 'update', { building_slug: b.slug, floor_code: floorCode, zones }));
+    showToast(i18nTranslate(stateRef.current.lang, 'bld.saved_calibration'));
+  }, [persistSnap, queueOp, showToast]);
+
+  const rotateInvite = useCallback(async (): Promise<string | null> => {
+    const s = sessionRef.current;
+    if (!s) return null;
+    try {
+      const res = await rotateInviteApi(s.token);
+      if (res?.code) {
+        const ns = { ...s, invite_code: res.code };
+        sessionRef.current = ns;
+        setSession(ns);
+        persistSnap({ session: ns });
+        return res.code as string;
+      }
+    } catch { /* ignore */ }
+    return null;
+  }, [persistSnap]);
+
+  const translateText = useCallback(async (text: string, target: Lang): Promise<string | null> => {
+    if (!text) return '';
+    if (target === 'ko') return text;
+    const g = glossaryTranslate(text, target);
+    if (g.covered) return g.text;
+    const memKey = `${target}:${text}`;
+    if (trMem.current[memKey]) return trMem.current[memKey];
+    if (!trCache.current[target]) {
+      try {
+        const saved = await kvGet<Record<string, string>>(trKey(target));
+        trCache.current[target] = saved ?? {};
+      } catch { trCache.current[target] = {}; }
+    }
+    if (trCache.current[target][text]) {
+      trMem.current[memKey] = trCache.current[target][text];
+      return trCache.current[target][text];
+    }
+    const s = sessionRef.current;
+    if (!s || s.token === 'local' || typeof navigator === 'undefined' || !navigator.onLine) return null;
+    try {
+      const res = await translateApi(s.token, [text], target);
+      const tr = res.translations?.[0];
+      if (tr?.text) {
+        trCache.current[target][text] = tr.text;
+        trMem.current[memKey] = tr.text;
+        kvSet(trKey(target), trCache.current[target]).catch(() => {});
+        return tr.text;
+      }
+    } catch { /* ignore */ }
+    return null;
+  }, []);
+
+  const leaveAll = useCallback(async () => {
+    try {
+      const cur = sessionRef.current;
+      if (cur) await kvDel(snapKey(cur.id));
+      localStorage.removeItem(K_CURRENT);
+    } catch { /* ignore */ }
+    sessionRef.current = null;
+    setSession(null);
+    setCompany(null);
+    setBuilding(null);
+    setBuildings([]);
+    setShift(null);
+    setJobs([]);
+    setVehicles([]);
+    setPhotos([]);
+    setWorkerPosState(null);
+    setLastSync(null);
+  }, []);
+
+  const value = useMemo<AppContextValue>(() => ({
+    ready, lang, setLang, session, company, building, buildings, shift, jobs, vehicles, photos, pendingPhotos,
+    workerPos, viewRole, setViewRole, online, queueCount, syncing, lastSync, toast, showToast, t,
+    onboard, join, startDemo, refresh, syncNow, saveDispatch, jobEvent, undoDone, saveVehicle, addVehicleNote,
+    addPhoto, managerReply, setWorkerPos, resortFromHere, closeShift, switchBuilding, addBuilding,
+    saveCalibration, rotateInvite, translateText, leaveAll,
+  }), [ready, lang, setLang, session, company, building, buildings, shift, jobs, vehicles, photos, pendingPhotos,
+    workerPos, viewRole, setViewRole, online, queueCount, syncing, lastSync, toast, showToast, t, onboard, join,
+    startDemo, refresh, syncNow, saveDispatch, jobEvent, undoDone, saveVehicle, addVehicleNote, addPhoto,
+    managerReply, setWorkerPos, resortFromHere, closeShift, switchBuilding, addBuilding, saveCalibration,
+    rotateInvite, translateText, leaveAll]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useApp outside AppProvider');
+  return ctx;
+}
+
+export function useT() {
+  return useApp().t;
+}
+
+export type { LivePayload };
