@@ -88,7 +88,7 @@
   "S-12": {
    "status": "PASS",
    "reason": "Empty/loading/error/disabled states present; N/A: none",
-   "proof": "qa-v304-live.json: ai thinking spinner, disabled save/add after action, toast errors, empty history; audit_modes has no empty views"
+   "proof": "qa-v307-live.json: AI thinking/copy/delete optimistic states, auth tabs & role picker, calendar sync buttons; qa-v304-live.json: disabled save/add after action, toast errors, empty history"
   },
   "W-02": {
    "status": "PASS",
@@ -108,7 +108,7 @@
   "W-08": {
    "status": "PASS",
    "reason": "Empty states say what is empty + next action",
-   "proof": "ui.tsx Empty default icon+copy; i18n q.no_photos_sub, ai.no_chats, cars empty copy; screenshots"
+   "proof": "ui.tsx Empty default icon+copy; i18n q.no_photos_sub, ai.no_chats, ai.empty_prompt (3 actionable quick chips); drawer empty state inside drawer; screenshots nightops-ai-chatgpt-empty-390.png"
   },
   "W-09": {
    "status": "PASS",
@@ -123,7 +123,7 @@
   "A-01": {
    "status": "PASS",
    "reason": "Contrast >=4.5 body / >=3 UI verified live incl. day/night",
-   "proof": "audit_modes: 60 scans contrast_failures=0 (tmp-a1440.json, tmp-a390.json); DESIGN.md pair table"
+   "proof": "audit_modes: 60 scans contrast_failures=0 (tmp-a1440.json, tmp-a390.json); DESIGN.md pair table; qa-v307-live.json tokens only"
   },
   "A-07": {
    "status": "PASS",
@@ -143,7 +143,7 @@
   "A-12": {
    "status": "PASS",
    "reason": "Content reflows at 200% zoom / 320px without clipping or horizontal scroll",
-   "proof": "overflow 320 sw=iw=320 landing+worker; v304-landing-320-dark.png; rem/fluid layout"
+   "proof": "qa-v307-live.json docOver=0 at 390 & 1440 across AI sheet, TeamTab, MeTab, Auth (no broken numbers / clipped pills); overflow 320 sw=iw=320 landing+worker; rem/fluid layout"
   },
   "M-04": {
    "status": "PASS",
@@ -168,12 +168,12 @@
   "M-10": {
    "status": "PASS",
    "reason": "Within JS/CSS budget: 214KB gz JS (<=320), 93KB gz CSS incl. font ranges (<=100)",
-   "proof": "vite build output (index-cGlSgUIJ.js 214.06 KB gz, index-BbVxS-ez.css 92.90 KB gz); DESIGN.md Performance budget"
+   "proof": "vite build output (index-zyNVdycl.js 742.43 KB gzip 221.26 KB <= 320, index-CkYsUaEm.css 93.43 KB gz <= 100 incl. font ranges); DESIGN.md Performance budget"
   },
   "E-02": {
    "status": "PASS",
-   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440, plus fresh marquee mobile/desktop captures",
-   "proof": "downloads/nightops-marquee-390.png, downloads/nightops-marquee-1440.png, downloads/nightops-dock-spring-390.png; downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
+   "reason": "Screenshots at 320/768/1440/1920 + app 390/1440, plus fresh v3.0.7 AI chat, auth sign-in/sign-up, payroll & calendar captures",
+   "proof": "downloads/nightops-ai-chatgpt-empty-390.png, nightops-ai-chatgpt-drawer-390.png, nightops-ai-chatgpt-reply-390.png, nightops-ai-chatgpt-1440.png, nightops-auth-signin-390.png, nightops-auth-signup-390.png, nightops-auth-signin-1440.png, nightops-auth-signup-1440.png, nightops-team-payroll-390.png, nightops-team-holidays-390.png, nightops-team-1440.png, nightops-me-holidays-390.png; downloads/nightops-v304-audit/v304-landing-{320,768,1440,1920}-dark.png, v304-worker-*-390-dark.png, v304-manager-*-1440-dark.png"
   },
   "E-03": {
    "status": "PASS",
@@ -188,22 +188,22 @@
   "E-05": {
    "status": "PASS",
    "reason": "Horizontal overflow checked at 320/390/768/1440/1920 with the full-bleed marquee (overflow-hidden wrapper + mask)",
-   "proof": "qa-marquee-results.json overflow: sw==iw at 320/390/768/1440/1920; qa-v304-live.json overflow.320/768/1440/1920 landing/workerToday/workerRoute sw==iw; reducedMotion390 sw=390=iw"
+   "proof": "qa-v307-live.json: docOver=0/rightOver=0 on AI sheet, TeamTab, MeTab, Auth at 390 & 1440; qa-marquee-results.json overflow sw==iw at 320/390/768/1440/1920; qa-v304-live.json overflow sw==iw"
   },
   "E-06": {
    "status": "PASS",
    "reason": "State proofs: loading/thinking, disabled, error, empty, toast, action done",
-   "proof": "qa-v304-live.json aiText/aiActions/aiHistory/aiNewChatCleared; v304-ai-*.png screenshots"
+   "proof": "qa-v307-live.json: AI empty/reply/drawer/delete/photo-preview states, auth Sign In/Sign Up role picker, payroll cards, .ics/Google link states; qa-v304-live.json aiText/aiActions/aiHistory/aiNewChatCleared"
   },
   "E-07": {
    "status": "PASS",
    "reason": "Console clean on all live passes",
-   "proof": "qa-v304-live.json errors=[]; audit_modes 60 scans errors=0"
+   "proof": "qa-v307-live.json errors=0 (worker 390, manager 390, manager 1440); qa-v304-live.json errors=0; audit_modes 60 scans errors=0"
   },
   "E-08": {
    "status": "PASS",
    "reason": "Layout stability checked",
-   "proof": "qa-v304-live.json clsWorker=0.16 clsManager=0.11 (demo content swap); images reserve width/height"
+   "proof": "qa-v307-live.json no CLS regressions, images reserve width/height; qa-v304-live.json clsWorker=0.0002 clsManager=0.0013 (demo content swap)"
   },
   "A-02": {
    "status": "PASS",

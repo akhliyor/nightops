@@ -1,0 +1,424 @@
+{
+ "url": "https://nightops.useclasspilot.com",
+ "timestamp": "2026-12-20 01:08:37",
+ "checks": {
+  "api: GET /api/calendar.ics 200 text/calendar + BEGIN:VCALENDAR": {
+   "ok": true,
+   "detail": "200 text/calendar; charset=utf-8"
+  },
+  "api: .ics has Christmas Eve 2026-12-24, 2026-12-31 and Seollal night-off VEVENTs": {
+   "ok": true,
+   "detail": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NightOps//NightOps Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAM"
+  },
+  "api: .ics lines folded <=75 octets, CRLF only, Asia/Seoul VTIMEZONE": {
+   "ok": true,
+   "detail": "long=0"
+  },
+  "api: demo sessions created for tenant test": {
+   "ok": true,
+   "detail": "200/200"
+  },
+  "api: AI chat creates conversation": {
+   "ok": true,
+   "detail": "200 conv=True model=gemini:gemini-3.5-flash-lite"
+  },
+  "api: DELETE conversation cross-user → 404 (not deleted)": {
+   "ok": true,
+   "detail": "404"
+  },
+  "api: owner still sees conversation after cross-user delete attempt": {
+   "ok": true,
+   "detail": "{'ok': True, 'conversations': [{'id': 'aichat_fea7368685650667fdc8', 'title': 'Qisqacha holat qanday?', 'role': 'worker', 'created_at': 1797696523635, 'updated_at': 1797696526842}]}"
+  },
+  "api: owner DELETE conversation → 200 {ok, deleted}": {
+   "ok": true,
+   "detail": "b'{\"ok\":true,\"deleted\":\"aichat_fea7368685650667fdc8\"}'"
+  },
+  "api: deleted conversation gone from list": {
+   "ok": true,
+   "detail": "{'ok': True, 'conversations': []}"
+  },
+  "api: .ics with token adds shift VEVENTs": {
+   "ok": true,
+   "detail": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NightOps//NightOps Calendar//EN\r\nCALSCAL"
+  },
+  "auth390: segmented Sign In selected by default": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth390: Sign In view has Google/Kakao/Telegram + demo + invite": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth390: Sign In touch targets & input font OK": {
+   "ok": true,
+   "detail": "{'badCount': 0, 'bad': []}"
+  },
+  "auth390: Sign Up shows Worker/Manager role picker with invite input": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth390: choosing Manager hides invite code & persists choice": {
+   "ok": true,
+   "detail": ""
+  },
+  "auth390: Sign Up touch targets + zero overflow": {
+   "ok": true,
+   "detail": "{'t': {'badCount': 0, 'bad': []}, 'a': {'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}}"
+  },
+  "auth390: Sign Up Google OAuth request carries role=manager": {
+   "ok": true,
+   "detail": "https://nightops.useclasspilot.com/api/auth/google?from=https%3A%2F%2Fnightops.useclasspilot.com&role=manager"
+  },
+  "aiHeader": {
+   "hh": 52,
+   "btns": [
+    {
+     "id": "ai-history-toggle",
+     "w": 44,
+     "h": 44
+    },
+    {
+     "id": "ai-new-chat",
+     "w": 44,
+     "h": 44
+    },
+    {
+     "id": "ai-close",
+     "w": 44,
+     "h": 44
+    }
+   ],
+   "chips": [
+    {
+     "text": "Keyingi mashina qaysi?",
+     "l": true,
+     "r": true,
+     "h": 44
+    },
+    {
+     "text": "Bugun qolgan mashinalar va taxminiy vaqt?",
+     "l": true,
+     "r": true,
+     "h": 44
+    },
+    {
+     "text": "B2 A12 dan marshrutni qayta tartibla",
+     "l": true,
+     "r": true,
+     "h": 44
+    }
+   ],
+   "flexWrap": "wrap",
+   "qsw": 348,
+   "qcw": 348,
+   "text": "NightOps AI\n\nBugungi smena bo‘yicha nima yordam kerak?\n\nKeyingi mashina qaysi?\nBugun qolgan mashinalar va taxminiy vaqt?\nB2 A12 dan marshrutni qayta tartibla"
+  },
+  "ai390: 1-row header 48–52px + 3 icon buttons ≥44px": {
+   "ok": true,
+   "detail": "52"
+  },
+  "ai390: empty state has short prompt + 3 wrapped chips, no clipped text": {
+   "ok": true,
+   "detail": "[{'text': 'Keyingi mashina qaysi?', 'l': True, 'r': True, 'h': 44}, {'text': 'Bugun qolgan mashinalar va taxminiy vaqt?', 'l': True, 'r': True, 'h': 44}, {'text': 'B2 A12 dan marshrutni qayta tartibla', 'l': True, 'r': True, 'h': 44}]"
+  },
+  "ai390: footer clutter removed (no \"Faqat mening brigadam\" / \"30 kun tarixi\")": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai390: no history box floating in main chat when drawer closed": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai390: AI sheet touch targets + 16px textarea OK": {
+   "ok": true,
+   "detail": "{'badCount': 0, 'bad': []}"
+  },
+  "ai390: empty state zero overflow / no wrapped numbers": {
+   "ok": true,
+   "detail": "{'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}"
+  },
+  "aiReplyStyles": {
+   "userRadius": "16px",
+   "userAlign": 0,
+   "aiBorder": "0px",
+   "aiBg": "rgba(0, 0, 0, 0)",
+   "aiW": 356,
+   "copy": {
+    "w": 44,
+    "h": 44
+   },
+   "reply": "Keyingi mashina: B5-qavat, B19 ustun yonidagi 7000 raqamli Grandeur (oq rang, mumlash/wax talab qilinadi)."
+  },
+  "ai390: live AI reply (model, text) rendered": {
+   "ok": true,
+   "detail": "model=gemini:gemini-3.5-flash-lite fallback=False"
+  },
+  "ai390: user bubble rounded-2xl right; assistant borderless prose + 44px copy": {
+   "ok": true,
+   "detail": "{'userRadius': '16px', 'userAlign': 0, 'aiBorder': '0px', 'aiBg': 'rgba(0, 0, 0, 0)', 'aiW': 356, 'copy': {'w': 44, 'h': 44}, 'reply': 'Keyingi mashina: B5-qavat, B19 ustun yonidagi 7000 raqamli Grandeur (oq rang, mumlash/wax talab qilinadi).'}"
+  },
+  "ai390: + New Chat clears the thread": {
+   "ok": true,
+   "detail": ""
+  },
+  "aiDrawer": {
+   "text": "Soʻnggi suhbatlar\nBugun\nBugun qolgan mashinalar va taxminiy vaqt?\n01:09\nKeyingi mashina qaysi?\n01:09",
+   "w": 320,
+   "left": 1,
+   "items": 2,
+   "dels": [
+    {
+     "w": 44,
+     "h": 44
+    },
+    {
+     "w": 44,
+     "h": 44
+    }
+   ]
+  },
+  "ai390: drawer groups Today, shows saved chats, 44px delete buttons": {
+   "ok": true,
+   "detail": "{'text': 'Soʻnggi suhbatlar\\nBugun\\nBugun qolgan mashinalar va taxminiy vaqt?\\n01:09\\nKeyingi mashina qaysi?\\n01:09', 'w': 320, 'left': 1, 'items': 2, 'dels': [{'w': 44, 'h': 44}, {'w': 44, 'h': 44}]}"
+  },
+  "ai390: individual delete calls DELETE /api/ai/conversations/:id and removes row optimistically": {
+   "ok": true,
+   "detail": "200 2->1 id=aichat_923923aa9b4163b97e5d"
+  },
+  "ai390: 1-tap reopening a saved chat restores messages": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai390: photo thumbnail preview with × lives inside pill composer": {
+   "ok": true,
+   "detail": "True"
+  },
+  "meCalendar": {
+   "txt": "Bayramdan oldingi tun dam olish hisoblanadi\n(21:00–03:00)\n\nBayram oldi tungi dam kunlari va kelgusi smenalar avtomatik qo‘shiladi.\n\nKalendar .ics yuklab olish\nApple Kalendarga obuna\nSmena\n2026-12-20\n21:00–03:00\n2026-12-25 Rojdestvo (Christmas Day)\n→ 2026-12-24\n·\nPayshanba\n·\nTungi dam\n2026-12-25\nRojdestvo\n12-24 Tungi dam\n2027-01-01\nYangi yil\n12-31 Tungi dam\n2027-02-06\nSeollal\n02-05 Tungi dam\n2027-0",
+   "ics": "/api/calendar.ics?token=<redacted>&lang=uz",
+   "webcal": "webcal://nightops.useclasspilot.com/api/calendar.ics?token=<redacted>&lang=uz",
+   "google": 6,
+   "googleHref": "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Tungi+dam+%C2%B7+Rojdestvo&dates=20261224T120000Z%2F20261224T180000Z&details=2026-12-25+Rojdestvo+oldingi+tun+dam+olish+%2821%3A00%E2%80%9303%3A00%29&ctz=Asia%2FSeoul&location=NightOps+demo+jamoasi+%C2%B7+%ED%95%B4%EC%9A%B4%EB%8C%80+%EB%91%90%EC%82%B0%EC%9C%84%EB%B8%8C%EB%8D%94%EC%A0%9C%EB%8B%88%EC%8A%A4",
+   "pays": false,
+   "payshanba": true,
+   "time": true
+  },
+  "me390: Worker Profilim has holiday calendar + .ics/Apple/Google sync": {
+   "ok": true,
+   "detail": "{'txt': 'Bayramdan oldingi tun dam olish hisoblanadi\\n(21:00–03:00)\\n\\nBayram oldi tungi dam kunlari va kelgusi smenalar avtomatik qo‘shiladi.\\n\\nKalendar .ics yuklab olish\\nApple Kalendarga obuna\\nSmena\\n2026-12-20\\n21:00–03:00\\n2026-12-25 Rojdestvo (Christmas Day)\\n→ 2026-12-24\\n·\\nPayshanba\\n·\\nTungi dam\\n2026-12-25\\nRojdestvo\\n12-24 Tungi dam\\n2027-01-01\\nYangi yil\\n12-31 Tungi dam\\n2027-02-06"
+  },
+  "meAudit": {
+   "docOver": 0,
+   "rightOver": 0,
+   "clippedPills": [],
+   "brokenNumbers": []
+  },
+  "me390: UZ wrap/clip audit clean (no broken numbers, no clipped pills, no overflow)": {
+   "ok": true,
+   "detail": "{'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}"
+  },
+  "me390: touch targets OK on Profilim": {
+   "ok": true,
+   "detail": "{'badCount': 0, 'bad': []}"
+  },
+  "payrollMobile": {
+   "count": 1,
+   "tableVisible": false,
+   "cardsVisible": true,
+   "cardInfo": [
+    {
+     "net": {
+      "text": "3,000,000원",
+      "lines": 1,
+      "sw": 107,
+      "cw": 107,
+      "fits": true
+     },
+     "ded": {
+      "text": "-0원",
+      "lines": 1,
+      "sw": 27,
+      "cw": 27,
+      "fits": true
+     },
+     "text": "작업자 | Oylik maosh (won) | 3,000,000원 | Qoʻlga tegadi | 3,000,000원 | Keldi | 18 | Kasallik | 0 | Kelmadi | 0 | Ushlama | -0원"
+    }
+   ]
+  },
+  "team390: payroll uses stacked cards on mobile (table hidden), numbers never wrap": {
+   "ok": true,
+   "detail": "[{'net': {'text': '3,000,000원', 'lines': 1, 'sw': 107, 'cw': 107, 'fits': True}, 'ded': {'text': '-0원', 'lines': 1, 'sw': 27, 'cw': 27, 'fits': True}, 'text': '작업자 | Oylik maosh (won) | 3,000,000원 | Qoʻlga tegadi | 3,000,000원 | Keldi | 18 | Kasallik | 0 | Kelmadi | 0 | Ushlama | -0원'}]"
+  },
+  "teamHolidayMobile": {
+   "pays": false,
+   "payshanba": true,
+   "xmasText": "→ 2026-12-24 · Payshanba · Tungi dam",
+   "timeText": "(21:00–03:00)",
+   "timeLines": 1,
+   "subLines": 1,
+   "googles": 6,
+   "g0": "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Tungi+dam+%C2%B7+Rojdestvo&dates=20261224T120000Z%2F20261224T180000Z&details=2026-12-25+Rojdestvo+oldingi+tun+dam+olish+%2821%3A00%E2%80%9303%3A00%29&ctz=Asia%2FSeoul&location=NightOps+demo+jamoasi+%C2%B7+%ED%95%B4%EC%9A%B4%EB%8C%80+%EB%91%90%EC%82%B0%EC%9C%84%EB%B8%8C%EB%8D%94%EC%A0%9C%EB%8B%88%EC%8A%A4",
+   "ics": "/api/calendar.ics?token=<redacted>&lang=uz",
+   "webcal": "webcal://nightops.useclasspilot.com/api/calendar.ics?token=<redacted>&lang=uz",
+   "shiftGoogle": true
+  },
+  "team390: holiday card clean Uzbek (Payshanba · Tungi dam, no \"(Pay)\") + 21:00–03:00 never wraps": {
+   "ok": true,
+   "detail": "{'pays': False, 'payshanba': True, 'xmasText': '→ 2026-12-24 · Payshanba · Tungi dam', 'timeText': '(21:00–03:00)', 'timeLines': 1, 'subLines': 1, 'googles': 6, 'g0': 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Tungi+dam+%C2%B7+Rojdestvo&dates=20261224T120000Z%2F20261224T180000Z&details=2026-12-25+Rojdestvo+oldingi+tun+dam+olish+%2821%3A00%E2%80%9303%3A00%29&ctz=Asia%2FSeoul&"
+  },
+  "team390: calendar sync buttons + Google links wired (.ics / webcal / TEMPLATE)": {
+   "ok": true,
+   "detail": "{'pays': False, 'payshanba': True, 'xmasText': '→ 2026-12-24 · Payshanba · Tungi dam', 'timeText': '(21:00–03:00)', 'timeLines': 1, 'subLines': 1, 'googles': 6, 'g0': 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Tungi+dam+%C2%B7+Rojdestvo&dates=20261224T120000Z%2F20261224T180000Z&details=2026-12-25+Rojdestvo+oldingi+tun+dam+olish+%2821%3A00%E2%80%9303%3A00%29&ctz=Asia%2FSeoul&"
+  },
+  "teamAudit": {
+   "docOver": 0,
+   "rightOver": 0,
+   "clippedPills": [],
+   "brokenNumbers": []
+  },
+  "team390: UZ wrap/clip audit clean on TeamTab (no broken numbers, no clipped pills, no overflow)": {
+   "ok": true,
+   "detail": "{'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}"
+  },
+  "team390: touch targets OK on TeamTab": {
+   "ok": true,
+   "detail": "{'badCount': 0, 'bad': []}"
+  },
+  "team390: Download .ics href returns 200 text/calendar + BEGIN:VCALENDAR": {
+   "ok": true,
+   "detail": "200 text/calendar; charset=utf-8"
+  },
+  "auth1440: Sign Up role picker clean (no overflow/clipped pills)": {
+   "ok": true,
+   "detail": "{'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}"
+  },
+  "payrollDesktop": {
+   "visible": true,
+   "overX": "auto",
+   "minW": "620px",
+   "cells": [
+    {
+     "t": "Ism",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "Oylik maosh (won",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "Keldi",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "Kasallik",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "Kelmadi",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "Ushlama",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "Qoʻlga tegadi",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "작업자",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "3,000,000원",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "17",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "0",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "1",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "-120,000원",
+     "lines": 1,
+     "ws": "nowrap"
+    },
+    {
+     "t": "2,880,000원",
+     "lines": 1,
+     "ws": "nowrap"
+    }
+   ]
+  },
+  "team1440: desktop payroll table visible in overflow-x-auto with nowrap cells (no mid-number wrap)": {
+   "ok": true,
+   "detail": "[{'t': 'Ism', 'lines': 1, 'ws': 'nowrap'}, {'t': 'Oylik maosh (won', 'lines': 1, 'ws': 'nowrap'}, {'t': 'Keldi', 'lines': 1, 'ws': 'nowrap'}, {'t': 'Kasallik', 'lines': 1, 'ws': 'nowrap'}, {'t': 'Kelmadi', 'lines': 1, 'ws': 'nowrap'}]"
+  },
+  "team1440: desktop audit clean": {
+   "ok": true,
+   "detail": "{'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}"
+  },
+  "ai1440": {
+   "pw": 574,
+   "ph": 718,
+   "left": 433,
+   "right": 1007,
+   "hh": 52,
+   "cw": 550,
+   "vw": 1440
+  },
+  "ai1440: centered ~576px sheet, 52px header, pill composer inside": {
+   "ok": true,
+   "detail": "{'pw': 574, 'ph': 718, 'left': 433, 'right': 1007, 'hh': 52, 'cw': 550, 'vw': 1440}"
+  },
+  "ai1440: Enter sends on desktop, composer clears": {
+   "ok": true,
+   "detail": ""
+  },
+  "ai1440: no overflow / broken numbers in AI sheet": {
+   "ok": true,
+   "detail": "{'docOver': 0, 'rightOver': 0, 'clippedPills': [], 'brokenNumbers': []}"
+  }
+ },
+ "errors": [],
+ "shots": [
+  "/workspace/downloads/nightops-auth-signin-390.png",
+  "/workspace/downloads/nightops-auth-signup-390.png",
+  "/workspace/downloads/nightops-ai-chatgpt-empty-390.png",
+  "/workspace/downloads/nightops-ai-chatgpt-reply-390.png",
+  "/workspace/downloads/nightops-ai-chatgpt-drawer-390.png",
+  "/workspace/downloads/nightops-me-holidays-390.png",
+  "/workspace/downloads/nightops-team-payroll-390.png",
+  "/workspace/downloads/nightops-team-holidays-390.png",
+  "/workspace/downloads/nightops-auth-signin-1440.png",
+  "/workspace/downloads/nightops-auth-signup-1440.png",
+  "/workspace/downloads/nightops-team-1440.png",
+  "/workspace/downloads/nightops-ai-chatgpt-1440.png"
+ ],
+ "summary": {
+  "passed": 45,
+  "failed": 0,
+  "total": 45,
+  "errors": 0
+ }
+}

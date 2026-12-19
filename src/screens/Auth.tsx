@@ -8,6 +8,7 @@ import { KakaoGlyph, TelegramGlyph } from './Landing';
 import { useApp } from '../lib/store';
 import { authConfigApi, googleAuthUrl, kakaoAuthUrl, telegramInitApi, telegramPollApi, type ServerAuthConfig } from '../lib/api';
 import { cls, copyText } from '../lib/utils';
+import { readSignupPrefs, saveSignupPrefs, type SignupRole } from '../lib/signup';
 
 const T = (lang: 'ko' | 'uz', ko: string, uz: string) => (lang === 'ko' ? ko : uz);
 
@@ -32,9 +33,15 @@ export function Auth({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState<'demo-w' | 'demo-m' | 'join' | null>(null);
   const [joinErr, setJoinErr] = useState<string | null>(null);
   const [legal, setLegal] = useState<LegalKind | null>(null);
+  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [signupRole, setSignupRole] = useState<SignupRole>('worker');
+  const [signupCode, setSignupCode] = useState('');
 
   useEffect(() => {
     authConfigApi().then(setConfig).catch(() => setConfig(null));
+    // Restore a sign-up choice if the user came back from OAuth before finishing setup.
+    const pref = readSignupPrefs();
+    if (pref) { setSignupRole(pref.role); setSignupCode(pref.code || ''); }
   }, []);
 
   // Return from Google / Kakao carries ?auth=... (the store boot handles the token, but a client-side
@@ -45,14 +52,21 @@ export function Auth({ onBack }: { onBack: () => void }) {
     if (err && err !== 'ok') showToast(t('auth.error'));
   }, [showToast, t]);
 
+  const persistSignup = () => {
+    if (mode !== 'up') return;
+    saveSignupPrefs({ role: signupRole, code: signupRole === 'worker' ? signupCode : '' });
+  };
   const clickGoogle = () => {
     if (config && !config.google) { showToast(t('auth.config_missing')); return; }
-    window.location.href = googleAuthUrl();
+    persistSignup();
+    window.location.href = googleAuthUrl(mode === 'up' ? signupRole : undefined);
   };
   const clickKakao = () => {
     if (config && !config.kakao) { showToast(t('auth.config_missing')); return; }
-    window.location.href = kakaoAuthUrl();
+    persistSignup();
+    window.location.href = kakaoAuthUrl(mode === 'up' ? signupRole : undefined);
   };
+  const openTelegram = () => { persistSignup(); setTgOpen(true); };
   const demo = async (role: 'worker' | 'manager') => {
     setBusy(role === 'worker' ? 'demo-w' : 'demo-m');
     try { await startDemo(role); } catch (e: any) { showToast(e?.message || t('auth.error')); } finally { setBusy(null); }
@@ -82,113 +96,194 @@ export function Auth({ onBack }: { onBack: () => void }) {
       </header>
 
       <main className="appscroll">
-        <div className="mx-auto w-full max-w-md px-5 pb-10 pt-6">
-          <div className="hero relative overflow-hidden p-5 text-center">
-            <div className="relative mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[20px] bg-card shadow-pill">
-              <img src="/icons/nightops-logo-256.png" alt="" width={56} height={56} className="h-14 w-14 rounded-[15px] object-cover" decoding="async" />
-            </div>
-            <h1 className="relative text-[24px] font-bold tracking-[-0.03em]">{t('auth.title')}</h1>
-            <p className="t-secondary pretty relative mx-auto mt-1.5 max-w-[300px] text-ink2">{t('auth.sub')}</p>
-          </div>
-
-          {/* social sign-in */}
-          <div className="mt-4 space-y-2.5">
+        <div className="mx-auto w-full max-w-md px-5 pb-10 pt-5">
+          {/* segmented: Kirish (Sign In) | Ro‘yxatdan o‘tish (Sign Up) */}
+          <div role="tablist" aria-label={T(lang, '로그인 / 회원가입', 'Kirish / Ro‘yxatdan o‘tish')} className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-hairline bg-inset p-1" data-testid="auth-tabs">
             <button
               type="button"
-              data-testid="auth-google"
-              onClick={clickGoogle}
-              className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn border border-hairline bg-card px-5 text-[15.5px] font-bold text-ink shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              role="tab"
+              id="auth-tab-signin"
+              aria-selected={mode === 'in'}
+              aria-controls="auth-panel"
+              data-testid="auth-tab-signin"
+              onClick={() => setMode('in')}
+              className={cls('tap min-h-[44px] rounded-full text-[13.5px] font-bold transition-colors', mode === 'in' ? 'bg-card text-ink shadow-[0_1px_2px_rgba(15,23,42,0.10)]' : 'text-ink2')}
             >
-              <GoogleIcon size={19} /> {t('auth.google')}
-              {config && !config.google ? <span className="chip chip-grey ml-1 text-[10px]">!</span> : null}
+              {t('auth.tab_signin')}
             </button>
             <button
               type="button"
-              data-testid="auth-kakao"
-              onClick={clickKakao}
-              className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn bg-[#FEE500] px-5 text-[15.5px] font-bold text-[#191600] shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              role="tab"
+              id="auth-tab-signup"
+              aria-selected={mode === 'up'}
+              aria-controls="auth-panel"
+              data-testid="auth-tab-signup"
+              onClick={() => setMode('up')}
+              className={cls('tap min-h-[44px] rounded-full text-[13.5px] font-bold transition-colors', mode === 'up' ? 'bg-card text-ink shadow-[0_1px_2px_rgba(15,23,42,0.10)]' : 'text-ink2')}
             >
-              <KakaoGlyph size={20} /> {t('auth.kakao')}
-              {config && !config.kakao ? <span className="chip bg-black/10 ml-1 text-[10px] text-[#5b5200]">!</span> : null}
-            </button>
-            <button
-              type="button"
-              data-testid="auth-telegram"
-              onClick={() => setTgOpen(true)}
-              className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn bg-[#1A75AD] px-5 text-[15.5px] font-bold text-white shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
-            >
-              <TelegramGlyph size={20} /> {t('auth.telegram')}
-              {config && !config.telegram ? <span className="chip bg-black/15 ml-1 text-[10px] text-white">!</span> : null}
+              {t('auth.tab_signup')}
             </button>
           </div>
 
-          <div className="my-5 flex items-center gap-3">
-            <span className="hairline flex-1" />
-            <span className="t-caption text-ink3">{t('auth.or')}</span>
-            <span className="hairline flex-1" />
-          </div>
-
-          {/* 1-tap demo */}
-          <div className="card p-3.5" data-testid="auth-demo-box">
-            <div className="mb-2.5 flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-accentSoft text-accent"><Zap size={14} /></span>
-              <div>
-                <div className="text-[14px] font-bold">{t('auth.demo_badge')} · 1-tap</div>
-                <div className="t-caption text-ink2">{t('auth.demo_sub')}</div>
+          <div id="auth-panel" role="tabpanel" aria-labelledby={mode === 'in' ? 'auth-tab-signin' : 'auth-tab-signup'}>
+            <div className="hero relative overflow-hidden p-5 text-center">
+              <div className="relative mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[20px] bg-card shadow-pill">
+                <img src="/icons/nightops-logo-256.png" alt="" width={56} height={56} className="h-14 w-14 rounded-[15px] object-cover" decoding="async" />
               </div>
+              <p className="t-micro relative text-accent">{mode === 'in' ? t('auth.welcome_back') : t('auth.signup_step')}</p>
+              <h1 className="relative mt-1 text-[24px] font-bold tracking-[-0.03em]">{mode === 'in' ? t('auth.title') : t('auth.signup_title')}</h1>
+              <p className="t-secondary pretty relative mx-auto mt-1.5 max-w-[300px] text-ink2">{mode === 'in' ? t('auth.welcome_back_sub') : t('auth.signup_sub')}</p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-testid="auth-demo-worker"
-                disabled={!!busy}
-                onClick={() => demo('worker')}
-                className="tap flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-[14px] border border-accent/40 bg-accentSoft px-3 text-accent"
-              >
-                {busy === 'demo-w' ? <Spinner size={18} /> : <Smartphone size={18} />}
-                <span className="text-[12.5px] font-bold leading-tight">{t('auth.demo_worker')}</span>
-              </button>
-              <button
-                type="button"
-                data-testid="auth-demo-manager"
-                disabled={!!busy}
-                onClick={() => demo('manager')}
-                className="tap flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-[14px] border border-route/40 bg-routeSoft px-3 text-route"
-              >
-                {busy === 'demo-m' ? <Spinner size={18} /> : <Users size={18} />}
-                <span className="text-[12.5px] font-bold leading-tight">{t('auth.demo_manager')}</span>
-              </button>
-            </div>
-          </div>
 
-          {/* invite-code join */}
-          <div className="mt-3">
-            <button type="button" data-testid="auth-invite-toggle" onClick={() => setCodeOpen((v) => !v)} className="btn-quiet w-full">
-              <UserRound size={14} /> {t('auth.invite')}
-            </button>
-            <AnimatePresence initial={false}>
-              {codeOpen && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <div className="card mt-2.5 space-y-2.5 p-3.5">
-                    <input className="field" aria-label={t('onb.name_ph')} data-testid="auth-join-name" placeholder={t('onb.name_ph')} value={joinName} onChange={(e) => setJoinName(e.target.value)} maxLength={40} />
+            {/* ── Sign Up · Step 1: pick Worker (Ishchi) or Manager (Menejer) ── */}
+            {mode === 'up' && (
+              <section className="mt-4" data-testid="auth-signup-role-card" aria-label={t('auth.signup_role')}>
+                <div className="mb-2 text-[12px] font-semibold text-ink2">{t('auth.signup_role')}</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    data-testid="auth-signup-role-worker"
+                    aria-pressed={signupRole === 'worker'}
+                    onClick={() => { setSignupRole('worker'); saveSignupPrefs({ role: 'worker', code: signupCode }); }}
+                    className={cls('tap flex min-h-[84px] flex-col items-start justify-center gap-1.5 rounded-[16px] border p-3 text-left transition-colors', signupRole === 'worker' ? 'border-accent bg-accentSoft' : 'border-hairline bg-card')}
+                  >
+                    <span className={cls('grid h-8 w-8 place-items-center rounded-[10px]', signupRole === 'worker' ? 'bg-accent text-white' : 'bg-inset text-ink2')}><Smartphone size={15} /></span>
+                    <span className={cls('text-[14px] leading-[18px] font-bold', signupRole === 'worker' ? 'text-accent' : 'text-ink')}>{t('auth.role_worker_label')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="auth-signup-role-manager"
+                    aria-pressed={signupRole === 'manager'}
+                    onClick={() => { setSignupRole('manager'); saveSignupPrefs({ role: 'manager', code: '' }); }}
+                    className={cls('tap flex min-h-[84px] flex-col items-start justify-center gap-1.5 rounded-[16px] border p-3 text-left transition-colors', signupRole === 'manager' ? 'border-route bg-routeSoft' : 'border-hairline bg-card')}
+                  >
+                    <span className={cls('grid h-8 w-8 place-items-center rounded-[10px]', signupRole === 'manager' ? 'bg-route text-white' : 'bg-inset text-ink2')}><Users size={15} /></span>
+                    <span className={cls('text-[14px] leading-[18px] font-bold', signupRole === 'manager' ? 'text-route' : 'text-ink')}>{t('auth.role_manager_label')}</span>
+                  </button>
+                </div>
+                <p className="t-caption mt-2 text-ink2">{signupRole === 'worker' ? t('auth.signup_worker_hint') : t('auth.signup_manager_hint')}</p>
+                {signupRole === 'worker' && (
+                  <div className="mt-2.5">
+                    <label className="label" htmlFor="auth-signup-invite">{t('auth.invite_optional')}</label>
                     <input
-                      className="field num text-center text-[20px] font-bold uppercase tracking-[0.22em]"
-                      data-testid="auth-join-code"
-                      aria-label={t('onb.code_ph')}
-                      placeholder={t('onb.code_ph')}
-                      value={joinCode}
+                      id="auth-signup-invite"
+                      data-testid="auth-signup-invite-code"
+                      aria-label={t('auth.invite_optional')}
+                      className="field num text-center text-[16px] font-bold uppercase tracking-[0.18em]"
+                      placeholder={t('auth.invite_ph')}
+                      value={signupCode}
                       maxLength={8}
-                      onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => { if (e.key === 'Enter') void submitJoin(); }}
+                      onChange={(e) => { const v = e.target.value.toUpperCase(); setSignupCode(v); saveSignupPrefs({ role: signupRole, code: v }); }}
                     />
-                    {joinErr && <p className="text-[13px] font-semibold text-bad">{joinErr}</p>}
-                    <button type="button" data-testid="auth-join-submit" className="btn-primary" disabled={busy === 'join' || joinCode.trim().length < 4} onClick={submitJoin}>
-                      {busy === 'join' ? t('common.loading') : t('onb.code_join')}
+                  </div>
+                )}
+                <p className="t-caption mt-2 font-semibold text-ink3">{t('auth.signup_as', { role: signupRole === 'worker' ? t('auth.role_worker_label') : t('auth.role_manager_label') })}</p>
+              </section>
+            )}
+
+            {/* social sign-in / sign-up */}
+            <div className={cls('space-y-2.5', mode === 'up' ? 'mt-3' : 'mt-4')}>
+              <button
+                type="button"
+                data-testid="auth-google"
+                onClick={clickGoogle}
+                className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn border border-hairline bg-card px-5 text-[15.5px] font-bold text-ink shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              >
+                <GoogleIcon size={19} /> {t('auth.google')}
+                {config && !config.google ? <span className="chip chip-grey ml-1 text-[10px]">!</span> : null}
+              </button>
+              <button
+                type="button"
+                data-testid="auth-kakao"
+                onClick={clickKakao}
+                className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn bg-[#FEE500] px-5 text-[15.5px] font-bold text-[#191600] shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              >
+                <KakaoGlyph size={20} /> {t('auth.kakao')}
+                {config && !config.kakao ? <span className="chip bg-black/10 ml-1 text-[10px] text-[#5b5200]">!</span> : null}
+              </button>
+              <button
+                type="button"
+                data-testid="auth-telegram"
+                onClick={openTelegram}
+                className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn bg-[#1A75AD] px-5 text-[15.5px] font-bold text-white shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              >
+                <TelegramGlyph size={20} /> {t('auth.telegram')}
+                {config && !config.telegram ? <span className="chip bg-black/15 ml-1 text-[10px] text-white">!</span> : null}
+              </button>
+            </div>
+
+            {mode === 'in' && (
+              <>
+                <div className="my-5 flex items-center gap-3">
+                  <span className="hairline flex-1" />
+                  <span className="t-caption text-ink3">{t('auth.or')}</span>
+                  <span className="hairline flex-1" />
+                </div>
+
+                {/* 1-tap demo */}
+                <div className="card p-3.5" data-testid="auth-demo-box">
+                  <div className="mb-2.5 flex items-center gap-2">
+                    <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-accentSoft text-accent"><Zap size={14} /></span>
+                    <div>
+                      <div className="text-[14px] font-bold">{t('auth.demo_badge')} · 1-tap</div>
+                      <div className="t-caption text-ink2">{t('auth.demo_sub')}</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="auth-demo-worker"
+                      disabled={!!busy}
+                      onClick={() => demo('worker')}
+                      className="tap flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-[14px] border border-accent/40 bg-accentSoft px-3 text-accent"
+                    >
+                      {busy === 'demo-w' ? <Spinner size={18} /> : <Smartphone size={18} />}
+                      <span className="text-[12.5px] font-bold leading-tight">{t('auth.demo_worker')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="auth-demo-manager"
+                      disabled={!!busy}
+                      onClick={() => demo('manager')}
+                      className="tap flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-[14px] border border-route/40 bg-routeSoft px-3 text-route"
+                    >
+                      {busy === 'demo-m' ? <Spinner size={18} /> : <Users size={18} />}
+                      <span className="text-[12.5px] font-bold leading-tight">{t('auth.demo_manager')}</span>
                     </button>
                   </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                </div>
+
+                {/* invite-code join */}
+                <div className="mt-3">
+                  <button type="button" data-testid="auth-invite-toggle" onClick={() => setCodeOpen((v) => !v)} className="btn-quiet w-full">
+                    <UserRound size={14} /> {t('auth.invite')}
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {codeOpen && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <div className="card mt-2.5 space-y-2.5 p-3.5">
+                          <input className="field" aria-label={t('onb.name_ph')} data-testid="auth-join-name" placeholder={t('onb.name_ph')} value={joinName} onChange={(e) => setJoinName(e.target.value)} maxLength={40} />
+                          <input
+                            className="field num text-center text-[20px] font-bold uppercase tracking-[0.22em]"
+                            data-testid="auth-join-code"
+                            aria-label={t('onb.code_ph')}
+                            placeholder={t('onb.code_ph')}
+                            value={joinCode}
+                            maxLength={8}
+                            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                            onKeyDown={(e) => { if (e.key === 'Enter') void submitJoin(); }}
+                          />
+                          {joinErr && <p className="text-[13px] font-semibold text-bad">{joinErr}</p>}
+                          <button type="button" data-testid="auth-join-submit" className="btn-primary" disabled={busy === 'join' || joinCode.trim().length < 4} onClick={submitJoin}>
+                            {busy === 'join' ? t('common.loading') : t('onb.code_join')}
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="mx-auto mt-6 max-w-[320px] text-center">
@@ -196,22 +291,22 @@ export function Auth({ onBack }: { onBack: () => void }) {
               <ShieldCheck size={12} className="mt-0.5 shrink-0" /> {t('auth.terms')}
             </p>
             <div className="mt-2 flex items-center justify-center gap-2 text-[11.5px] font-bold">
-              <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
+              <button type="button" data-testid="legal-link-privacy" onClick={() => setLegal('privacy')} className="tap inline-flex min-h-[44px] items-center text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '개인정보처리방침', 'Maxfiylik siyosati')}</button>
               <span className="text-ink3">·</span>
-              <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
+              <button type="button" data-testid="legal-link-terms" onClick={() => setLegal('terms')} className="tap inline-flex min-h-[44px] items-center text-accent underline decoration-accent/30 underline-offset-2">{T(lang, '이용약관', 'Foydalanish shartlari')}</button>
             </div>
           </div>
         </div>
       </main>
 
-      <TelegramLoginSheet open={tgOpen} onClose={() => setTgOpen(false)} onAuthed={async (token) => { setTgOpen(false); await loginWithToken(token); }} />
+      <TelegramLoginSheet open={tgOpen} onClose={() => setTgOpen(false)} role={mode === 'up' ? signupRole : undefined} onAuthed={async (token) => { setTgOpen(false); await loginWithToken(token); }} />
       <LegalSheet kind={legal} onClose={() => setLegal(null)} />
     </div>
   );
 }
 
 /** 1-tap native Telegram app sign-in: opens t.me/<bot>?start=login_<code> and polls until done. */
-export function TelegramLoginSheet({ open, onClose, onAuthed }: { open: boolean; onClose: () => void; onAuthed: (token: string) => void | Promise<void> }) {
+export function TelegramLoginSheet({ open, onClose, onAuthed, role }: { open: boolean; onClose: () => void; onAuthed: (token: string) => void | Promise<void>; role?: SignupRole }) {
   const { t, showToast } = useApp();
   const [info, setInfo] = useState<{ code: string; deepLink: string; botUsername: string } | null>(null);
   const [status, setStatus] = useState<'loading' | 'waiting' | 'done' | 'expired' | 'unavailable'>('loading');
@@ -221,7 +316,7 @@ export function TelegramLoginSheet({ open, onClose, onAuthed }: { open: boolean;
   const start = async () => {
     setStatus('loading'); setInfo(null);
     try {
-      const r = await telegramInitApi();
+      const r = await telegramInitApi(role);
       if (r.ok === false || !r.code || !r.deepLink) { setStatus('unavailable'); return; }
       setInfo({ code: r.code, deepLink: r.deepLink, botUsername: r.botUsername || 'nightops_uz_bot' });
       setStatus('waiting');
@@ -258,9 +353,9 @@ export function TelegramLoginSheet({ open, onClose, onAuthed }: { open: boolean;
   }, [open, info, status, onAuthed]);
 
   return (
-    <Sheet open={open} onClose={onClose} title={t('auth.telegram_title')}>
+    <Sheet open={open} onClose={onClose} title={role ? t('auth.telegram_signup_title') : t('auth.telegram_title')}>
       <div data-testid="tg-login-sheet" className="text-center">
-        <p className="t-secondary pretty mx-auto max-w-[320px] text-ink2">{t('auth.telegram_sub')}</p>
+        <p className="t-secondary pretty mx-auto max-w-[320px] text-ink2">{role ? t('auth.telegram_signup_sub') : t('auth.telegram_sub')}</p>
 
         {status === 'loading' && (
           <div className="mt-6 flex flex-col items-center gap-2 text-ink2"><Spinner size={20} /><span className="t-caption">{t('common.loading')}</span></div>

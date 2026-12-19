@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Link2, ListChecks, LogOut, Moon, Printer, RefreshCw, Settings, Share2, TrendingUp, Users } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Link2, ListChecks, LogOut, Printer, RefreshCw, Settings, Share2, TrendingUp, Users } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { attendanceApi, managerInviteApi, reportUrl, shareBonusApi, teamApi, teamSettingsApi } from '../../lib/api';
 import { CrossfadeIcon, Empty, Sheet } from '../../components/ui';
 import { AccountSettings } from '../../components/AccountSettings';
 import { WorkerBadge } from '../../components/WorkerBadge';
-import { holidayName, KOREAN_HOLIDAYS, nightOffFor, upcomingHolidays, weekdayShort } from '../../shared/holidays';
+import { HolidayCalendar } from '../../components/HolidayCalendar';
 import { cls, copyText, downloadText, fmtDateISO, minutes } from '../../lib/utils';
 
 interface Member {
@@ -113,10 +113,6 @@ export function TeamTab() {
       return { id: w.id, name: w.name, present, sick, absent, monthly, daily, deduction, net: Math.max(0, base - deduction) };
     });
   }, [workers, attendanceMonth, payrollSettings, data]);
-
-  const holidays = useMemo(() => upcomingHolidays(todayKST(), 5), []);
-  const offTonight = nightOffFor(todayKST());
-  const christmas = KOREAN_HOLIDAYS.find((h) => h.date === '2026-12-25');
 
   const saveAttendance = async (workerId: string, status: 'present' | 'sick' | 'absent') => {
     if (!session) return;
@@ -341,13 +337,13 @@ export function TeamTab() {
           ))}
         </div>
         <div className="mb-3 flex items-center gap-2">
-          <button type="button" className="btn-quiet !min-h-[44px] !px-3" onClick={() => shiftReportDay(-1)} aria-label={lang === 'ko' ? '이전 기간' : 'Oldingi davr'}><ChevronLeft size={14} /></button>
+          <button type="button" className="btn-quiet !min-h-[44px] !min-w-[44px] !px-3" onClick={() => shiftReportDay(-1)} aria-label={lang === 'ko' ? '이전 기간' : 'Oldingi davr'}><ChevronLeft size={14} /></button>
           {reportKind === 'monthly' ? (
             <input type="month" className="field flex-1 text-center font-bold" aria-label={t('team.reports')} data-testid="report-period" value={reportMonth} onChange={(e) => setReportMonth(e.target.value || todayKST().slice(0, 7))} />
           ) : (
             <input type="date" className="field flex-1 text-center font-bold" aria-label={t('team.reports')} data-testid="report-period" value={reportKind === 'weekly' ? weekStartOf(reportDay) : reportDay} onChange={(e) => setReportDay(e.target.value || todayKST())} />
           )}
-          <button type="button" className="btn-quiet !min-h-[44px] !px-3" onClick={() => shiftReportDay(1)} aria-label={lang === 'ko' ? '다음 기간' : 'Keyingi davr'}><ChevronRight size={14} /></button>
+          <button type="button" className="btn-quiet !min-h-[44px] !min-w-[44px] !px-3" onClick={() => shiftReportDay(1)} aria-label={lang === 'ko' ? '다음 기간' : 'Keyingi davr'}><ChevronRight size={14} /></button>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <a
@@ -398,16 +394,16 @@ export function TeamTab() {
       ) : (
         <div className="card overflow-hidden mb-5">
           <div className="overflow-x-auto no-scrollbar">
-            <table className="w-full min-w-[min(640px,100%)] text-left text-sm" data-testid="team-kpi-table">
+            <table className="w-full min-w-[600px] text-left text-sm" data-testid="team-kpi-table">
               <caption className="sr-only">{t('team.kpi')}</caption>
               <thead>
                 <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
-                  <th scope="col" className="px-3 py-2.5">{t('team.name')}</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.cars_night')}</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.avg_min')}</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.issue_rate')}</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.issues')}</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">{t('team.trend30')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5">{t('team.name')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.cars_night')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.avg_min')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.issue_rate')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.issues')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{t('team.trend30')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -426,10 +422,10 @@ export function TeamTab() {
                         <div className="t-caption mt-1 text-ink3">30d · {m.history30.nights} {t('team.nights')} · {m.history30.cars} {t('common.cars')} · {m.history30.avg_sec ? minutes(m.history30.avg_sec) : '—'} {t('common.min')}</div>
                       ) : null}
                     </td>
-                    <td className="px-3 py-3 text-right font-bold tabular">{m.done}<span className="text-[11px] font-bold text-ink3"> / {m.total}</span></td>
-                    <td className="px-3 py-3 text-right tabular">{m.avg_sec ? `${minutes(m.avg_sec)} ${t('common.min')}` : '—'}</td>
-                    <td className="px-3 py-3 text-right tabular">{Number(m.issue_rate || 0).toFixed(1)}%</td>
-                    <td className="px-3 py-3 text-right tabular text-bad">{m.issues}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular">{m.done}<span className="text-[11px] font-bold text-ink3"> / {m.total}</span></td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular">{m.avg_sec ? `${minutes(m.avg_sec)} ${t('common.min')}` : '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular">{Number(m.issue_rate || 0).toFixed(1)}%</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular text-bad">{m.issues}</td>
                     <td className="px-3 py-3">
                       <WeeklyTrend weekly={m.history30?.weekly || []} />
                     </td>
@@ -523,18 +519,59 @@ export function TeamTab() {
         </button>
 
         <div className="t-micro mb-1.5 text-ink3">{t('team.payroll_sub')}</div>
-        <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full min-w-[min(560px,100%)] text-left text-[12.5px]" data-testid="payroll-table">
+        {/* mobile: stacked per-worker cards — salaries & deductions never wrap mid-number */}
+        {payroll.length === 0 ? (
+          <p className="px-2 py-3 text-center text-[12.5px] text-ink3 sm:hidden">{t('team.no_workers')}</p>
+        ) : (
+          <div className="space-y-2 sm:hidden" data-testid="payroll-cards">
+            {payroll.map((p) => (
+              <div key={p.id} className="rounded-[14px] border border-hairline bg-inset p-3" data-testid="payroll-card">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[14px] font-bold text-ink">{p.name}</div>
+                    <div className="t-caption mt-1 text-ink3">{t('team.monthly_rate')}</div>
+                    <div className="num whitespace-nowrap text-[13px] font-semibold text-ink">{p.monthly ? won(p.monthly) : '—'}</div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="t-caption text-ink2">{t('team.net')}</div>
+                    <div className="num whitespace-nowrap text-[18px] font-bold leading-[24px] text-accent" data-testid="payroll-card-net">{won(p.net)}</div>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-hairline pt-2.5">
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.present')}</div>
+                    <div className="num mt-0.5 whitespace-nowrap text-[14px] font-bold text-ink">{p.present}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.sick')}</div>
+                    <div className="num mt-0.5 whitespace-nowrap text-[14px] font-bold text-warn">{p.sick}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="t-caption text-ink3">{t('team.absent')}</div>
+                    <div className="num mt-0.5 whitespace-nowrap text-[14px] font-bold text-bad">{p.absent}</div>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-hairline/60 pt-2">
+                  <span className="t-caption whitespace-nowrap text-ink3">{t('team.deduction')}</span>
+                  <span className="num whitespace-nowrap text-[13px] font-bold text-bad" data-testid="payroll-card-deduction">-{won(p.deduction)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {/* desktop / tablet: full table in a horizontal scroller; every cell stays on one line */}
+        <div className="hidden overflow-x-auto scrollbar-none sm:block">
+          <table className="w-full min-w-[620px] text-left text-[12.5px]" data-testid="payroll-table">
             <caption className="sr-only">{t('team.payroll_sub')}</caption>
             <thead>
               <tr className="border-b border-hairline text-[11px] font-semibold text-ink2">
-                <th scope="col" className="px-2 py-2">{t('team.name')}</th>
-                <th scope="col" className="px-2 py-2 text-right">{t('team.monthly_rate')}</th>
-                <th scope="col" className="px-2 py-2 text-right">{t('team.present')}</th>
-                <th scope="col" className="px-2 py-2 text-right">{t('team.sick')}</th>
-                <th scope="col" className="px-2 py-2 text-right">{t('team.absent')}</th>
-                <th scope="col" className="px-2 py-2 text-right">{t('team.deduction')}</th>
-                <th scope="col" className="px-2 py-2 text-right">{t('team.net')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2">{t('team.name')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">{t('team.monthly_rate')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">{t('team.present')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">{t('team.sick')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">{t('team.absent')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">{t('team.deduction')}</th>
+                <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">{t('team.net')}</th>
               </tr>
             </thead>
             <tbody>
@@ -542,13 +579,13 @@ export function TeamTab() {
                 <tr><td colSpan={7} className="px-2 py-3 text-center text-ink3">{t('team.no_workers')}</td></tr>
               ) : payroll.map((p) => (
                 <tr key={p.id} className="border-b border-hairline/50 last:border-0" data-testid="payroll-row">
-                  <td className="px-2 py-2.5 font-bold">{p.name}</td>
-                  <td className="px-2 py-2.5 text-right tabular">{p.monthly ? won(p.monthly) : '—'}</td>
-                  <td className="px-2 py-2.5 text-right tabular">{p.present}</td>
-                  <td className="px-2 py-2.5 text-right tabular text-warn">{p.sick}</td>
-                  <td className="px-2 py-2.5 text-right tabular text-bad">{p.absent}</td>
-                  <td className="px-2 py-2.5 text-right tabular text-bad" data-testid="payroll-deduction">-{won(p.deduction)}</td>
-                  <td className="px-2 py-2.5 text-right font-bold tabular text-accent" data-testid="payroll-net">{won(p.net)}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5 font-bold">{p.name}</td>
+                  <td className="num whitespace-nowrap px-2 py-2.5 text-right">{p.monthly ? won(p.monthly) : '—'}</td>
+                  <td className="num whitespace-nowrap px-2 py-2.5 text-right">{p.present}</td>
+                  <td className="num whitespace-nowrap px-2 py-2.5 text-right text-warn">{p.sick}</td>
+                  <td className="num whitespace-nowrap px-2 py-2.5 text-right text-bad">{p.absent}</td>
+                  <td className="num whitespace-nowrap px-2 py-2.5 text-right text-bad" data-testid="payroll-deduction">-{won(p.deduction)}</td>
+                  <td className="num whitespace-nowrap px-2 py-2.5 text-right font-bold text-accent" data-testid="payroll-net">{won(p.net)}</td>
                 </tr>
               ))}
             </tbody>
@@ -556,38 +593,12 @@ export function TeamTab() {
         </div>
       </div>
 
-      {/* ── KOREAN PUBLIC HOLIDAY CALENDAR ── */}
-      <h2 className="label mb-2">{t('team.holidays')}</h2>
-      <div className="card p-4 sm:p-5 mb-5" data-testid="team-holidays">
-        <div className="flex items-center gap-1.5 text-[13px] font-bold"><CalendarDays size={14} className="text-warn" /> {t('team.holidays_sub')}</div>
-        {offTonight && (
-          <div className="mt-2 rounded-[12px] border border-warn/40 bg-warn/10 px-3 py-2 text-[12px] font-bold text-warn" data-testid="holiday-today-off">
-            <span className="inline-flex items-center gap-1.5"><Moon size={12} /> {t('team.today_off')} · {offTonight.night_off_date} → {offTonight.date} {holidayName(offTonight, lang)}</span>
-          </div>
-        )}
-        {christmas && (
-          <div className="mt-3 flex items-center gap-2 rounded-[14px] border border-bad/30 bg-badSoft px-3 py-2.5" data-testid="holiday-2026-12-25">
-            <CalendarDays size={18} className="shrink-0 text-bad" />
-            <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-bold">{christmas.date} {holidayName(christmas, lang)} <span className="text-ink2">({christmas.name_en})</span></div>
-              <div className="t-caption font-bold text-bad" data-testid="holiday-2026-12-24">→ {christmas.night_off_date} ({weekdayShort(christmas.night_off_date, lang)}) {t('team.night_off')}</div>
-            </div>
-          </div>
-        )}
-        <div className="mt-2 space-y-1.5" data-testid="holiday-list">
-          {holidays.map((h) => (
-            <div key={h.date + h.name_ko} className="flex items-center gap-2 rounded-[12px] bg-inset px-3 py-2 text-[12px]">
-              <span className="num w-[86px] shrink-0 font-bold text-route">{h.date}</span>
-              <span className="min-w-0 flex-1 truncate font-bold">{holidayName(h, lang)}</span>
-              <span className="chip chip-warn shrink-0 px-1.5 py-0 text-[10px]">{h.night_off_date.slice(5)} {t('team.night_off')}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* ── KOREAN PUBLIC HOLIDAY CALENDAR + 1-TAP CALENDAR SYNC ── */}
+      <HolidayCalendar prefix="team" />
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.6</span>
-        <button className="font-semibold underline underline-offset-2" onClick={copyCsv}>{t('team.export_csv')}</button>
+        <span>NightOps v3.0.7</span>
+        <button className="tap-text font-semibold underline underline-offset-2" onClick={copyCsv}>{t('team.export_csv')}</button>
       </div>
 
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t('settings.title')} maxW="max-w-lg">

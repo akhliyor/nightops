@@ -1049,75 +1049,75 @@
     "iw": 390,
     "offenders": [
      {
-      "sel": "div.px-4.pt-2.pb-6 > div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left",
-      "right": 593,
-      "width": 576,
-      "cls": "w-full min-w-[min(640px,100%)] text-left text-sm"
+      "sel": "div.px-4.pt-2.pb-6 > div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left",
+      "right": 633,
+      "width": 616,
+      "cls": "w-full min-w-[600px] text-left text-sm"
      },
      {
-      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead",
-      "right": 593,
-      "width": 576,
+      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > thead",
+      "right": 633,
+      "width": 616,
       "cls": ""
      },
      {
-      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px]",
-      "right": 593,
-      "width": 576,
+      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px]",
+      "right": 633,
+      "width": 616,
       "cls": "border-b border-hairline text-[11px] font-semibold text-ink2"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.px-3.py-2.5.text-right",
-      "right": 414,
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.whitespace-nowrap.px-3.py-2.5",
+      "right": 427,
+      "width": 86,
+      "cls": "whitespace-nowrap px-3 py-2.5 text-right"
+     },
+     {
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.whitespace-nowrap.px-3.py-2.5",
+      "right": 500,
       "width": 73,
-      "cls": "px-3 py-2.5 text-right"
+      "cls": "whitespace-nowrap px-3 py-2.5 text-right"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.px-3.py-2.5.text-right",
-      "right": 487,
-      "width": 73,
-      "cls": "px-3 py-2.5 text-right"
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.whitespace-nowrap.px-3.py-2.5",
+      "right": 633,
+      "width": 133,
+      "cls": "whitespace-nowrap px-3 py-2.5 text-right"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.px-3.py-2.5.text-right",
-      "right": 593,
-      "width": 106,
-      "cls": "px-3 py-2.5 text-right"
-     },
-     {
-      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody",
-      "right": 593,
-      "width": 576,
+      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > tbody",
+      "right": 633,
+      "width": 616,
       "cls": ""
      },
      {
-      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0",
-      "right": 593,
-      "width": 576,
+      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0",
+      "right": 633,
+      "width": 616,
       "cls": "border-b border-hairline/50 last:border-0"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
-      "right": 414,
-      "width": 73,
-      "cls": "px-3 py-3 text-right tabular"
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.whitespace-nowrap.px-3.py-3",
+      "right": 427,
+      "width": 86,
+      "cls": "whitespace-nowrap px-3 py-3 text-right tabular"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
-      "right": 487,
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.whitespace-nowrap.px-3.py-3",
+      "right": 500,
       "width": 73,
-      "cls": "px-3 py-3 text-right tabular text-bad"
+      "cls": "whitespace-nowrap px-3 py-3 text-right tabular text-bad"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3",
-      "right": 593,
-      "width": 106,
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3",
+      "right": 633,
+      "width": 133,
       "cls": "px-3 py-3"
      },
      {
       "sel": "tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3 > div[weekly-trend].flex.items-end.justify-end",
-      "right": 581,
-      "width": 82,
+      "right": 621,
+      "width": 109,
       "cls": "flex items-end justify-end gap-1"
      }
     ]
@@ -1513,75 +1513,75 @@
     "iw": 390,
     "offenders": [
      {
-      "sel": "div.px-4.pt-2.pb-6 > div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left",
-      "right": 593,
-      "width": 576,
-      "cls": "w-full min-w-[min(640px,100%)] text-left text-sm"
+      "sel": "div.px-4.pt-2.pb-6 > div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left",
+      "right": 633,
+      "width": 616,
+      "cls": "w-full min-w-[600px] text-left text-sm"
      },
      {
-      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead",
-      "right": 593,
-      "width": 576,
+      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > thead",
+      "right": 633,
+      "width": 616,
       "cls": ""
      },
      {
-      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px]",
-      "right": 593,
-      "width": 576,
+      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px]",
+      "right": 633,
+      "width": 616,
       "cls": "border-b border-hairline text-[11px] font-semibold text-ink2"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.px-3.py-2.5.text-right",
-      "right": 414,
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.whitespace-nowrap.px-3.py-2.5",
+      "right": 427,
+      "width": 86,
+      "cls": "whitespace-nowrap px-3 py-2.5 text-right"
+     },
+     {
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.whitespace-nowrap.px-3.py-2.5",
+      "right": 500,
       "width": 73,
-      "cls": "px-3 py-2.5 text-right"
+      "cls": "whitespace-nowrap px-3 py-2.5 text-right"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.px-3.py-2.5.text-right",
-      "right": 487,
-      "width": 73,
-      "cls": "px-3 py-2.5 text-right"
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.whitespace-nowrap.px-3.py-2.5",
+      "right": 633,
+      "width": 133,
+      "cls": "whitespace-nowrap px-3 py-2.5 text-right"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > thead > tr.border-b.border-hairline.text-[11px] > th.px-3.py-2.5.text-right",
-      "right": 593,
-      "width": 106,
-      "cls": "px-3 py-2.5 text-right"
-     },
-     {
-      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody",
-      "right": 593,
-      "width": 576,
+      "sel": "div.card.overflow-hidden.mb-5 > div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > tbody",
+      "right": 633,
+      "width": 616,
       "cls": ""
      },
      {
-      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0",
-      "right": 593,
-      "width": 576,
+      "sel": "div.overflow-x-auto.no-scrollbar > table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0",
+      "right": 633,
+      "width": 616,
       "cls": "border-b border-hairline/50 last:border-0"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
-      "right": 414,
-      "width": 73,
-      "cls": "px-3 py-3 text-right tabular"
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.whitespace-nowrap.px-3.py-3",
+      "right": 427,
+      "width": 86,
+      "cls": "whitespace-nowrap px-3 py-3 text-right tabular"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3.text-right",
-      "right": 487,
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.whitespace-nowrap.px-3.py-3",
+      "right": 500,
       "width": 73,
-      "cls": "px-3 py-3 text-right tabular text-bad"
+      "cls": "whitespace-nowrap px-3 py-3 text-right tabular text-bad"
      },
      {
-      "sel": "table[team-kpi-table].w-full.min-w-[min(640px,100%)].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3",
-      "right": 593,
-      "width": 106,
+      "sel": "table[team-kpi-table].w-full.min-w-[600px].text-left > tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3",
+      "right": 633,
+      "width": 133,
       "cls": "px-3 py-3"
      },
      {
       "sel": "tbody > tr[team-member-row].border-b.border-hairline/50.last:border-0 > td.px-3.py-3 > div[weekly-trend].flex.items-end.justify-end",
-      "right": 581,
-      "width": 82,
+      "right": 621,
+      "width": 109,
       "cls": "flex items-end justify-end gap-1"
      }
     ]

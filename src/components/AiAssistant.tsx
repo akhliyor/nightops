@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Camera, Check, Clock3, FileText, FileUp, History, MessageSquarePlus, Paperclip, Plus, Send, Trash2, X } from 'lucide-react';
+import { ArrowUp, Bot, Camera, Check, Copy, FileText, History, PanelLeft, Paperclip, Plus, SquarePen, Trash2, X } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { Sheet, Spinner } from './ui';
-import { aiChatApi, aiConversationApi, aiConversationsApi, aiExtractApi, teamApi, type AiChatAction, type AiConversationRow } from '../lib/api';
+import { aiChatApi, aiConversationApi, aiConversationDeleteApi, aiConversationsApi, aiExtractApi, teamApi, type AiChatAction, type AiConversationRow } from '../lib/api';
 import { WorkerPickChip } from './WorkerBadge';
-import { cls, fmtClock } from '../lib/utils';
+import { cls, fmtClock, fmtDateLocale } from '../lib/utils';
 
 // Motion respects prefers-reduced-motion (global rule in styles.css).
 interface AiMsg {
@@ -62,7 +62,7 @@ function dataUrlToFile(dataUrl: string, name: string): File {
   return new File([bytes], name || 'photo.jpg', { type: mime });
 }
 
-/** Floating NightOps AI — photo + prompt, Car Memory / shift actions, chat history (Worker & Manager). */
+/** Floating NightOps AI — ChatGPT/Claude-style chat sheet: 1-row header, slide-over history drawer, pill composer. */
 export function AiAssistant() {
   const { t, lang, session, viewRole, shift, mergeDispatch, saveVehicle, refresh, showToast, online } = useApp();
   const [open, setOpen] = useState(false);
@@ -80,9 +80,12 @@ export function AiAssistant() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loadingChats, setLoadingChats] = useState(false);
   const [loadingConv, setLoadingConv] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const copyTimer = useRef<number | null>(null);
   const isManager = viewRole === 'manager';
 
   // Local cache key (demo / offline fallback); server D1 history is the source of truth for signed-in sessions.
@@ -97,15 +100,28 @@ export function AiAssistant() {
     } catch { /* offline: keep whatever is shown */ } finally { setLoadingChats(false); }
   }, [session, viewRole]);
 
+  // Only offline-local sessions rehydrate from sessionStorage. Server D1 history is the source of truth,
+  // and server sessions set `messages` explicitly (send / openConversation / newChat) — never wipe on id change.
   useEffect(() => {
-    if (!storageKey) return;
-    // Server D1 history is the source of truth; only offline-local sessions rehydrate from sessionStorage.
-    if (session?.token !== 'local') { setMessages([]); return; }
+    if (!storageKey || session?.token !== 'local') return;
     try {
       const raw = sessionStorage.getItem(`${storageKey}.${conversationId || 'new'}`);
       setMessages(raw ? JSON.parse(raw) : []);
     } catch { setMessages([]); }
   }, [storageKey, conversationId, session?.token]);
+
+  // Switching account or role starts a clean chat surface (conversation history is per role on the server).
+  const lastStorageKey = useRef(storageKey);
+  useEffect(() => {
+    if (lastStorageKey.current === storageKey) return;
+    lastStorageKey.current = storageKey;
+    setConversationId(null);
+    setMessages([]);
+    setExtract(null);
+    setPendingImage(null);
+    setConversations([]);
+    setHistoryOpen(false);
+  }, [storageKey]);
 
   useEffect(() => {
     if (!storageKey) return;
@@ -113,6 +129,16 @@ export function AiAssistant() {
   }, [messages, storageKey, conversationId]);
 
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [messages.length, busy, extract, pendingImage]);
+
+  // Auto-grow the composer textarea up to 4 lines (112px).
+  useEffect(() => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+  }, [input, open]);
+
+  useEffect(() => () => { if (copyTimer.current) window.clearTimeout(copyTimer.current); }, []);
 
   // Refresh history + workers whenever the panel opens or the role changes.
   useEffect(() => {
@@ -129,8 +155,8 @@ export function AiAssistant() {
   }, [open, isManager, session, viewRole, loadConversations]);
 
   const quick = useMemo(() => (isManager
-    ? [t('ai.q_summary'), t('ai.q_slow'), t('ai.q_lastweek'), t('ai.q_notice')]
-    : [t('ai.q_next'), t('ai.q_remaining'), t('ai.q_lastweek'), t('ai.q_reroute')]), [isManager, t]);
+    ? [t('ai.q_summary'), t('ai.q_slow'), t('ai.q_notice')]
+    : [t('ai.q_next'), t('ai.q_remaining'), t('ai.q_reroute')]), [isManager, t]);
 
   const newChat = () => {
     try { if (storageKey) sessionStorage.removeItem(`${storageKey}.new`); } catch { /* ignore */ }
@@ -141,6 +167,9 @@ export function AiAssistant() {
     setInput('');
     setHistoryOpen(false);
   };
+
+  const closePanel = () => { setHistoryOpen(false); setOpen(false); };
+  const handleSheetClose = () => { if (historyOpen) { setHistoryOpen(false); return; } setOpen(false); };
 
   const openConversation = async (id: string) => {
     if (!session || session.token === 'local') return;
@@ -155,6 +184,36 @@ export function AiAssistant() {
     } catch (e: any) {
       showToast(e?.message || t('ai.error'));
     } finally { setLoadingConv(null); }
+  };
+
+  /** Optimistic delete: remove the row immediately, restore it only if the server rejects. */
+  const deleteConversation = async (c: AiConversationRow) => {
+    if (!session) return;
+    const prev = conversations;
+    setConversations((list) => list.filter((x) => x.id !== c.id));
+    if (conversationId === c.id) {
+      setConversationId(null);
+      setMessages([]);
+      setExtract(null);
+      setPendingImage(null);
+    }
+    if (session.token === 'local') return;
+    try {
+      await aiConversationDeleteApi(session.token, c.id, viewRole);
+    } catch (e: any) {
+      if (e?.status === 404) return; // already gone on the server — keep the optimistic removal
+      setConversations(prev);
+      showToast(e?.message || t('ai.error'));
+    }
+  };
+
+  const copyMessage = async (m: AiMsg) => {
+    try {
+      await navigator.clipboard.writeText(m.text);
+      setCopiedId(m.id);
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopiedId(null), 1600);
+    } catch { /* clipboard unavailable — no-op */ }
   };
 
   const send = async (text?: string) => {
@@ -191,10 +250,7 @@ export function AiAssistant() {
         } else {
           meta = t('ai.reroute_failed');
         }
-      } else if (res.action && res.action.type === 'save_car') {
-        meta = t('ai.action_card');
       }
-      if (res.fallback === false && res.model && !res.action) meta = meta ? `${meta} · ${res.model}` : res.model;
       setMessages((m) => [...m, {
         id: nid(), role: 'assistant', text: res.reply || t('ai.error'), meta,
         action: res.action && res.action.type === 'save_car' ? res.action : undefined,
@@ -336,7 +392,35 @@ export function AiAssistant() {
 
   const sizeLabel = (s: string) => (s === 'small' ? (lang === 'ko' ? '경차·소형' : 'Kichik') : s === 'suv' ? (lang === 'ko' ? 'SUV·대형' : 'SUV') : (lang === 'ko' ? '세단' : 'Sedan'));
 
+  // History drawer grouping: Today / Previous 7 days / Older (conversations arrive sorted by updated_at DESC).
+  const chatGroups = useMemo(() => {
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const weekStart = startToday - 7 * 86400_000;
+    const groups: Array<{ key: 'today' | 'week' | 'older'; label: string; items: AiConversationRow[] }> = [
+      { key: 'today', label: t('ai.group_today'), items: [] },
+      { key: 'week', label: t('ai.group_week'), items: [] },
+      { key: 'older', label: t('ai.group_older'), items: [] },
+    ];
+    for (const c of conversations) {
+      const ts = c.updated_at || c.created_at || 0;
+      if (ts >= startToday) groups[0].items.push(c);
+      else if (ts >= weekStart) groups[1].items.push(c);
+      else groups[2].items.push(c);
+    }
+    return groups.filter((g) => g.items.length > 0);
+  }, [conversations, t]);
+
+  const chatTime = (c: AiConversationRow) => {
+    const ts = c.updated_at || c.created_at || 0;
+    const d = new Date(ts);
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return sameDay ? fmtClock(ts) : fmtDateLocale(ts, lang);
+  };
+
   if (!session) return null;
+  const canSend = !busy && (input.trim().length > 0 || !!pendingImage);
 
   return (
     <>
@@ -353,125 +437,221 @@ export function AiAssistant() {
         <span>AI</span>
       </button>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title={<span className="inline-flex items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-white"><Bot size={14} /></span> {t('ai.title')}</span>} maxW="max-w-xl">
-        <div className="flex flex-col" data-testid="ai-panel">
-          {/* chat toolbar — + New chat / Recent chats */}
-          <div className="-mt-2 mb-2 flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="ai-new-chat"
-              onClick={newChat}
-              className="tap inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-accent/40 bg-accentSoft px-3 text-[12px] font-bold text-accent"
-            >
-              <Plus size={12} /> {t('ai.new_chat')}
-            </button>
-            <button
-              type="button"
-              data-testid="ai-history-toggle"
-              onClick={() => { setHistoryOpen((v) => !v); if (!historyOpen) void loadConversations(); }}
-              aria-expanded={historyOpen}
-              className="tap inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[12px] font-bold text-ink2"
-            >
-              <History size={12} /> {t('ai.recent_chats')}
-            </button>
-            <span className="t-caption ml-auto truncate text-ink3">{isManager ? t('ai.sub_manager') : t('ai.sub_worker')}</span>
-          </div>
-
-          {/* recent chats list */}
-          {historyOpen && (
-            <div className="mb-2 max-h-[210px] overflow-y-auto rounded-[14px] border border-hairline bg-card p-1.5 scrollbar-none" data-testid="ai-history-list">
-              {loadingChats && conversations.length === 0 ? (
-                <div className="flex items-center gap-2 px-2 py-3 text-[12px] text-ink2"><Spinner size={12} /> {t('ai.loading_chats')}</div>
-              ) : conversations.length === 0 ? (
-                <p className="px-2 py-3 text-[12px] text-ink3">{t('ai.no_chats')}</p>
-              ) : conversations.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-testid={`ai-history-item-${c.id}`}
-                  onClick={() => void openConversation(c.id)}
-                  className={cls('flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left', c.id === conversationId ? 'bg-accentSoft text-accent' : 'text-ink hover:bg-inset')}
-                >
-                  <Clock3 size={12} className="shrink-0 text-ink3" />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{c.title}</span>
-                  <span className="num t-caption shrink-0 text-ink3">{fmtClock(c.updated_at)}</span>
-                  {loadingConv === c.id ? <Spinner size={12} /> : null}
-                </button>
-              ))}
+      <Sheet
+        open={open}
+        onClose={handleSheetClose}
+        bare
+        ariaLabel={t('ai.title')}
+        maxW="max-w-xl"
+        panelClassName="h-[92dvh] sm:h-[min(720px,88vh)] !border-hairline !bg-canvas"
+      >
+        <div className="relative flex h-full min-h-0 flex-col overflow-hidden" data-testid="ai-panel">
+          {/* 1-row header — history · title · new chat · close */}
+          <header className="grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-b border-hairline px-1.5">
+            <div className="flex items-center justify-start">
+              <button
+                type="button"
+                data-testid="ai-history-toggle"
+                aria-label={t('ai.recent_chats')}
+                aria-expanded={historyOpen}
+                aria-controls="ai-history-drawer"
+                onClick={() => { setHistoryOpen((v) => { const next = !v; if (next) void loadConversations(); return next; }); }}
+                className="tap grid h-11 w-11 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+              >
+                <PanelLeft size={20} />
+              </button>
             </div>
-          )}
+            <div className="flex min-w-0 items-center justify-center gap-1.5">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-white" aria-hidden><Bot size={11} /></span>
+              <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{t('ai.title')}</span>
+            </div>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                data-testid="ai-new-chat"
+                aria-label={t('ai.new_chat')}
+                title={t('ai.new_chat')}
+                onClick={newChat}
+                className="tap grid h-11 w-11 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+              >
+                <SquarePen size={19} />
+              </button>
+              <button
+                type="button"
+                data-testid="ai-close"
+                aria-label={t('common.close')}
+                onClick={closePanel}
+                className="tap grid h-11 w-11 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          </header>
 
-          {/* messages */}
-          <div ref={scrollRef} className="mb-2 max-h-[42vh] min-h-[170px] space-y-2 overflow-y-auto rounded-[14px] border border-hairline bg-inset p-3 scrollbar-none" data-testid="ai-messages">
-            {messages.length === 0 ? (
-              <div className="px-1 py-3 text-[13px] leading-relaxed text-ink2">
-                <div className="mb-2 inline-flex items-center gap-1.5 font-bold text-accent"><Bot size={14} /> {t('ai.title')}</div>
-                <p className="pretty">{isManager ? t('ai.welcome_manager') : t('ai.welcome_worker')}</p>
-              </div>
-            ) : messages.map((m) => (
-              <div key={m.id} data-testid={`ai-msg-${m.role}`}>
-                <div className={cls('max-w-[92%] whitespace-pre-wrap rounded-[15px] px-3 py-2 text-[13.5px] leading-relaxed', m.role === 'user' ? 'ml-auto rounded-br-sm bg-accent font-semibold text-white' : 'rounded-bl-sm border border-hairline bg-card text-ink')}>
-                  {m.image ? <img src={m.image} alt={t('ai.photo_attached')} width={160} height={120} className="mb-1.5 h-auto w-[160px] rounded-[10px] object-cover" /> : null}
-                  {m.text}
-                  {m.meta ? <div className="mt-1 text-[10.5px] font-bold text-accent">{m.meta}</div> : null}
+          {/* slide-over recent chats drawer */}
+          {historyOpen && (
+            <>
+              <button type="button" tabIndex={-1} aria-label={t('common.close')} className="absolute inset-0 z-20 bg-black/40" onClick={() => setHistoryOpen(false)} />
+              <aside
+                id="ai-history-drawer"
+                aria-label={t('ai.recent_chats')}
+                data-testid="ai-history-list"
+                className="ai-drawer absolute inset-y-0 left-0 z-30 flex w-[86%] max-w-[320px] flex-col border-r border-hairline bg-card shadow-lift"
+              >
+                <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-hairline pl-4 pr-1.5">
+                  <span className="truncate text-[15px] font-semibold text-ink">{t('ai.recent_chats')}</span>
+                  <button type="button" aria-label={t('common.close')} onClick={() => setHistoryOpen(false)} className="tap grid h-11 w-11 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink">
+                    <X size={18} />
+                  </button>
                 </div>
-                {/* Structured car card → 1-tap Save to Car Memory / Add to Shift */}
-                {m.role === 'assistant' && m.action?.type === 'save_car' && (
-                  <div className="mt-1.5 max-w-[92%] rounded-[14px] border border-accent/35 bg-card p-3" data-testid="ai-car-action">
-                    <div className="text-[11px] font-semibold text-accent">{t('ai.action_card')}</div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="num text-[22px] font-bold" data-testid="ai-car-plate">{m.action.vehicle?.plate || m.action.car.plate || '—'}</span>
-                      {(m.action.vehicle?.model || m.action.car.model_text) ? <span className="chip chip-grey">{m.action.vehicle?.model || m.action.car.model_text}</span> : null}
-                      {m.action.vehicle?.color ? <span className="chip chip-grey">{m.action.vehicle.color}</span> : null}
-                      {m.action.vehicle?.size_class ? <span className="chip chip-grey">{sizeLabel(m.action.vehicle.size_class)}</span> : null}
-                      {m.action.car.floor || m.action.car.pillar ? (
-                        <span className="num chip bg-routeSoft text-route" data-testid="ai-car-location">{[m.action.car.floor, m.action.car.pillar].filter(Boolean).join(' · ')}</span>
-                      ) : null}
-                    </div>
-                    {(m.action.vehicle?.notes || m.action.car.note_original) ? (
-                      <p className="t-caption mt-1 text-ink2">{m.action.vehicle?.notes || m.action.car.note_original}</p>
-                    ) : null}
-                    <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-                      <button
-                        type="button"
-                        data-testid="ai-action-save-memory"
-                        disabled={!m.action.vehicle?.plate || !!m.actionState?.savedMemory || !!m.actionState?.busy}
-                        onClick={() => void saveToMemory(m)}
-                        className="btn-primary !min-h-[44px] flex-1 !px-3 !text-[12.5px] disabled:opacity-60"
-                      >
-                        {m.actionState?.busy === 'memory' ? <Spinner size={14} /> : m.actionState?.savedMemory ? <Check size={14} /> : null}
-                        {m.actionState?.savedMemory ? t('ai.save_memory_done') : t('ai.save_memory')}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="ai-action-add-shift"
-                        disabled={!m.action.car.floor || !m.action.car.pillar || !!m.actionState?.addedShift || !!m.actionState?.busy}
-                        onClick={() => void addToShift(m)}
-                        className="btn-quiet !min-h-[44px] flex-1 !px-3 !text-[12.5px] disabled:opacity-60"
-                      >
-                        {m.actionState?.busy === 'shift' ? <Spinner size={14} /> : m.actionState?.addedShift ? <Check size={14} /> : null}
-                        {m.actionState?.addedShift ? t('ai.add_shift_done') : t('ai.add_shift')}
-                      </button>
-                    </div>
+                {loadingChats && conversations.length === 0 ? (
+                  <div className="flex items-center gap-2 px-4 py-6 text-[13px] text-ink2"><Spinner size={14} /> {t('ai.loading_chats')}</div>
+                ) : conversations.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center" data-testid="ai-history-empty">
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-inset text-ink3"><History size={18} /></span>
+                    <p className="t-secondary text-ink2">{t('ai.no_chats')}</p>
+                  </div>
+                ) : (
+                  <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 scrollbar-none">
+                    {chatGroups.map((g) => (
+                      <div key={g.key} className="mb-2">
+                        <div className="t-caption px-2 pb-1 pt-2 font-semibold text-ink3">{g.label}</div>
+                        <div className="space-y-0.5">
+                          {g.items.map((c) => (
+                            <div key={c.id} className={cls('flex items-center gap-0.5 rounded-[14px]', c.id === conversationId ? 'bg-accentSoft' : '')}>
+                              <button
+                                type="button"
+                                data-testid={`ai-history-item-${c.id}`}
+                                onClick={() => void openConversation(c.id)}
+                                className="tap flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-[14px] px-2.5 py-1.5 text-left hover:bg-inset"
+                              >
+                                <span className="min-w-0 flex-1">
+                                  <span className={cls('block truncate text-[14px] leading-[20px] font-medium', c.id === conversationId ? 'text-accent' : 'text-ink')}>{c.title}</span>
+                                  <span className="num t-caption mt-0.5 block text-ink3">{chatTime(c)}</span>
+                                </span>
+                                {loadingConv === c.id ? <Spinner size={12} /> : null}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`ai-delete-${c.id}`}
+                                aria-label={`${t('common.delete')} · ${c.title}`}
+                                title={t('common.delete')}
+                                onClick={(e) => { e.stopPropagation(); void deleteConversation(c); }}
+                                className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink3 hover:text-bad"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
+              </aside>
+            </>
+          )}
+
+          {/* messages — clean Claude/ChatGPT canvas */}
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-none" data-testid="ai-messages">
+            {messages.length === 0 ? (
+              <div className="flex min-h-full flex-col items-center justify-center px-5 py-8 text-center" data-testid="ai-empty">
+                <span className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-accent text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)]"><Bot size={22} /></span>
+                <p className="balance max-w-[300px] text-[19px] font-semibold leading-[26px] tracking-[-0.015em] text-ink">{t('ai.empty_prompt')}</p>
+                <div className="mt-6 flex w-full max-w-[420px] flex-wrap items-stretch justify-center gap-2" data-testid="ai-quick">
+                  {quick.map((q) => (
+                    <button key={q} type="button" onClick={() => void send(q)} disabled={busy} className="tap min-h-[44px] max-w-full rounded-full border border-hairline bg-card px-3.5 py-2 text-[13px] font-medium leading-[18px] text-ink2 hover:text-ink disabled:opacity-50">
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
-            ))}
-            {busy && (
-              <div className="inline-flex items-center gap-2 rounded-[15px] rounded-bl-sm border border-hairline bg-card px-3 py-2 text-[12.5px] font-semibold text-ink2" data-testid="ai-thinking">
-                <Spinner size={14} /> {t('ai.thinking')}
-              </div>
-            )}
-            {attaching && (
-              <div className="inline-flex items-center gap-2 rounded-[15px] border border-hairline bg-card px-3 py-2 text-[12.5px] font-semibold text-ink2" data-testid="ai-attaching">
-                <Paperclip size={12} /> {t('ai.attaching')}
+            ) : (
+              <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4 px-4 py-4">
+                {messages.map((m) => (
+                  <div key={m.id} data-testid={`ai-msg-${m.role}`} className={cls('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
+                    {m.role === 'user' ? (
+                      <div className="max-w-[85%] rounded-2xl bg-accent px-3.5 py-2.5 text-[15px] leading-[22px] font-medium text-white">
+                        {m.image ? <img src={m.image} alt={t('ai.photo_attached')} width={160} height={120} className="mb-2 h-auto w-[160px] max-w-full rounded-xl object-cover" /> : null}
+                        <span className="whitespace-pre-wrap">{m.text}</span>
+                      </div>
+                    ) : (
+                      <div className="w-full">
+                        <div className="pretty whitespace-pre-wrap text-[15px] leading-[24px] text-ink">{m.text}</div>
+                        <div className="mt-1 flex min-h-[44px] items-center gap-1">
+                          <button
+                            type="button"
+                            data-testid={`ai-copy-${m.id}`}
+                            onClick={() => void copyMessage(m)}
+                            aria-label={copiedId === m.id ? t('common.copied') : t('common.copy')}
+                            title={copiedId === m.id ? t('common.copied') : t('common.copy')}
+                            className="tap grid h-11 w-11 place-items-center rounded-full text-ink3 hover:text-ink"
+                          >
+                            {copiedId === m.id ? <Check size={15} className="text-accent" /> : <Copy size={15} />}
+                          </button>
+                          {m.meta ? <span className="t-caption font-semibold text-accent">{m.meta}</span> : null}
+                        </div>
+                      </div>
+                    )}
+                    {/* Structured car card → 1-tap Save to Car Memory / Add to Shift (only when a car/dispatch was extracted) */}
+                    {m.role === 'assistant' && m.action?.type === 'save_car' && (
+                      <div className="mt-1 w-full max-w-[440px] rounded-2xl border border-hairline bg-card p-3.5" data-testid="ai-car-action">
+                        <div className="text-[12px] font-semibold text-accent">{t('ai.action_card')}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="num text-[22px] font-bold" data-testid="ai-car-plate">{m.action.vehicle?.plate || m.action.car.plate || '—'}</span>
+                          {(m.action.vehicle?.model || m.action.car.model_text) ? <span className="chip chip-grey">{m.action.vehicle?.model || m.action.car.model_text}</span> : null}
+                          {m.action.vehicle?.color ? <span className="chip chip-grey">{m.action.vehicle.color}</span> : null}
+                          {m.action.vehicle?.size_class ? <span className="chip chip-grey">{sizeLabel(m.action.vehicle.size_class)}</span> : null}
+                          {m.action.car.floor || m.action.car.pillar ? (
+                            <span className="num chip bg-routeSoft text-route" data-testid="ai-car-location">{[m.action.car.floor, m.action.car.pillar].filter(Boolean).join(' · ')}</span>
+                          ) : null}
+                        </div>
+                        {(m.action.vehicle?.notes || m.action.car.note_original) ? (
+                          <p className="t-caption mt-1 text-ink2">{m.action.vehicle?.notes || m.action.car.note_original}</p>
+                        ) : null}
+                        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                          <button
+                            type="button"
+                            data-testid="ai-action-save-memory"
+                            disabled={!m.action.vehicle?.plate || !!m.actionState?.savedMemory || !!m.actionState?.busy}
+                            onClick={() => void saveToMemory(m)}
+                            className="btn-primary !min-h-[44px] flex-1 !px-3 !text-[12.5px] disabled:opacity-60"
+                          >
+                            {m.actionState?.busy === 'memory' ? <Spinner size={14} /> : m.actionState?.savedMemory ? <Check size={14} /> : null}
+                            {m.actionState?.savedMemory ? t('ai.save_memory_done') : t('ai.save_memory')}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="ai-action-add-shift"
+                            disabled={!m.action.car.floor || !m.action.car.pillar || !!m.actionState?.addedShift || !!m.actionState?.busy}
+                            onClick={() => void addToShift(m)}
+                            className="btn-quiet !min-h-[44px] flex-1 !px-3 !text-[12.5px] disabled:opacity-60"
+                          >
+                            {m.actionState?.busy === 'shift' ? <Spinner size={14} /> : m.actionState?.addedShift ? <Check size={14} /> : null}
+                            {m.actionState?.addedShift ? t('ai.add_shift_done') : t('ai.add_shift')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {busy && (
+                  <div className="flex items-center gap-2 py-1 text-[14px] text-ink2" data-testid="ai-thinking">
+                    <Spinner size={14} /> {t('ai.thinking')}
+                  </div>
+                )}
+                {attaching && (
+                  <div className="flex items-center gap-2 py-1 text-[14px] text-ink2" data-testid="ai-attaching">
+                    <Paperclip size={14} /> {t('ai.attaching')}
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           {/* extracted list card (files / “extract from photo”) */}
           {extract && (
-            <div className="mb-3 rounded-[14px] border border-accent/40 bg-accentSoft/70 p-4 animate-riseIn" data-testid="ai-extract-card">
+            <div className="mx-3 mb-2 max-h-[38vh] shrink-0 overflow-y-auto rounded-2xl border border-accent/40 bg-accentSoft/70 p-3.5 animate-riseIn scrollbar-none" data-testid="ai-extract-card">
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-[13px] font-bold text-accent"><FileText size={14} /> {extract.cars.length ? `${t('ai.extract_title')} · ${extract.cars.length}` : t('ai.title')}</div>
                 <button type="button" className="tap grid h-11 w-11 place-items-center rounded-full bg-card text-ink2" onClick={() => setExtract(null)} aria-label={t('common.close')}><X size={14} /></button>
@@ -483,8 +663,8 @@ export function AiAssistant() {
                   <div className="mt-2 max-h-[130px] space-y-1 overflow-y-auto scrollbar-none">
                     {extract.cars.map((c, i) => (
                       <div key={i} className="flex items-center gap-2 rounded-[10px] bg-card px-2.5 py-1.5 text-[12px] font-semibold">
-                        <span className="num text-route">{c.floor} · {c.pillar}</span>
-                        <span className="num">{c.plate || '—'}</span>
+                        <span className="num shrink-0 whitespace-nowrap text-route">{c.floor} · {c.pillar}</span>
+                        <span className="num shrink-0">{c.plate || '—'}</span>
                         {c.model_text ? <span className="truncate text-ink2">{c.model_text}</span> : null}
                         <span className="ml-auto truncate text-[10.5px] text-ink3">{c.note_original || (c.tags || []).join(' ')}</span>
                       </div>
@@ -514,114 +694,92 @@ export function AiAssistant() {
             </div>
           )}
 
-          {/* pending photo attachment — talk about it with any custom prompt */}
-          {pendingImage && (
-            <div className="mb-2 flex items-center gap-2.5 rounded-[14px] border border-accent/35 bg-accentSoft/70 p-2.5 animate-riseIn" data-testid="ai-photo-preview">
-              <img src={pendingImage.dataUrl} alt={t('ai.photo_attached')} width={48} height={48} className="h-12 w-12 shrink-0 rounded-[10px] object-cover" />
-              <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-bold text-ink">{t('ai.photo_attached')}</div>
-                <div className="t-caption text-ink2">{t('ai.photo_hint')}</div>
-              </div>
-              <button
-                type="button"
-                data-testid="ai-extract-from-photo"
-                onClick={() => void extractPendingToCars()}
-                className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[11px] border border-hairline bg-card text-ink2"
-                aria-label={t('ai.extract_from_photo')}
-                title={t('ai.extract_from_photo')}
-              >
-                <FileText size={16} />
-              </button>
-              <button
-                type="button"
-                data-testid="ai-photo-remove"
-                onClick={() => setPendingImage(null)}
-                className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[11px] border border-hairline bg-card text-ink2"
-                aria-label={t('ai.remove_photo')}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-          {/* quick prompts (new chat only) */}
-          {messages.length === 0 && (
-            <div className="mb-3 flex gap-2 overflow-x-auto pb-0.5 scrollbar-none" data-testid="ai-quick">
-              {quick.map((q) => (
-                <button key={q} type="button" onClick={() => void send(q)} disabled={busy} className="tap min-h-[44px] shrink-0 rounded-full border border-hairline bg-card px-3 py-1.5 text-[11.5px] font-bold text-ink2 disabled:opacity-50">
-                  {q}
+          {/* unified pill composer — textarea + photo preview + camera/attach/send inside one rounded pill */}
+          <div className="shrink-0 px-3 pt-1" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+            <div className="rounded-3xl border border-hairline bg-card px-1.5 pb-1.5 pt-1 focus-within:border-accent" data-testid="ai-composer">
+              {pendingImage && (
+                <div className="flex items-center gap-1.5 px-1.5 pt-1.5" data-testid="ai-photo-preview">
+                  <img src={pendingImage.dataUrl} alt={t('ai.photo_attached')} width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+                  <span className="t-caption min-w-0 flex-1 truncate text-ink2">{t('ai.photo_attached')}</span>
+                  <button
+                    type="button"
+                    data-testid="ai-extract-from-photo"
+                    onClick={() => void extractPendingToCars()}
+                    className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+                    aria-label={t('ai.extract_from_photo')}
+                    title={t('ai.extract_from_photo')}
+                  >
+                    <FileText size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="ai-photo-remove"
+                    onClick={() => setPendingImage(null)}
+                    className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+                    aria-label={t('ai.remove_photo')}
+                  >
+                    <X size={17} />
+                  </button>
+                </div>
+              )}
+              <textarea
+                ref={taRef}
+                data-testid="ai-input"
+                aria-label={t('ai.placeholder')}
+                placeholder={pendingImage ? t('ai.photo_prompt_default') : t('ai.placeholder')}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.shiftKey) return;
+                  if (e.nativeEvent.isComposing) return; // Korean IME composition
+                  const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+                  if (coarse) return; // mobile keyboard: Enter inserts a newline; the ↑ button sends
+                  e.preventDefault();
+                  void send();
+                }}
+                disabled={busy}
+                className="block max-h-[112px] min-h-[44px] w-full resize-none bg-transparent px-3 pb-1 pt-2.5 text-[16px] leading-[22px] text-ink placeholder:text-ink3 focus:outline-none"
+              />
+              <div className="flex items-center gap-0.5 px-0.5">
+                <button
+                  type="button"
+                  className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+                  aria-label={t('ai.camera')}
+                  title={t('ai.camera')}
+                  data-testid="ai-camera"
+                  onClick={() => cameraRef.current?.click()}
+                  disabled={attaching}
+                >
+                  <Camera size={19} />
                 </button>
-              ))}
+                <button
+                  type="button"
+                  className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 hover:bg-inset hover:text-ink"
+                  aria-label={t('ai.attach')}
+                  title={t('ai.attach')}
+                  data-testid="ai-attach"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={attaching}
+                >
+                  <Paperclip size={19} />
+                </button>
+                <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="ai-camera-input" onChange={(e) => void pickAnyFile(e.target.files?.[0] ?? null)} />
+                <input ref={fileRef} type="file" accept="image/*,.png,.jpg,.jpeg,.xlsx,.csv,.pdf,.txt" className="hidden" data-testid="ai-attach-input" onChange={(e) => void pickAnyFile(e.target.files?.[0] ?? null)} />
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  data-testid="ai-send"
+                  aria-label={t('ai.send')}
+                  title={t('ai.send')}
+                  onClick={() => void send()}
+                  disabled={!canSend}
+                  className={cls('tap grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors', canSend ? 'bg-accent text-white' : 'bg-inset text-ink3')}
+                >
+                  <ArrowUp size={19} />
+                </button>
+              </div>
             </div>
-          )}
-
-          {/* composer — camera + file upload for BOTH workers and managers; images attach to the prompt */}
-          <div className="flex items-end gap-2">
-            <button
-              type="button"
-              className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-hairline bg-card text-ink2"
-              aria-label={t('ai.camera')}
-              data-testid="ai-camera"
-              onClick={() => cameraRef.current?.click()}
-              disabled={attaching}
-            >
-              <Camera size={16} />
-            </button>
-            <button
-              type="button"
-              className="tap grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-hairline bg-card text-ink2"
-              aria-label={t('ai.attach')}
-              data-testid="ai-attach"
-              onClick={() => fileRef.current?.click()}
-              disabled={attaching}
-            >
-              <FileUp size={16} />
-            </button>
-            <input
-              ref={cameraRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              data-testid="ai-camera-input"
-              onChange={(e) => void pickAnyFile(e.target.files?.[0] ?? null)}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*,.png,.jpg,.jpeg,.xlsx,.csv,.pdf,.txt"
-              className="hidden"
-              data-testid="ai-attach-input"
-              onChange={(e) => void pickAnyFile(e.target.files?.[0] ?? null)}
-            />
-            <input
-              className="field min-h-[44px] min-w-0 flex-1"
-              data-testid="ai-input"
-              aria-label={t('ai.placeholder')}
-              placeholder={pendingImage ? t('ai.photo_prompt_default') : t('ai.placeholder')}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
-              disabled={busy}
-            />
-            <button
-              type="button"
-              className="btn-primary !min-h-[44px] !w-auto shrink-0 !min-w-[44px] !px-3.5 text-[13.5px]"
-              data-testid="ai-send"
-              aria-label={t('ai.send')}
-              onClick={() => void send()}
-              disabled={busy || (!input.trim() && !pendingImage)}
-            >
-              <Send size={14} />
-            </button>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2">
-            <p className="t-caption text-ink3">{t('ai.footer')}</p>
-            {messages.length > 0 && (
-              <button type="button" className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-[11px] font-bold text-ink3 underline" data-testid="ai-clear" onClick={newChat}>
-                <Trash2 size={12} /> {t('ai.new_chat')}
-              </button>
-            )}
           </div>
         </div>
       </Sheet>

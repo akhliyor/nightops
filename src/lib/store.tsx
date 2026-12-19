@@ -14,6 +14,7 @@ import {
   rotateInviteApi, closeShiftApi, replyApi, mergeApi, sendMessageApi, authMeApi, authLogoutApi, type OnboardPayload,
 } from './api';
 import { uid, uuid, fmtDateISO } from './utils';
+import { saveSignupPrefs, clearSignupPrefs, readSignupPrefs } from './signup';
 
 export interface WorkerPos {
   floor_code: string;
@@ -382,7 +383,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (me?.user) {
             setAuthUser(me.user);
             try { localStorage.setItem(K_USER, JSON.stringify(me.user)); } catch { /* ignore */ }
-            if (me.state?.session) applyServerState(me.state);
+            if (me.state?.session) { applyServerState(me.state); clearSignupPrefs(); }
           } else {
             localStorage.removeItem(K_AUTH);
             localStorage.removeItem(K_USER);
@@ -399,10 +400,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           authTokenRef.current = urlToken;
           setAuthToken(urlToken);
           try { localStorage.setItem(K_AUTH, urlToken); } catch { /* ignore */ }
+          // Sign-up role picked before OAuth (worker / manager) — kept only for brand-new users.
+          const signupRole = q.get('signup_role');
+          if (signupRole === 'worker' || signupRole === 'manager') {
+            saveSignupPrefs({ role: signupRole, code: readSignupPrefs()?.code || '' });
+          }
           try {
             const me = await authMeApi(urlToken);
             if (me?.user) { setAuthUser(me.user); localStorage.setItem(K_USER, JSON.stringify(me.user)); }
-            if (me?.state?.session) applyServerState(me.state);
+            if (me?.state?.session) { applyServerState(me.state); clearSignupPrefs(); }
           } catch { /* ignore */ }
           window.history.replaceState({}, '', '/');
         } else if (q.get('linked')) {
@@ -427,8 +433,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               authTokenRef.current = data.token;
               setAuthToken(data.token);
               localStorage.setItem(K_AUTH, data.token);
+              if (data.signup_role === 'worker' || data.signup_role === 'manager') {
+                saveSignupPrefs({ role: data.signup_role, code: readSignupPrefs()?.code || '' });
+              }
               if (data.user) { setAuthUser(data.user); localStorage.setItem(K_USER, JSON.stringify(data.user)); }
-              if (data.state?.session) applyServerState(data.state);
+              if (data.state?.session) { applyServerState(data.state); clearSignupPrefs(); }
             }
           } catch { /* ignore */ }
           window.history.replaceState({}, '', '/');
@@ -488,6 +497,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(K_USER, JSON.stringify(me.user));
       if (me.state?.session) {
         applyServerState(me.state);
+        clearSignupPrefs();
         return 'state';
       }
       return 'onboarding';
@@ -561,12 +571,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     applyServerState(data);
     setWorkerPosState(null);
     setViewRoleState(data.session.role);
+    clearSignupPrefs();
   }, [applyServerState]);
 
   const join = useCallback(async (code: string, name: string): Promise<'ok' | 'invalid'> => {
     try {
       const data = await joinApi(code.trim().toUpperCase(), name, stateRef.current.lang);
       applyServerState(data);
+      clearSignupPrefs();
       return 'ok';
     } catch (e: any) {
       if (e?.status === 404) return 'invalid';

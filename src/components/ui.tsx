@@ -7,8 +7,12 @@ import { useApp } from '../lib/store';
 import { useTheme } from '../lib/theme';
 
 // Motion respects prefers-reduced-motion (global rule in styles.css).
-export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg' }: {
+export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg', bare = false, panelClassName, ariaLabel }: {
   open: boolean; onClose: () => void; title?: React.ReactNode; children: React.ReactNode; maxW?: string;
+  /** Render without the built-in title row (the consumer owns its header — e.g. the AI chat sheet). */
+  bare?: boolean;
+  panelClassName?: string;
+  ariaLabel?: string;
 }) {
   const { t } = useApp();
   useEffect(() => {
@@ -19,13 +23,15 @@ export function Sheet({ open, onClose, title, children, maxW = 'max-w-lg' }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
       <button type="button" tabIndex={-1} aria-label={t('common.close')} className="absolute inset-0 w-full bg-black/50" onClick={onClose} />
-      <div className={cls('sheetpanel glassbar relative max-h-[88vh] w-full animate-riseIn overflow-y-auto border p-5 shadow-lift scrollbar-none', maxW)}>
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="t-headline min-w-0 truncate">{title}</div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}><X size={18} /></button>
-        </div>
+      <div className={cls('sheetpanel glassbar relative w-full animate-riseIn border shadow-lift scrollbar-none', bare ? 'flex flex-col overflow-hidden' : 'max-h-[88vh] overflow-y-auto p-5', maxW, panelClassName)}>
+        {!bare && (
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="t-headline min-w-0 truncate">{title}</div>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}><X size={18} /></button>
+          </div>
+        )}
         {children}
       </div>
     </div>

@@ -13,6 +13,7 @@ import { runAiChat, type AiContext, type AiAction } from './ai';
 import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, geminiExtractCars, upstageExtractCars, type ExtractedCar } from './extract';
 import { reportXlsx, reportHwpx, reportHtml, reportPdf, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportAttendanceSummary, type ReportPayrollRow, type ReportDayRow, type ReportWeekRow, type ReportSummary, type ReportJobRow, type ReportLang } from './reports';
 import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/holidays';
+import { buildCalendarIcs, holidayEvents, shiftEvent } from './calendar';
 import { ttsAudio, TTS_MAX_CHARS } from './tts';
 import { tgCommands, tgHelpText, tgIntent, tgLang, tgReplyKeyboard, tgRouteText, tgStatsText, tgVehicleListText, NIGHTSOPS_APP_URL, type TgLang } from './telegram-bot';
 
@@ -41,7 +42,7 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.6';
+const VERSION = '3.0.7';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -646,6 +647,25 @@ function stateFromRequest(request: Request): string {
   return cookie ? cookie.slice(OAUTH_STATE_COOKIE.length + 1) : '';
 }
 
+/* Sign-up role chosen on the Auth screen before OAuth (Worker · Ishchi / Manager · Menejer).
+ * Carried in a short-lived HttpOnly cookie scoped to /api/auth and echoed back on the redirect
+ * (`?signup_role=…`) so a brand-new user lands directly in that role's setup after OAuth. */
+const SIGNUP_ROLE_COOKIE = 'np_signup_oauth_role';
+function signupRoleCookie(role: string, request: Request): string | null {
+  if (role !== 'worker' && role !== 'manager') return null;
+  const secure = new URL(request.url).protocol === 'https:' ? ' Secure' : '';
+  return `${SIGNUP_ROLE_COOKIE}=${role}; Path=/api/auth; Max-Age=900; HttpOnly; SameSite=Lax;${secure}`;
+}
+function clearSignupRoleCookie(): string {
+  return `${SIGNUP_ROLE_COOKIE}=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax`;
+}
+function signupRoleFromRequest(request: Request): '' | 'worker' | 'manager' {
+  const cookie = (request.headers.get('Cookie') || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${SIGNUP_ROLE_COOKIE}=`));
+  const v = cookie ? cookie.slice(SIGNUP_ROLE_COOKIE.length + 1) : '';
+  return v === 'worker' || v === 'manager' ? v : '';
+}
+const validSignupRole = (v: unknown): '' | 'worker' | 'manager' => (v === 'worker' || v === 'manager' ? v : '');
+
 function originOfState(state: string): string {
   const encoded = String(state || '').split('.')[1];
   if (!encoded) return '';
@@ -728,7 +748,11 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     u.searchParams.set('scope', 'openid email profile');
     u.searchParams.set('state', state);
     u.searchParams.set('prompt', 'select_account');
-    return redirect(u.toString(), { 'Set-Cookie': stateCookie(state, request) });
+    const res = redirect(u.toString());
+    res.headers.append('Set-Cookie', stateCookie(state, request));
+    const roleCookie = signupRoleCookie(validSignupRole(url.searchParams.get('role')), request);
+    if (roleCookie) res.headers.append('Set-Cookie', roleCookie);
+    return res;
   }
 
   if ((path === '/api/auth/google/callback' || path === '/api/auth/callback/google') && request.method === 'GET') {
@@ -760,10 +784,14 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       const linkUserId = (await resolveLinkUserId(env, state, 'google')) || activeCookie?.id || null;
       const verifiedEmail = claims.email_verified === true || claims.email_verified === 'true';
       const user = await upsertUserBy(env, 'google', String(claims.sub), name, String(claims.email || '').toLowerCase(), { verifiedEmail, linkUserId: linkUserId || undefined });
-      if (!user) return withCookies(redirect(new URL('/?linked=conflict', appOrigin).toString()), [clearStateCookie()]);
-      if (linkUserId) return withCookies(redirect(new URL(`/?linked=google`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
+      if (!user) return withCookies(redirect(new URL('/?linked=conflict', appOrigin).toString()), [clearStateCookie(), clearSignupRoleCookie()]);
+      if (linkUserId) return withCookies(redirect(new URL(`/?linked=google`, appOrigin).toString()), [clearStateCookie(), clearSignupRoleCookie(), await uidCookieHeader(env, request, user.id)]);
       const token = await openLoginSession(env, user.id);
-      return withCookies(redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
+      const signupRole = signupRoleFromRequest(request);
+      const done = new URL('/?auth=ok', appOrigin);
+      done.searchParams.set('token', token);
+      if (signupRole) done.searchParams.set('signup_role', signupRole);
+      return withCookies(redirect(done.toString()), [clearStateCookie(), clearSignupRoleCookie(), await uidCookieHeader(env, request, user.id)]);
     } catch {
       return back('exchange');
     }
@@ -791,7 +819,11 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     u.searchParams.set('response_type', 'code');
     u.searchParams.set('scope', 'profile_nickname profile_image account_email');
     u.searchParams.set('state', state);
-    return redirect(u.toString(), { 'Set-Cookie': stateCookie(state, request) });
+    const res = redirect(u.toString());
+    res.headers.append('Set-Cookie', stateCookie(state, request));
+    const roleCookie = signupRoleCookie(validSignupRole(url.searchParams.get('role')), request);
+    if (roleCookie) res.headers.append('Set-Cookie', roleCookie);
+    return res;
   }
 
   if (path === '/api/auth/kakao/callback' && request.method === 'GET') {
@@ -829,10 +861,14 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       const activeCookie = await authUserFromCookie(env, request).catch(() => null);
       const linkUserId = (await resolveLinkUserId(env, state, 'kakao')) || activeCookie?.id || null;
       const user = await upsertUserBy(env, 'kakao', id, name, kEmail || undefined, { verifiedEmail: kVerified && !!kEmail, linkUserId: linkUserId || undefined });
-      if (!user) return withCookies(redirect(new URL('/?linked=conflict', appOrigin).toString()), [clearStateCookie()]);
-      if (linkUserId) return withCookies(redirect(new URL(`/?linked=kakao`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
+      if (!user) return withCookies(redirect(new URL('/?linked=conflict', appOrigin).toString()), [clearStateCookie(), clearSignupRoleCookie()]);
+      if (linkUserId) return withCookies(redirect(new URL(`/?linked=kakao`, appOrigin).toString()), [clearStateCookie(), clearSignupRoleCookie(), await uidCookieHeader(env, request, user.id)]);
       const token = await openLoginSession(env, user.id);
-      return withCookies(redirect(new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appOrigin).toString()), [clearStateCookie(), await uidCookieHeader(env, request, user.id)]);
+      const signupRole = signupRoleFromRequest(request);
+      const done = new URL('/?auth=ok', appOrigin);
+      done.searchParams.set('token', token);
+      if (signupRole) done.searchParams.set('signup_role', signupRole);
+      return withCookies(redirect(done.toString()), [clearStateCookie(), clearSignupRoleCookie(), await uidCookieHeader(env, request, user.id)]);
     } catch {
       return back('exchange');
     }
@@ -846,7 +882,12 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const linkUser = (await authUser(env, request).catch(() => null)) || (await authUserFromCookie(env, request).catch(() => null));
     await env.DB.prepare('INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at, link_user_id) VALUES (?1,?2,NULL,NULL,?3,?4)')
       .bind(code, 'pending', nowMs(), linkUser?.id ?? null).run();
-    return json({ ok: true, code, link: Boolean(linkUser), deepLink: `https://t.me/${telegramBotUsername(env)}?start=${code}`, botUsername: telegramBotUsername(env), expiresInMs: TELEGRAM_LOGIN_TTL_MS });
+    const body: any = await request.json().catch(() => ({}));
+    const role = validSignupRole(body?.role ?? url.searchParams.get('role'));
+    const res = json({ ok: true, code, link: Boolean(linkUser), deepLink: `https://t.me/${telegramBotUsername(env)}?start=${code}`, botUsername: telegramBotUsername(env), expiresInMs: TELEGRAM_LOGIN_TTL_MS });
+    const roleCookie = signupRoleCookie(role, request);
+    if (roleCookie) res.headers.append('Set-Cookie', roleCookie);
+    return res;
   }
 
   if (path === '/api/auth/telegram-poll' && request.method === 'GET') {
@@ -856,12 +897,15 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(taken.userId).first();
     if (!user) return json({ ok: true, status: 'expired' });
     const ops = await latestOpsSessionForUser(env, user.id);
+    const signupRole = signupRoleFromRequest(request);
     const payload = {
       ok: true, status: 'done', token: taken.token || undefined, linked: !taken.token, user: await publicUserWithIdentities(env, user),
       state: ops ? await buildState(env, ops) : null,
+      signup_role: signupRole || undefined,
     };
     const res = json(payload);
     if (taken.token) res.headers.append('Set-Cookie', await uidCookieHeader(env, request, user.id));
+    if (signupRole) res.headers.append('Set-Cookie', clearSignupRoleCookie());
     return res;
   }
 
@@ -3012,6 +3056,52 @@ async function handleAiConversationGet(env: Env, id: string, sess: any): Promise
   return json({ ok: true, conversation: { id: conv.id, title: conv.title || '—', role: conv.role, created_at: conv.created_at, updated_at: conv.updated_at }, messages });
 }
 
+/** v3.0.7 — delete one saved conversation (strictly scoped by user_key + company_id + building_slug + role; 404 otherwise). */
+export async function handleAiConversationDelete(env: Env, url: URL, id: string, sess: any): Promise<Response> {
+  const role: 'worker' | 'manager' = url.searchParams.get('role') === 'manager' ? 'manager' : 'worker';
+  const userKey = aiUserKey(sess);
+  const conv = await env.DB.prepare('SELECT id FROM ai_conversations WHERE id = ?1 AND user_key = ?2 AND company_id = ?3 AND building_slug = ?4 AND role = ?5')
+    .bind(id, userKey, sess.company_id, sess.building_slug, role).first().catch(() => null);
+  if (!conv) return err('conversation not found', 404, 'not_found');
+  await env.DB.prepare('DELETE FROM ai_messages WHERE conversation_id = ?1 AND company_id = ?2 AND building_slug = ?3')
+    .bind(id, sess.company_id, sess.building_slug).run().catch(() => undefined);
+  await env.DB.prepare('DELETE FROM ai_conversations WHERE id = ?1 AND user_key = ?2 AND company_id = ?3 AND building_slug = ?4 AND role = ?5')
+    .bind(id, userKey, sess.company_id, sess.building_slug, role).run().catch(() => undefined);
+  return json({ ok: true, deleted: id });
+}
+
+/** v3.0.7 — Calendar sync: upcoming Korean holiday night-offs (+ this company/building's upcoming shifts when a token is supplied). */
+async function handleCalendarIcs(env: Env, url: URL, sess: any): Promise<Response> {
+  const lang: 'ko' | 'uz' = url.searchParams.get('lang') === 'ko' ? 'ko' : 'uz';
+  const today = todayKST();
+  const events = holidayEvents(today, lang, 12);
+  let calName = lang === 'ko' ? 'NightOps 한국 공휴일 · 야간 휴무' : 'NightOps Koreya bayramlari · tungi dam';
+  if (sess) {
+    try {
+      const sr = await env.DB.prepare('SELECT id, date, starts_at, ends_at FROM shifts WHERE company_id = ? AND building_slug = ? AND date >= ? ORDER BY date ASC LIMIT 30')
+        .bind(sess.company_id, sess.building_slug, today).all();
+      const building = await getBuilding(env, sess.building_slug);
+      const companyRow: any = await env.DB.prepare('SELECT name, name_ko FROM companies WHERE id = ?').bind(sess.company_id).first();
+      const names = {
+        building: (lang === 'ko' ? building?.name_ko || building?.name : building?.name_ko || building?.name) || sess.building_slug,
+        company: (lang === 'ko' ? companyRow?.name_ko || companyRow?.name : companyRow?.name || companyRow?.name_ko) || '',
+      };
+      for (const s of ((sr.results || []) as any[])) events.push(shiftEvent(s, lang, names));
+      if (building?.name_ko || building?.name) calName += ` · ${(lang === 'ko' ? building.name_ko || building.name : building.name_ko || building.name)}`;
+    } catch { /* holiday-only calendar still works if shift lookup fails */ }
+  }
+  const ics = buildCalendarIcs(events, { calName, now: new Date(nowMs()) });
+  return new Response(ics, {
+    status: 200,
+    headers: {
+      'content-type': 'text/calendar; charset=utf-8',
+      'content-disposition': `attachment; filename="nightops-calendar-${lang}.ics"`,
+      'cache-control': 'no-store',
+      ...cors(),
+    },
+  });
+}
+
 // ── v3: AI file / photo car-list extraction (workers + managers) ───────────
 async function handleAiExtract(env: Env, request: Request, sess: any): Promise<Response> {
   // Workers can snap a photo of a car / scratch / paper note or upload a file too — tenant scope comes from the session.
@@ -3172,6 +3262,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return await handlePhotoFile(env, id, url);
     }
 
+    // Calendar sync (.ics): holiday night-offs are public; a valid token adds that team's upcoming shifts.
+    if (path === '/api/calendar.ics' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return await handleCalendarIcs(env, url, sess);
+    }
+
     if (!sess) return err('unauthorized', 401, 'no_session');
     await touchSession(env, sess);
 
@@ -3190,6 +3285,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     if (path === '/api/ai/conversations' && request.method === 'GET') return await handleAiConversations(env, url, sess);
     const aiConvMatch = path.match(/^\/api\/ai\/conversations\/([^/]+)$/);
     if (aiConvMatch && request.method === 'GET') return await handleAiConversationGet(env, aiConvMatch[1], sess);
+    if (aiConvMatch && request.method === 'DELETE') return await handleAiConversationDelete(env, url, aiConvMatch[1], sess);
     if (path === '/api/ai/extract' && request.method === 'POST') {
       if (!(await rateLimitD1(env, `extract:${sess.id}`, 15, 60_000))) return rateLimitedResp();
       return await handleAiExtract(env, request, sess);

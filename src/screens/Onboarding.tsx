@@ -6,14 +6,26 @@ import type { Role } from '../shared/types';
 // Motion respects prefers-reduced-motion (global rule in styles.css).
 import { BrandMark, LangPill, ThemeToggle, Toast } from '../components/ui';
 import { cls } from '../lib/utils';
+import { clearSignupPrefs, readSignupPrefs } from '../lib/signup';
 
-type Step = 'company' | 'building' | 'role' | 'name';
+type Step = 'join' | 'company' | 'building' | 'role' | 'name';
 const STEPS: Step[] = ['company', 'building', 'role', 'name'];
 
 export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
   const { t, lang, onboard, join, authUser, logoutAuth, showToast } = useApp();
-  const [step, setStep] = useState<Step>(inviteMode ? 'name' : 'company');
-  const [role, setRole] = useState<Role>('worker');
+  // Sign-up role picked on the Auth screen (persisted across OAuth) → land directly in that setup.
+  const pref = useMemo(() => readSignupPrefs(), []);
+  const prefRole: Role | null = pref?.role ?? null;
+  const prefCode = (pref?.code || '').trim().toUpperCase();
+  const flowSteps: Step[] = inviteMode
+    ? STEPS
+    : prefRole === 'worker' && prefCode
+      ? ['join', 'company', 'building', 'name']
+      : prefRole
+        ? ['company', 'building', 'name']
+        : STEPS;
+  const [step, setStep] = useState<Step>(inviteMode ? 'name' : prefRole === 'worker' && prefCode ? 'join' : 'company');
+  const [role, setRole] = useState<Role>(prefRole || 'worker');
   const [companyKey, setCompanyKey] = useState<string>('');
   const [companyCustom, setCompanyCustom] = useState('');
   const [buildingSlug, setBuildingSlug] = useState<string>('');
@@ -21,7 +33,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
   const [customName, setCustomName] = useState('');
   const [customLevels, setCustomLevels] = useState(3);
   const [name, setName] = useState(authUser?.name || '');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(prefCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,10 +50,10 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
     return { presetKey: undefined, name: undefined };
   }, [companyKey, companyCustom]);
 
-  const stepIdx = STEPS.indexOf(step);
+  const stepIdx = flowSteps.indexOf(step);
 
-  const next = () => setStep(STEPS[Math.min(STEPS.length - 1, stepIdx + 1)]);
-  const back = () => setStep(STEPS[Math.max(0, stepIdx - 1)]);
+  const next = () => setStep(flowSteps[Math.min(flowSteps.length - 1, stepIdx + 1)]);
+  const back = () => setStep(flowSteps[Math.max(0, stepIdx - 1)]);
 
   const submit = async () => {
     setBusy(true); setError(null);
@@ -51,6 +63,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
         company: chosenCompany,
         building: buildingSlug ? { slug: buildingSlug } : { name: customName.trim() || 'Bizning bino', levels: customLevels },
       });
+      clearSignupPrefs();
     } catch (e: any) {
       setError(e?.message || t('auth.error'));
     } finally { setBusy(false); }
@@ -62,6 +75,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
     try {
       const res = await join(code, name.trim() || 'Ishchi');
       if (res === 'invalid') setError(t('onb.code_invalid'));
+      else clearSignupPrefs();
     } catch (e: any) {
       setError(e?.status === 404 ? t('onb.code_invalid') : (e?.message || t('auth.error')));
     } finally { setBusy(false); }
@@ -69,7 +83,8 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
 
   const canNextCompany = !!companyKey || !!companyCustom.trim();
   const canNextBuilding = !!buildingSlug || !!customName.trim();
-  const stepTitle = inviteMode
+  const isJoinView = inviteMode || step === 'join';
+  const stepTitle = isJoinView
     ? t('onb.name_title')
     : step === 'company' ? t('onb.company_title')
       : step === 'building' ? t('onb.building_title')
@@ -77,7 +92,8 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
           : t('onb.name_title');
   const stepKicker = inviteMode
     ? t('onb.code_title')
-    : `${t(step === 'company' ? 'onb.step_company' : step === 'building' ? 'onb.step_building' : step === 'role' ? 'onb.step_role' : 'onb.step_name')} · ${stepIdx + 1}/4`;
+    : step === 'join' ? t('onb.code_title')
+      : `${t(step === 'company' ? 'onb.step_company' : step === 'building' ? 'onb.step_building' : step === 'role' ? 'onb.step_role' : 'onb.step_name')} · ${stepIdx + 1}/${flowSteps.length}`;
 
   return (
     <div className="appframe" data-testid="onboarding">
@@ -98,7 +114,7 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
         <div className="mx-auto w-full max-w-xl px-5 pb-24 pt-5">
           {/* step dots */}
           <div className="mb-4 flex items-center gap-1.5" aria-hidden>
-            {STEPS.map((s, i) => (
+            {flowSteps.map((s, i) => (
               <span key={s} className={cls('h-[3px] flex-1 rounded-full transition-colors', i < stepIdx ? 'bg-accent' : i === stepIdx ? 'bg-accent/70' : 'bg-hairline')} />
             ))}
           </div>
@@ -106,9 +122,10 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
           <p className="t-micro text-accent">{stepKicker}</p>
           <h1 className="mt-1 text-[26px] font-bold tracking-[-0.03em]">{stepTitle}</h1>
 
-          {inviteMode ? (
+          {isJoinView ? (
             <div className="animate-riseIn">
               <p className="t-secondary mt-1 text-ink2">{t('onb.code_sub')}</p>
+              {!inviteMode && prefCode ? <p className="t-caption mt-1 font-semibold text-accent">{t('auth.join_prefilled')}</p> : null}
               <div className="card mt-4 space-y-3 p-4">
                 <input className="field" aria-label={t('onb.name_ph')} data-testid="onb-code-name" placeholder={t('onb.name_ph')} value={name} onChange={(e) => setName(e.target.value)} />
                 <input
@@ -125,8 +142,8 @@ export function Onboarding({ inviteMode = false }: { inviteMode?: boolean }) {
                 <button className="btn-primary" data-testid="onb-code-join" disabled={busy || code.trim().length < 4} onClick={submitJoin}>
                   {busy ? t('common.loading') : t('onb.code_join')}
                 </button>
-                <button className="btn-quiet w-full" data-testid="onb-no-code" onClick={() => { setError(null); window.location.hash = ''; window.dispatchEvent(new CustomEvent('np:onboard-new')); }}>
-                  {t('onb.company_title')} →
+                <button className="btn-quiet w-full" data-testid="onb-no-code" onClick={() => { setError(null); if (!inviteMode && prefRole) setStep('company'); else { window.location.hash = ''; window.dispatchEvent(new CustomEvent('np:onboard-new')); } }}>
+                  {!inviteMode && prefRole ? t('auth.join_skip') : `${t('onb.company_title')} →`}
                 </button>
               </div>
             </div>

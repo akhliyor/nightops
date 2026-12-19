@@ -656,6 +656,15 @@ html.theme-wipe::view-transition-new(root) {
   }
 }
 
+/* ── NightOps AI slide-over history drawer (v3.0.7) ──────────────────────── */
+@keyframes np-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+.ai-drawer {
+  animation: np-drawer-in 260ms var(--ease-standard) both;
+}
+
 /* ── micro-interactions ──────────────────────────────────────────────────── */
 /* Pulse-to-confirm: subtle scale + emerald ring when Done / Save confirms (#10469). */
 @keyframes np-confirm-pulse {

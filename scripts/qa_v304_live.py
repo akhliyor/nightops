@@ -233,7 +233,7 @@ def main():
         page.wait_for_selector('[data-testid=ai-car-action]', timeout=15000)
         page.wait_for_timeout(400)
         add_shot(shot(page, args.shots, 'v304-ai-car-action-390-dark'))
-        plate_txt = page.inner_text('[data-testid=ai-car-plate]')
+        plate_txt = page.locator('[data-testid=ai-car-plate]').last.inner_text()
         R['checks']['aiPhoto'] = {
             'model': r2.get('model'), 'fallback': r2.get('fallback'),
             'action_type': act.get('type'), 'plate': (act.get('vehicle') or {}).get('plate'),
@@ -243,15 +243,15 @@ def main():
             'card_plate_text': plate_txt,
         }
         # 1-tap Save to Car Memory
-        page.click('[data-testid=ai-action-save-memory]')
+        page.locator('[data-testid=ai-action-save-memory]').last.click()
         page.wait_for_timeout(900)
         toast1 = page.locator('[data-testid=toast]').inner_text() if page.locator('[data-testid=toast]').count() else ''
-        save_disabled = page.locator('[data-testid=ai-action-save-memory]').is_disabled()
+        save_disabled = page.locator('[data-testid=ai-action-save-memory]').last.is_disabled()
         # 1-tap Add to Shift
-        page.click('[data-testid=ai-action-add-shift]')
+        page.locator('[data-testid=ai-action-add-shift]').last.click()
         page.wait_for_timeout(1200)
         toast2 = page.locator('[data-testid=toast]').inner_text() if page.locator('[data-testid=toast]').count() else ''
-        add_disabled = page.locator('[data-testid=ai-action-add-shift]').is_disabled()
+        add_disabled = page.locator('[data-testid=ai-action-add-shift]').last.is_disabled()
         R['checks']['aiActions'] = {'toastAfterSave': toast1, 'saveNowDisabled': save_disabled, 'toastAfterAdd': toast2, 'addNowDisabled': add_disabled}
         add_shot(shot(page, args.shots, 'v304-ai-action-done-390-dark'))
 

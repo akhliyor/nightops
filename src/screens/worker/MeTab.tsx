@@ -4,6 +4,7 @@ import { useApp } from '../../lib/store';
 // Motion respects prefers-reduced-motion (global rule in styles.css).
 import { LangSwitch, Sheet } from '../../components/ui';
 import { LinkedAccounts } from '../../components/LinkedAccounts';
+import { HolidayCalendar } from '../../components/HolidayCalendar';
 import { telegramLinkApi } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
 import { copyText, displayCompanyName, displaySessionName, fmtClock, minutes } from '../../lib/utils';
@@ -139,13 +140,16 @@ export function MeTab() {
         </button>
       </div>
 
+      {/* ── Korean holiday night-offs + 1-tap calendar sync (.ics / Apple / Google) ── */}
+      <HolidayCalendar prefix="me" />
+
       <div className="card-inset mb-3 p-4">
         <div className="inline-flex items-center gap-1.5 text-[14px] font-bold"><Smartphone size={14} className="text-ink2" /> {t('me.install_title')}</div>
         <p className="t-caption mt-1 break-keep text-ink2">{t('me.install_sub')}</p>
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.6</span>
+        <span>NightOps v3.0.7</span>
         <button className="tap-text font-semibold underline underline-offset-2" data-testid="me-leave" onClick={() => setLeaveOpen(true)}>{t('me.leave')}</button>
       </div>
 

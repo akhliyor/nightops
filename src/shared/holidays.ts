@@ -95,3 +95,11 @@ export function weekdayShort(date: string, lang: string): string {
   const uz = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'];
   return lang === 'ko' ? ko[idx] : uz[idx];
 }
+
+/** Korean weekday full label (holiday cards / calendar events — no mixed abbreviations like "Pay") */
+export function weekdayLong(date: string, lang: string): string {
+  const idx = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const ko = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+  const uz = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+  return lang === 'ko' ? ko[idx] : uz[idx];
+}

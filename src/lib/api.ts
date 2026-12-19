@@ -146,20 +146,20 @@ export async function authLogoutApi(authToken: string): Promise<any> {
   return api('/auth/logout', { method: 'POST', authToken, body: {} });
 }
 
-export async function telegramInitApi(): Promise<{ ok: boolean; code?: string; deepLink?: string; botUsername?: string; expiresInMs?: number }> {
-  return api('/auth/telegram-init', { method: 'POST', body: {} });
+export async function telegramInitApi(role?: 'worker' | 'manager'): Promise<{ ok: boolean; code?: string; deepLink?: string; botUsername?: string; expiresInMs?: number }> {
+  return api('/auth/telegram-init', { method: 'POST', body: role ? { role } : {} });
 }
 
-export async function telegramPollApi(code: string): Promise<{ ok: boolean; status: 'pending' | 'expired' | 'done'; token?: string; user?: any; state?: any }> {
+export async function telegramPollApi(code: string): Promise<{ ok: boolean; status: 'pending' | 'expired' | 'done'; token?: string; user?: any; state?: any; signup_role?: string }> {
   return api(`/auth/telegram-poll?code=${encodeURIComponent(code)}`);
 }
 
-export function googleAuthUrl(): string {
-  return `/api/auth/google?from=${encodeURIComponent(window.location.origin)}`;
+export function googleAuthUrl(role?: 'worker' | 'manager'): string {
+  return `/api/auth/google?from=${encodeURIComponent(window.location.origin)}${role ? `&role=${role}` : ''}`;
 }
 
-export function kakaoAuthUrl(): string {
-  return `/api/auth/kakao?from=${encodeURIComponent(window.location.origin)}`;
+export function kakaoAuthUrl(role?: 'worker' | 'manager'): string {
+  return `/api/auth/kakao?from=${encodeURIComponent(window.location.origin)}${role ? `&role=${role}` : ''}`;
 }
 
 /* ── v3: unified accounts, attendance, reports, AI ── */
@@ -205,6 +205,18 @@ export async function aiConversationsApi(token: string, role: string): Promise<{
 }
 export async function aiConversationApi(token: string, id: string): Promise<{ ok: boolean; conversation: AiConversationRow; messages: Array<{ id: string; role: 'user' | 'assistant'; content: string; created_at: number }> }> {
   return api(`/ai/conversations/${encodeURIComponent(id)}`, { token });
+}
+export async function aiConversationDeleteApi(token: string, id: string, role: string): Promise<{ ok: boolean; deleted: string }> {
+  return api(`/ai/conversations/${encodeURIComponent(id)}?role=${encodeURIComponent(role)}`, { method: 'DELETE', token });
+}
+
+/** Calendar sync URLs (.ics download + webcal subscription) for the signed-in session. */
+export function calendarUrls(token: string, lang: string): { ics: string; webcal: string } {
+  const q = `token=${encodeURIComponent(token)}&lang=${lang === 'ko' ? 'ko' : 'uz'}`;
+  return {
+    ics: `/api/calendar.ics?${q}`,
+    webcal: `webcal://nightops.useclasspilot.com/api/calendar.ics?${q}`,
+  };
 }
 
 export function reportUrl(token: string, kind: 'daily' | 'weekly' | 'monthly', ext: 'xlsx' | 'hwpx' | 'html' | 'pdf', period: string, autoprint = false, lang: string = 'uz'): string {
