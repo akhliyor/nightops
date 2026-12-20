@@ -182,11 +182,11 @@ describe('1 person = 1 account — provider identity matching order', () => {
     const kakao = await upsertUserBy(env, 'kakao', 'k-1', '알리', 'kakao_1@login.nightops.app');
     db.sessions.push({ id: 'se_worker', user_id: kakao.id });
     // Earlier 1-tap Telegram login auto-created a ghost account for the same person.
-    const ghost = await upsertUserBy(env, 'telegram', '609448848', 'Akhliyor');
+    const ghost = await upsertUserBy(env, 'telegram', '609448848', 'Dilnoza');
     db.userSessions.push({ token_hash: 'th_x', user_id: ghost.id });
     expect(ghost.id).not.toBe(kakao.id);
     // Now the signed-in Kakao account links that Telegram → ghost is folded in, no conflict.
-    const linked = await upsertUserBy(env, 'telegram', '609448848', 'Akhliyor', undefined, { linkUserId: kakao.id });
+    const linked = await upsertUserBy(env, 'telegram', '609448848', 'Dilnoza', undefined, { linkUserId: kakao.id });
     expect(linked).not.toBeNull();
     expect(linked.id).toBe(kakao.id);
     expect(db.users.length).toBe(1);
