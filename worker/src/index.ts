@@ -871,6 +871,14 @@ async function consumeTgOpenToken(env: Env, raw: string): Promise<string | null>
   return String(userId);
 }
 
+/** Delete-account confirmation: the real account email, or the word O‘CHIRISH / 삭제 for provider-only accounts. */
+export function isAccountDeleteConfirm(raw: unknown, realEmail: string): boolean {
+  const typed = String(raw ?? '').trim().toLowerCase();
+  if (realEmail) return typed === realEmail.trim().toLowerCase();
+  const word = typed.replace(/[\u2018\u2019\u02bb'`\u00b4]/g, "'").replace(/\s+/g, '');
+  return ['ochirish', "o'chirish", 'delete', '삭제'].includes(word);
+}
+
 function originOfState(state: string): string {
   const encoded = String(state || '').split('.')[1];
   if (!encoded) return '';
@@ -1226,6 +1234,56 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const raw = h.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : (request.headers.get('x-np-auth') || '').trim();
     if (raw) await env.DB.prepare('DELETE FROM user_sessions WHERE token_hash = ?1').bind(await sha256Hex(raw)).run();
     const res = json({ ok: true });
+    res.headers.append('Set-Cookie', clearUidCookieHeader());
+    return res;
+  }
+
+  /* ── v3.0.13: real account termination — deletes the person, not a flag ── */
+  if (path === '/api/auth/account' && request.method === 'DELETE') {
+    const user = await authUser(env, request);
+    if (!user) return err('unauthorized', 401, 'no_user');
+    const body: any = await request.json().catch(() => ({}));
+    const real = isFakeEmail(user.email) ? '' : String(user.email || '').trim().toLowerCase();
+    if (!isAccountDeleteConfirm(body?.confirm, real)) return err('Confirmation does not match.', 400, 'confirm_required');
+    const userId = String(user.id);
+    // 1) R2 photos uploaded by this person's sessions (bytes first, then the register rows below).
+    const sessRows = await env.DB.prepare('SELECT id FROM sessions WHERE user_id = ?1').bind(userId).all().catch(() => ({ results: [] }));
+    const ownedSessions: string[] = (sessRows.results || []).map((r: any) => String(r.id));
+    if (ownedSessions.length) {
+      const ph = await env.DB.prepare(`SELECT r2_key FROM job_photos WHERE uploaded_by IN (${inPlaceholders(ownedSessions.length)})`)
+        .bind(...ownedSessions).all().catch(() => ({ results: [] }));
+      const keys: string[] = (ph.results || []).map((r: any) => String(r.r2_key || '')).filter(Boolean);
+      for (const chunk of chunkArr(keys, 100)) {
+        try { await env.PHOTOS.delete(chunk); } catch { /* best-effort bytes removal; D1 rows still go */ }
+      }
+    }
+    // 2) One atomic batch: every row keyed by the person, their identities, sessions, sign-in codes and chats.
+    const stmts: any[] = [];
+    const del = (sql: string, ...binds: any[]) => stmts.push(env.DB.prepare(sql).bind(...binds));
+    if (ownedSessions.length) {
+      const inS = inPlaceholders(ownedSessions.length);
+      del(`DELETE FROM job_photos WHERE uploaded_by IN (${inS})`, ...ownedSessions);
+      del(`DELETE FROM messages WHERE from_session_id IN (${inS})`, ...ownedSessions);
+      del(`UPDATE jobs SET assigned_worker_id = NULL, assigned_name = NULL WHERE assigned_worker_id IN (${inS})`, ...ownedSessions);
+      del(`UPDATE worker_attendance SET worker_name = '—' WHERE session_id IN (${inS})`, ...ownedSessions);
+      del(`DELETE FROM ai_messages WHERE session_id IN (${inS})`, ...ownedSessions);
+    }
+    del('DELETE FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE user_key = ?1)', userId);
+    del('DELETE FROM ai_conversations WHERE user_key = ?1', userId);
+    del('DELETE FROM user_identities WHERE user_id = ?1', userId);
+    del('DELETE FROM user_sessions WHERE user_id = ?1', userId);
+    del('DELETE FROM identity_link_codes WHERE user_id = ?1', userId);
+    del('DELETE FROM telegram_login_codes WHERE user_id = ?1 OR link_user_id = ?1', userId, userId);
+    del('DELETE FROM tg_open_tokens WHERE user_id = ?1', userId);
+    del('DELETE FROM email_codes WHERE user_id = ?1', userId);
+    if (real) del('DELETE FROM email_codes WHERE lower(email) = ?1', real);
+    if (user.telegram_chat_id) del('UPDATE sessions SET telegram_chat_id = NULL, telegram_link_token = NULL WHERE telegram_chat_id = ?1', String(user.telegram_chat_id));
+    del('DELETE FROM sessions WHERE user_id = ?1', userId);
+    del('DELETE FROM users WHERE id = ?1', userId);
+    await env.DB.batch(stmts);
+    const still = await env.DB.prepare('SELECT id FROM users WHERE id = ?1').bind(userId).first().catch(() => null);
+    if (still) return err('Could not delete the account. Try again.', 500, 'delete_failed');
+    const res = json({ ok: true, deleted: true, rows: stmts.length });
     res.headers.append('Set-Cookie', clearUidCookieHeader());
     return res;
   }

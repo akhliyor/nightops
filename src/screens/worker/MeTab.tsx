@@ -4,6 +4,7 @@ import { useApp } from '../../lib/store';
 // Motion respects prefers-reduced-motion (global rule in styles.css).
 import { LangSwitch, Sheet } from '../../components/ui';
 import { LinkedAccounts } from '../../components/LinkedAccounts';
+import { DeleteAccountCard } from '../../components/DeleteAccountCard';
 import { HolidayCalendar } from '../../components/HolidayCalendar';
 import { telegramLinkApi } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
@@ -145,6 +146,8 @@ export function MeTab() {
 
       {/* ── Korean holiday night-offs + 1-tap calendar sync (.ics / Apple / Google) ── */}
       <HolidayCalendar prefix="me" />
+
+      <DeleteAccountCard />
 
       <div className="card-inset mb-3 p-4">
         <div className="inline-flex items-center gap-1.5 text-[14px] font-bold"><Smartphone size={14} className="text-ink2" /> {t('me.install_title')}</div>

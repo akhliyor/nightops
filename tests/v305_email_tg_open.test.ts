@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateEmailCode, normaliseEmail, signTgOpenPayload, tgOpenUrl, verifyTgOpenSig } from '../worker/src/index';
+import { generateEmailCode, isAccountDeleteConfirm, normaliseEmail, signTgOpenPayload, tgOpenUrl, verifyTgOpenSig } from '../worker/src/index';
 import { MESSAGES } from '../src/i18n/messages';
 
 describe('v3.0.13 — Email 6-digit verification codes', () => {
@@ -24,6 +24,22 @@ describe('v3.0.13 — Email 6-digit verification codes', () => {
         expect(MESSAGES[lang][key as keyof typeof MESSAGES[typeof lang]]?.length).toBeGreaterThan(2);
       }
     }
+  });
+});
+
+describe('v3.0.13 — Delete Account confirmation', () => {
+  it('requires the real account email when one exists', () => {
+    expect(isAccountDeleteConfirm('ali@example.com', 'ali@example.com')).toBe(true);
+    expect(isAccountDeleteConfirm('  ALI@Example.com ', 'ali@example.com')).toBe(true);
+    expect(isAccountDeleteConfirm('delete', 'ali@example.com')).toBe(false);
+    expect(isAccountDeleteConfirm('', 'ali@example.com')).toBe(false);
+  });
+
+  it('accepts O‘CHIRISH / O\'CHIRISH / 삭제 for provider-only accounts (placeholder email)', () => {
+    for (const word of ['OʻCHIRISH', 'O‘chirish', "o'chirish", 'DELETE', '삭제', ' ochirish ']) {
+      expect(isAccountDeleteConfirm(word, '')).toBe(true);
+    }
+    expect(isAccountDeleteConfirm('yes', '')).toBe(false);
   });
 });
 
