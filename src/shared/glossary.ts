@@ -50,6 +50,11 @@ export const TAG_DEFS: Record<TagKey, TagDef> = {
     key: 'ev_caution', ko: '전기차 주의', uz: 'Elektr mashina — ehtiyot',
     extra_sec: 30, photos: 0, color: 'emerald', icon: 'ϟ',
   },
+  // High-priority extra-care badge: boss's "!!!!!!!!!!!!" or "세차 신경" (wash carefully!).
+  extra_care: {
+    key: 'extra_care', ko: '세차 신경', uz: "Alohida e'tibor · Diqqat!",
+    extra_sec: 120, photos: 1, color: 'red', icon: '‼',
+  },
   cannot_locate: {
     key: 'cannot_locate', ko: '못찾음', uz: 'Topilmadi',
     extra_sec: 0, photos: 0, color: 'red', icon: '?',
@@ -84,6 +89,14 @@ export function matchTags(text: string): TagKey[] {
   for (const [key, re] of TAG_PATTERNS) {
     if (re.test(text) && !out.includes(key)) out.push(key);
   }
+  // Extra-care badge: 3+ exclamation marks ("!!!!!!!!!!!") or a bare 세차 신경 / 신경 that is not
+  // already part of a specific part tag (하단 신경 / 휠 신경 / 전체유리신경).
+  if (!out.includes('extra_care')) {
+    const bare = text.replace(/하단\s*신경|하부\s*신경|휠\s*신경|전체\s*유리\s*신경|유리\s*신경/g, ' ');
+    if (/!{3,}/.test(text) || /세차\s*신경/.test(text) || /신경\s*써|신경써/.test(text) || /신경/.test(bare)) {
+      out.push('extra_care');
+    }
+  }
   return out;
 }
 
@@ -105,6 +118,9 @@ export const PHRASE_GLOSSARY: Record<string, string> = {
   '휠 휠 휠 신경': "Disklarga alohida e'tibor bering",
   '휠 집중': "Disklarga alohida e'tibor",
   '휠 신경': "Disklarga e'tibor bering",
+  '세차 신경': "Yuvishda alohida e'tibor bering",
+  '세차신경': "Yuvishda alohida e'tibor bering",
+  '신경': "e'tibor",
   '휠': 'Disk',
   '스티커': 'Stiker / Ruxsatnoma',
   '유리막': 'Shisha qoplamasi',

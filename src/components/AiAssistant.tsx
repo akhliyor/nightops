@@ -222,6 +222,7 @@ export function AiAssistant() {
     if ((!msg && !img) || busy || !session) return;
     const finalMsg = msg || (img ? t('ai.photo_prompt_default') : '');
     const userMsgId = nid();
+    const sentAt = Date.now();
     setInput('');
     setPendingImage(null);
     setMessages((m) => [...m, { id: userMsgId, role: 'user', text: finalMsg, image: img?.dataUrl }]);
@@ -241,6 +242,8 @@ export function AiAssistant() {
         setConversationId(res.conversation_id);
         void loadConversations();
       }
+      const outcomes = Array.isArray(res.actions) ? res.actions : [];
+      const appliedOk = outcomes.filter((a) => a.ok);
       let meta: string | undefined;
       if (res.action && res.action.type === 'reroute') {
         if (res.action.applied) {
@@ -251,6 +254,10 @@ export function AiAssistant() {
           meta = t('ai.reroute_failed');
         }
       }
+      if (appliedOk.length > 0) {
+        if (!meta) meta = t('ai.applied');
+        if (res.changed) await refresh();
+      }
       setMessages((m) => [...m, {
         id: nid(), role: 'assistant', text: res.reply || t('ai.error'), meta,
         action: res.action && res.action.type === 'save_car' ? res.action : undefined,
@@ -258,7 +265,40 @@ export function AiAssistant() {
       }]);
       setExtract(null);
     } catch (e: any) {
-      setMessages((m) => [...m, { id: nid(), role: 'assistant', text: `${t('ai.error')}${online ? '' : ` · ${t('common.offline')}`}` }]);
+      // v3.0.14 — the server may have finished the turn and saved the reply even though the phone's
+      // connection dropped (basement signal / app suspended). Recover that reply from the conversation.
+      let recovered: string | null = null;
+      if (session.token !== 'local' && online) {
+        for (let attempt = 0; attempt < 4 && !recovered; attempt++) {
+          await new Promise((r) => window.setTimeout(r, 1200 + attempt * 900));
+          try {
+            let cid = conversationId;
+            if (!cid) {
+              const list = await aiConversationsApi(session.token, viewRole);
+              const latest = (list?.conversations || []).find((c) => (c.updated_at || 0) >= sentAt - 5000);
+              cid = latest?.id || null;
+            }
+            if (!cid) continue;
+            const conv = await aiConversationApi(session.token, cid);
+            const msgs = conv?.messages || [];
+            const last = msgs[msgs.length - 1];
+            if (last && last.role === 'assistant' && last.created_at >= sentAt - 800) {
+              recovered = last.content;
+              setConversationId(cid);
+              void loadConversations();
+            }
+          } catch { /* try again */ }
+        }
+      }
+      if (recovered) {
+        setMessages((m) => [...m, { id: nid(), role: 'assistant', text: recovered!, meta: t('ai.recovered') }]);
+        showToast(t('ai.recovered'));
+        await refresh();
+      } else {
+        // Put the text back so one tap resends it (never lose what he typed).
+        setInput((prev) => (prev.trim() ? prev : finalMsg));
+        setMessages((m) => [...m, { id: nid(), role: 'assistant', text: `${t('ai.network_error')}${online ? '' : ` · ${t('common.offline')}`}` }]);
+      }
     } finally {
       setBusy(false);
     }

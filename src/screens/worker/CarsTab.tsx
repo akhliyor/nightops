@@ -2,14 +2,19 @@ import React, { useMemo, useState } from 'react';
 import { Car, MapPin, Pencil, Plus, Search, TriangleAlert } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { CarEditor } from '../../components/CarEditor';
+import { JobEditor } from '../../components/JobEditor';
+import { AddCarsSheet } from '../../components/AddCarsSheet';
 import { Empty, Sheet } from '../../components/ui';
-import type { Vehicle } from '../../shared/types';
+import type { Job, Vehicle } from '../../shared/types';
+import { TAG_DEFS } from '../../shared/glossary';
 import { cls, fmtDateLocale } from '../../lib/utils';
 
 export function CarsTab() {
   const { t, lang, vehicles, jobs, addVehicleNote, showToast } = useApp();
   const [q, setQ] = useState('');
   const [editor, setEditor] = useState<{ open: boolean; vehicle: Partial<Vehicle> | null }>({ open: false, vehicle: null });
+  const [editJob, setEditJob] = useState<Job | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<Vehicle | null>(null);
   const [noteText, setNoteText] = useState('');
   const [noteKind, setNoteKind] = useState<'note' | 'scratch'>('note');
@@ -44,6 +49,46 @@ export function CarsTab() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-3">
+      {/* v3.0.14 — today's shift cars: full edit (floor, bay, plate, tags, note, status) and delete */}
+      <div className="mb-5" data-testid="cars-today-shift">
+        <div className="mb-2 flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-[18px] font-bold tracking-[-0.03em]">{t('cars.today_title')}</h2>
+            <p className="t-caption text-ink2">{t('cars.today_sub')} · {jobs.length}</p>
+          </div>
+          <button className="btn-primary shrink-0 whitespace-nowrap !min-h-[44px] !w-auto !px-3.5 !text-[12.5px]" data-testid="cars-add-today" onClick={() => setAddOpen(true)}>
+            <Plus size={14} /> {t('today.add_cars')}
+          </button>
+        </div>
+        {jobs.length === 0 ? (
+          <div className="card p-3.5 text-[12.5px] text-ink2">{t('today.no_shift_title')}</div>
+        ) : (
+          <div className="card divide-y divide-hairline p-1">
+            {[...jobs].sort((a, b) => a.route_order - b.route_order).map((j) => (
+              <button
+                key={j.id}
+                type="button"
+                data-testid={`cars-job-${j.id}`}
+                onClick={() => setEditJob(j)}
+                className="tap flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left"
+                style={{ minHeight: 48 }}
+              >
+                <span className={cls('h-2.5 w-2.5 shrink-0 rounded-full', j.status === 'done' ? 'bg-good' : j.status === 'issue' ? 'bg-bad' : j.status === 'cant_find' ? 'bg-warn' : j.status === 'in_progress' ? 'bg-accent' : 'bg-ink3')} />
+                <span className="num w-14 shrink-0 text-[13px] font-bold text-route">{j.floor_code} · {j.pillar_code}</span>
+                <span className="num flex-1 truncate text-[17px] font-bold">{j.plate || '—'}</span>
+                <span className="hidden gap-1 sm:flex">
+                  {j.tags.slice(0, 3).map((tg) => (
+                    <span key={tg} className="chip chip-grey !px-2 !py-0.5 !text-[10px]">{TAG_DEFS[tg]?.ko || tg}</span>
+                  ))}
+                </span>
+                <span className="t-caption shrink-0 text-ink3">{t(`job.st_${j.status}` as any)}</span>
+                <Pencil size={13} className="shrink-0 text-ink3" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="mb-3 flex items-end justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-[22px] font-bold tracking-[-0.03em]">{t('cars.title')}</h1>
@@ -106,6 +151,8 @@ export function CarsTab() {
 
       <p className="t-caption mt-4 px-1 text-ink3">{t('cars.sync_note')}</p>
       <CarEditor open={editor.open} onClose={() => setEditor({ open: false, vehicle: null })} vehicle={editor.vehicle} />
+      <JobEditor open={!!editJob} onClose={() => setEditJob(null)} job={editJob} />
+      <AddCarsSheet open={addOpen} onClose={() => setAddOpen(false)} />
 
       <Sheet open={!!noteFor} onClose={() => setNoteFor(null)} title={`${noteFor?.plate_display || ''} · ${t('cars.add_note')}`}>
         <div className="mb-3 flex gap-2">

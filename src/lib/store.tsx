@@ -5,7 +5,7 @@ import type {
 import { translate as i18nTranslate, type MessageKey } from '../i18n/messages';
 import { glossaryTranslate } from '../shared/glossary';
 import { optimizeRoute } from '../shared/route';
-import { redactPlates, plateLast4 } from '../shared/parser';
+import { redactPlates, plateLast4, normalizePlate } from '../shared/parser';
 import { zonesByFloor } from '../shared/catalog';
 import { getDB, kvGet, kvSet, kvDel, getOps, getPendingPhotos, putPendingPhoto, deletePendingPhoto, type PendingPhotoRecord } from './db';
 import { createOp, enqueueOp, drainOps } from './queue';
@@ -62,9 +62,12 @@ interface AppContextValue {
   refresh: (silent?: boolean) => Promise<void>;
   syncNow: () => Promise<void>;
   saveDispatch: (rawText: string, parsed: ParsedJob[], policy: 'default' | 'my_floor' | 'text', shiftMessage?: string, assignee?: { id: string; name: string } | null) => Promise<string>;
-  mergeDispatch: (shiftId: string, text: string, workerSessionId?: string | null) => Promise<{ added_count: number; unresolved: string[]; tail_count?: number }>;
+  mergeDispatch: (shiftId: string, text: string, workerSessionId?: string | null) => Promise<{ added_count: number; unresolved: string[]; tail_count?: number; total?: number }>;
   sendMessage: (text: string, opts?: { to_session_id?: string | null; job_id?: string | null; kind?: string }) => Promise<ChatMessage | null>;
   jobEvent: (jobId: string, patch: Partial<Job>, opts?: { message?: { kind: string; original_text: string; original_lang?: string } }) => Promise<void>;
+  /** v3.0.14 — full car editing (floor, bay, plate, tags, note, status) and delete, offline-safe via sync queue. */
+  updateJob: (jobId: string, patch: Partial<Job> & { tags?: TagKey[] }) => Promise<void>;
+  deleteJob: (jobId: string) => Promise<void>;
   undoDone: (jobId: string) => Promise<void>;
   saveVehicle: (v: Partial<Vehicle> & { plate_display: string; plate_key?: string }) => Promise<Vehicle>;
   addVehicleNote: (vehicleId: string, text: string, kind?: 'note' | 'scratch') => Promise<void>;
@@ -644,12 +647,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return shiftId;
   }, [persistSnap, queueOp]);
 
-  const mergeDispatch = useCallback(async (shiftId: string, text: string, workerSessionId?: string | null): Promise<{ added_count: number; unresolved: string[]; tail_count?: number }> => {
+  const mergeDispatch = useCallback(async (shiftId: string, text: string, workerSessionId?: string | null): Promise<{ added_count: number; unresolved: string[]; tail_count?: number; total?: number }> => {
     const s = sessionRef.current;
     if (!s) throw new Error('no session');
     const gen = sessionGenRef.current;
     const res = await mergeApi(s.token, shiftId, { text, worker_session_id: workerSessionId ?? null });
-    if (gen !== sessionGenRef.current) return { added_count: 0, unresolved: [], tail_count: 0 };
+    if (gen !== sessionGenRef.current) return { added_count: 0, unresolved: [], tail_count: 0, total: 0 };
+    const total = Array.isArray(res?.jobs) ? res.jobs.length : undefined;
     if (Array.isArray(res?.jobs)) {
       optimisticSeqRef.current++;
       const sorted = [...(res.jobs as Job[])].sort((a, b) => a.route_order - b.route_order);
@@ -658,7 +662,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     // pull fresh state so messages + vehicles are in step
     try { const data = await stateApi(s.token); applyServerState(data, { keepRole: true, gen }); } catch { /* local merge already applied */ }
-    return { added_count: Number(res?.added_count ?? 0), unresolved: res?.unresolved ?? [], tail_count: Number(res?.tail_count ?? 0) };
+    return { added_count: Number(res?.added_count ?? 0), unresolved: res?.unresolved ?? [], tail_count: Number(res?.tail_count ?? 0), total };
   }, [applyServerState, persistSnap]);
 
   const sendMessage = useCallback(async (text: string, opts?: { to_session_id?: string | null; job_id?: string | null; kind?: string }): Promise<ChatMessage | null> => {
@@ -746,6 +750,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const undoDone = useCallback(async (jobId: string) => {
     await jobEvent(jobId, { status: 'queued', done_at: null, duration_sec: null });
   }, [jobEvent]);
+
+  const updateJob = useCallback(async (jobId: string, patch: Partial<Job> & { tags?: TagKey[] }) => {
+    const now = Date.now();
+    const cur = stateRef.current.jobs;
+    const job = cur.find((j) => j.id === jobId);
+    if (!job) return;
+    optimisticSeqRef.current++;
+    const clean: Partial<Job> & { tags?: TagKey[] } = { ...patch };
+    delete (clean as any).updated_at;
+    if ('plate' in clean) {
+      const raw = clean.plate == null ? '' : String(clean.plate).trim();
+      const pl = raw ? normalizePlate(raw).display : null;
+      clean.plate = pl;
+      clean.plate_key = pl;
+    }
+    if (clean.status) {
+      if (clean.status === 'done' && !clean.done_at) {
+        clean.done_at = now;
+        const started = clean.started_at ?? job.started_at ?? now - 600_000;
+        clean.started_at = started;
+        clean.duration_sec = Math.max(1, Math.round((clean.done_at - started) / 1000));
+      }
+      if (clean.status === 'queued') { clean.done_at = null; clean.duration_sec = null; }
+    }
+    const nextJobs = cur.map((j) => (j.id === jobId ? { ...j, ...clean, updated_at: now } : j));
+    setJobs(nextJobs);
+    let nextVehicles = stateRef.current.vehicles;
+    if (clean.status === 'done') {
+      const key = clean.plate_key ?? job.plate_key ?? job.plate;
+      if (key) {
+        const existing = nextVehicles.find((v) => v.plate_key === key);
+        if (existing) {
+          nextVehicles = nextVehicles.map((v) => v.id === existing.id ? {
+            ...v, last_floor_code: clean.floor_code ?? job.floor_code, last_pillar_code: clean.pillar_code ?? job.pillar_code,
+            last_washed_at: now, seen_count: (v.seen_count || 0) + 1, updated_at: now,
+          } : v);
+        } else {
+          nextVehicles = [...nextVehicles, {
+            id: uid('vh'), company_id: sessionRef.current?.company_id, building_id: job.building_id,
+            plate_key: key, plate_display: clean.plate ?? job.plate ?? key, model: clean.model_text ?? job.model_text ?? '', color: '',
+            notes: '', scratch_notes: [], last_floor_code: clean.floor_code ?? job.floor_code, last_pillar_code: clean.pillar_code ?? job.pillar_code,
+            last_washed_at: now, seen_count: 1, updated_at: now,
+          }];
+        }
+        setVehicles(nextVehicles);
+      }
+    }
+    persistSnap({ jobs: nextJobs, vehicles: nextVehicles });
+    const wire: Record<string, unknown> = { ...clean };
+    await queueOp(createOp('job_event', 'update', { job_id: jobId, patch: wire, client_ts: now }));
+  }, [persistSnap, queueOp]);
+
+  const deleteJob = useCallback(async (jobId: string) => {
+    const cur = stateRef.current.jobs;
+    if (!cur.some((j) => j.id === jobId)) return;
+    optimisticSeqRef.current++;
+    const nextJobs = cur.filter((j) => j.id !== jobId);
+    setJobs(nextJobs);
+    persistSnap({ jobs: nextJobs });
+    await queueOp(createOp('job_delete', 'delete', { job_id: jobId }));
+  }, [persistSnap, queueOp]);
 
   const saveVehicle = useCallback(async (input: Partial<Vehicle> & { plate_display: string; plate_key?: string }): Promise<Vehicle> => {
     const now = Date.now();
@@ -943,12 +1008,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, lang, setLang, session, authToken, authUser, authChecked, company, building, buildings, shift, jobs, vehicles, photos,
     messages, pendingPhotos, workerPos, viewRole, setViewRole, online, queueCount, syncing, lastSync, toast, showToast, t,
     loginWithToken, refreshAuthUser, logoutAuth, onboard, join, startDemo, refresh, syncNow, saveDispatch, mergeDispatch, sendMessage, jobEvent,
-    undoDone, saveVehicle, addVehicleNote, addPhoto, managerReply, setWorkerPos, resortFromHere, closeShift, switchBuilding,
+    undoDone, updateJob, deleteJob, saveVehicle, addVehicleNote, addPhoto, managerReply, setWorkerPos, resortFromHere, closeShift, switchBuilding,
     addBuilding, saveCalibration, rotateInvite, translateText, leaveAll,
   }), [ready, lang, setLang, session, authToken, authUser, authChecked, company, building, buildings, shift, jobs, vehicles,
     photos, messages, pendingPhotos, workerPos, viewRole, setViewRole, online, queueCount, syncing, lastSync, toast,
     showToast, t, loginWithToken, refreshAuthUser, logoutAuth, onboard, join, startDemo, refresh, syncNow, saveDispatch, mergeDispatch,
-    sendMessage, jobEvent, undoDone, saveVehicle, addVehicleNote, addPhoto, managerReply, setWorkerPos, resortFromHere,
+    sendMessage, jobEvent, undoDone, updateJob, deleteJob, saveVehicle, addVehicleNote, addPhoto, managerReply, setWorkerPos, resortFromHere,
     closeShift, switchBuilding, addBuilding, saveCalibration, rotateInvite, translateText, leaveAll]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

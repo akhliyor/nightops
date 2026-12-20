@@ -266,7 +266,9 @@ export function mergeRemainingRoute(
   // Floors the worker has already finished: at least one done/skipped car there and nothing active left.
   const activeFloors = new Set(activeExisting.map((j) => j.floor_code));
   const clearedFloors = new Set(untouched.filter((j) => j.status === 'done' || j.status === 'skipped' || j.status === 'issue' || j.status === 'cant_find').map((j) => j.floor_code));
-  const finishedFloors = new Set([...clearedFloors].filter((f) => !activeFloors.has(f)));
+  // v3.0.14 — a cleared floor is a "return tail" only when the worker has ALREADY moved on to active cars elsewhere.
+  // If the whole shift was finished (or nothing else is waiting), a new batch on that floor simply resumes the normal route.
+  const finishedFloors = new Set(activeExisting.length > 0 ? [...clearedFloors].filter((f) => !activeFloors.has(f)) : []);
   const tailAdded = added.filter((j) => finishedFloors.has(j.floor_code));
   const normalAdded = added.filter((j) => !finishedFloors.has(j.floor_code));
   const remaining = [...activeExisting, ...normalAdded];

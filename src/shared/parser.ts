@@ -112,6 +112,9 @@ export function parseDispatch(raw: string, options: ParseOptions = {}): ParseRes
   for (const rawLine of lines) {
     const line = rawLine.replace(/\u00a0/g, ' ').trim();
     if (!line) continue;
+    // Boss's legend line ("!!!!!!!!!!!! 이 표시 되어있으면 세차 신경써서 작업해야해") is an instruction, not a car note.
+    if (/^!{2,}/.test(line)) continue;
+    if (/이\s*표시\s*되어|표시\s*되어\s*있으면/.test(line)) continue;
 
     const { floors, rest } = extractFloors(line, alias);
 
@@ -188,7 +191,7 @@ export function parseDispatch(raw: string, options: ParseOptions = {}): ParseRes
     let note = stripNoise(work.replace(/\?\?/g, ' '));
     // drop tag keywords from note
     note = note
-      .replace(/(기스\s*주의|기스\s*조심|긁힘\s*주의|기스|왁스|wax|스티커|전체\s*유리|전체유리|유리막|발수|하단|하부|로어|휠|실내|내부|트렁크|매트|전기차|충전|cannot)/gi, ' ')
+      .replace(/(기스\s*주의|기스\s*조심|긁힘\s*주의|기스|왁스|wax|스티커|전체\s*유리|전체유리|유리신경|유리막|발수|하단|하부|로어|휠|실내|내부|트렁크|매트|전기차|충전|cannot|세차\s*신경|세차신경|신경)/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     if (!note || note === line) note = '';
