@@ -147,6 +147,10 @@ export async function authLogoutApi(authToken: string): Promise<any> {
   return api('/auth/logout', { method: 'POST', authToken, body: {} });
 }
 
+export async function deleteAccountApi(authToken: string, confirm: string): Promise<{ ok: boolean; deleted: boolean }> {
+  return api('/auth/account', { method: 'DELETE', authToken, body: { confirm } });
+}
+
 export async function telegramInitApi(role?: 'worker' | 'manager'): Promise<{ ok: boolean; code?: string; deepLink?: string; botUsername?: string; expiresInMs?: number }> {
   return api('/auth/telegram-init', { method: 'POST', body: role ? { role } : {} });
 }

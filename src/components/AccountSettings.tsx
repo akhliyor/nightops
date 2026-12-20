@@ -4,6 +4,7 @@ import { useApp } from '../lib/store';
 import { useTheme } from '../lib/theme';
 import { LangSwitch } from './ui';
 import { LinkedAccounts } from './LinkedAccounts';
+import { DeleteAccountCard } from './DeleteAccountCard';
 
 /** Manager Settings / Account panel — also reused inside MeTab. Logout is 1 tap, no role switch needed. */
 export function AccountSettings({ onClose }: { onClose?: () => void }) {
@@ -54,6 +55,8 @@ export function AccountSettings({ onClose }: { onClose?: () => void }) {
       </div>
 
       <LinkedAccounts />
+
+      <DeleteAccountCard />
 
       <button
         type="button"
