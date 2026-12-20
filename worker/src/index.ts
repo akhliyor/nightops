@@ -3445,8 +3445,11 @@ export function detectCarListCars(message: string, building: BuildingMap | null)
   const text = String(message || '').trim();
   if (!text || text.length > 6000) return null;
   if (AI_QUESTION_RE.test(text) || AI_EDIT_INTENT_RE.test(text)) return null;
-  // must look like a car list: a pillar code (A12, B19…) or a floor line (5층 / B5)
-  if (!/[A-Fa-f]\s?-?\s?\d{1,2}\b/.test(text) && !/\d+\s*층|B[1-7]\b/.test(text)) return null;
+  // must look like a car list: a floor line ("5층" / B5) AND an UPPERCASE pillar code (A12, B19…) AND a 4-digit plate.
+  // (Prose like "a 2 hour window" must never be mistaken for pillar A02.)
+  if (!/\d{4}/.test(text)) return null;
+  if (!/(\d+\s*층|지하\s*\d+\s*층|B[1-7]\b)/.test(text)) return null;
+  if (!/[A-F]\d{1,2}(?![0-9])/.test(text)) return null;
   const res = parseDispatch(text, {
     floorAlias: building?.floor_alias, floorOrder: building?.floor_order,
     zones: building?.floors?.[0]?.zones?.map((z) => z.code),
@@ -3454,6 +3457,8 @@ export function detectCarListCars(message: string, building: BuildingMap | null)
   const cars = res.jobs.filter((j) => j.pillar);
   if (!cars.length) return null;
   if (res.unresolved.length > 1) return null;
+  // at least one car must carry a real 4-digit plate (the boss's list always has plate + pillar)
+  if (!cars.some((j) => j.plate_key && /^\d{4}$/.test(j.plate_key))) return null;
   return cars;
 }
 

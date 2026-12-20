@@ -83,6 +83,10 @@ describe('v3.0.14 — boss car list parses exactly (plate-first Korean format)',
     expect(detectCarListCars('delete 2097 B19', b)).toBeNull();
     expect(detectCarListCars('Bugungi holat qanday?', b)).toBeNull();
     expect(detectCarListCars('5층 이거하고 1층 go', b)).toBeNull();
+    // prose with lowercase articles / numbers must never be parsed as cars ("a 2" is not pillar A02)
+    expect(detectCarListCars('Today a 2 hour window, boss gave a 2 cars 9609', b)).toBeNull();
+    expect(detectCarListCars('I will pay 5000 won a 4 hours shift', b)).toBeNull();
+    expect(detectCarListCars('Boss gave a 2 cars 9609 and a 3 more', b)).toBeNull();
   });
 
   it('multi-batch: a second batch parses independently and keeps floor context per message', () => {
