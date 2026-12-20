@@ -1273,7 +1273,7 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     del('DELETE FROM user_identities WHERE user_id = ?1', userId);
     del('DELETE FROM user_sessions WHERE user_id = ?1', userId);
     del('DELETE FROM identity_link_codes WHERE user_id = ?1', userId);
-    del('DELETE FROM telegram_login_codes WHERE user_id = ?1 OR link_user_id = ?1', userId, userId);
+    del('DELETE FROM telegram_login_codes WHERE user_id = ?1 OR link_user_id = ?1', userId);
     del('DELETE FROM tg_open_tokens WHERE user_id = ?1', userId);
     del('DELETE FROM email_codes WHERE user_id = ?1', userId);
     if (real) del('DELETE FROM email_codes WHERE lower(email) = ?1', real);
