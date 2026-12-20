@@ -220,13 +220,31 @@ export async function shareBonusApi(token: string): Promise<{ ok: boolean; newly
 
 export interface AiVehicleInfo { plate: string; model: string; color: string; size_class: 'small' | 'sedan' | 'suv'; notes: string }
 export interface AiCarInfo { floor: string | null; pillar: string | null; plate: string | null; model_text: string | null; tags: string[]; note_original: string | null }
+export interface AiCarInput { floor: string | null; pillar: string | null; plate: string | null; model_text?: string | null; tags: string[]; note_original?: string | null }
 export type AiChatAction =
   | { type: 'reroute'; floor: string; pillar: string; applied?: boolean; moved?: number; reason?: string | null }
   | { type: 'save_car'; vehicle: AiVehicleInfo | null; car: AiCarInfo; applied?: boolean }
+  | { type: 'add_cars'; cars: AiCarInput[] }
+  | { type: 'update_job'; job_id: string | null; match: { plate?: string | null; pillar?: string | null; floor?: string | null }; patch: Record<string, unknown> }
+  | { type: 'complete_job'; job_id: string | null; match: { plate?: string | null; pillar?: string | null; floor?: string | null } }
+  | { type: 'delete_job'; job_id: string | null; match: { plate?: string | null; pillar?: string | null; floor?: string | null } }
+  | { type: 'set_shift'; date?: string | null; starts_at?: string | null; ends_at?: string | null; status?: string | null }
   | null;
 
-export async function aiChatApi(token: string, body: { message: string; lang: string; role: string; conversation_id?: string | null; image_data?: string; image_mime?: string }): Promise<{ ok: boolean; reply: string; action: AiChatAction; model: string; fallback?: boolean; conversation_id?: string; has_image?: boolean }> {
+/** Result of an action the server executed against D1 (v3.0.14). */
+export interface AiActionOutcome {
+  type: string; ok: boolean; reason?: string; added_count?: number; skipped?: number; total?: number; done?: number; remaining?: number;
+  added?: Array<{ id: string; floor: string; pillar: string; plate: string | null }>; job_id?: string; label?: string; status?: string;
+  date?: string; starts_at?: string; ends_at?: string; moved?: number; applied?: boolean; match?: unknown;
+}
+
+export async function aiChatApi(token: string, body: { message: string; lang: string; role: string; conversation_id?: string | null; image_data?: string; image_mime?: string }): Promise<{ ok: boolean; reply: string; action: AiChatAction; actions?: AiActionOutcome[]; changed?: boolean; model: string; fallback?: boolean; conversation_id?: string; has_image?: boolean }> {
   return api('/ai/chat', { method: 'POST', token, body, timeoutMs: 60000 });
+}
+
+/** Recover a chat turn whose response was lost on the phone (server saved it anyway) — v3.0.14. */
+export async function aiConversationMessagesApi(token: string, id: string): Promise<{ ok: boolean; conversation: AiConversationRow; messages: Array<{ id: string; role: 'user' | 'assistant'; content: string; created_at: number }> }> {
+  return api(`/ai/conversations/${encodeURIComponent(id)}`, { token });
 }
 
 export interface AiConversationRow { id: string; title: string; role: string; created_at: number; updated_at: number }

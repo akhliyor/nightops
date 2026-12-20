@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, Check, ChevronRight, Compass, CornerDownLeft, Crosshair, List, LocateFixed, Map as MapIcon, Navigation, Pencil, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Building2, Check, ChevronRight, Compass, CornerDownLeft, Crosshair, List, LocateFixed, Map as MapIcon, Navigation, Pencil, Plus, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { useCompass, useGeolocation } from '../../lib/hooks';
 import { Map3D } from '../../components/Map3D';
+import { JobEditor } from '../../components/JobEditor';
+import { AddCarsSheet } from '../../components/AddCarsSheet';
 import { Segmented, Sheet, TagPill } from '../../components/ui';
 import { optimizeRoute, pillarPosition, metersBetween, parsePillar, isReturnTailJob } from '../../shared/route';
 import { zonesByFloor } from '../../shared/catalog';
@@ -14,6 +16,8 @@ export function RouteTab() {
   const [view, setView] = useState<'map' | 'list'>('map');
   const [activeFloor, setActiveFloor] = useState<string | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [editJob, setEditJob] = useState<Job | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [scratchConfirmFor, setScratchConfirmFor] = useState<Job | null>(null);
   const [snapOpen, setSnapOpen] = useState(false);
   const [snapFloor, setSnapFloor] = useState('B5');
@@ -141,8 +145,7 @@ export function RouteTab() {
       </div>
 
       {buildings.length > 1 && (
-        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" data-testid="route-building-switch">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-ink3"><Building2 size={12} /> {t('bld.quick_switch')}</span>
+        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" data-testid="route-building-switch">          <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-bold text-ink3"><Building2 size={12} /> {t('bld.quick_switch')}</span>
           {buildings.map((b) => {
             const on = b.slug === building.slug;
             return (
@@ -153,6 +156,17 @@ export function RouteTab() {
           })}
         </div>
       )}
+
+      <button
+        type="button"
+        className="mb-4 flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-accent/55 bg-accentSoft/60 px-4 text-[14px] font-bold text-accent tap"
+        style={{ minHeight: 52 }}
+        data-testid="route-add-cars"
+        onClick={() => setAddOpen(true)}
+      >
+        <Plus size={16} /> {t('today.add_cars')}
+        <span className="text-[11.5px] font-semibold text-ink2">· {t('today.paste_append')}</span>
+      </button>
 
       {view === 'map' ? (
         <div className="card mb-5 p-4 sm:p-5">
@@ -287,6 +301,9 @@ export function RouteTab() {
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="t-micro text-ink3">{t('route.next_car')}</span>
             <span className="flex items-center gap-1.5">
+              <button type="button" className="tap inline-flex min-h-[44px] items-center gap-1 rounded-full border border-hairline bg-card px-2.5 text-[11.5px] font-bold text-ink2" data-testid="route-next-edit" onClick={() => setEditJob(current)}>
+                <Pencil size={12} /> {t('common.edit')}
+              </button>
               {isReturnTailJob(current) && <span className="chip chip-warn" data-testid="tail-chip"><CornerDownLeft size={12} /> {t('route.tail_label')}</span>}
               <span className="num t-caption text-ink3">#{current.route_order}</span>
             </span>
@@ -402,15 +419,23 @@ export function RouteTab() {
             <div className="t-secondary mb-3 text-ink2">{selectedJob.model_text || vehicles.find((v) => v.plate_key === selectedJob.plate_key)?.model || ''}</div>
             <div className="mb-3 flex flex-wrap gap-1.5">{selectedJob.tags.map((tg) => <TagPill key={tg} tag={tg} lang={lang} size="md" />)}</div>
             {selectedJob.note_original && <div className="card-inset mb-3 flex items-start gap-1.5 p-3 text-[14px]" lang="ko"><Pencil size={12} className="mt-1 shrink-0 text-ink3" /> <span>{selectedJob.note_original}</span></div>}
-            <div className="t-caption mb-3 text-ink3">#{selectedJob.route_order} · {selectedJob.status}{selectedJob.duration_sec ? ` · ${Math.round(selectedJob.duration_sec / 60)} ${t('common.min')}` : ''}</div>
-            {selectedJob.status !== 'done' && (
-              <button className="btn-primary" onClick={() => { const j = selectedJob; setSelectedJob(null); requestDone(j); }}>
-                <Check size={16} /> {t('today.done_next')}
+            <div className="t-caption mb-3 text-ink3">#{selectedJob.route_order} · {t(`job.st_${selectedJob.status}` as any)}{selectedJob.duration_sec ? ` · ${Math.round(selectedJob.duration_sec / 60)} ${t('common.min')}` : ''}</div>
+            <div className="flex gap-2">
+              <button className="btn-quiet flex-1 !min-h-[48px] text-[13px]" data-testid="route-edit-job" onClick={() => { const j = selectedJob; setSelectedJob(null); setEditJob(j); }}>
+                <Pencil size={14} /> {t('route.edit_job')}
               </button>
-            )}
+              {selectedJob.status !== 'done' && (
+                <button className="btn-primary flex-1 !min-h-[48px] !w-auto text-[14px]" data-testid="route-selected-done" onClick={() => { const j = selectedJob; setSelectedJob(null); requestDone(j); }}>
+                  <Check size={16} /> {t('today.done_next')}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </Sheet>
+
+      <JobEditor open={!!editJob} onClose={() => setEditJob(null)} job={editJob} />
+      <AddCarsSheet open={addOpen} onClose={() => setAddOpen(false)} />
     </div>
   );
 }

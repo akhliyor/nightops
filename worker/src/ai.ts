@@ -1,11 +1,13 @@
 // NightOps AI — floating assistant grounded 100% in the caller's strictly tenant-isolated D1 data
 // (current shift, jobs, Car Memory, messages + 30-day weekly-rotation history).
+import { matchTags, TAG_DEFS } from '../../src/shared/glossary';
 
 export interface AiJob {
   id: string; floor_code: string; pillar_code: string; plate: string | null; model: string | null;
   tags: string[]; status: string; worker_name: string | null; route_order: number;
   started_at: number | null; done_at: number | null; duration_sec: number | null;
   route_section?: string | null;
+  note?: string | null;
 }
 
 export interface AiContext {
@@ -39,11 +41,25 @@ export interface AiCarInfo {
 export interface AiRerouteAction { type: 'reroute'; floor: string; pillar: string }
 /** Car photo/note understood by the assistant → 1-tap Save to Car Memory / Add to Shift card. */
 export interface AiSaveCarAction { type: 'save_car'; vehicle: AiVehicleInfo | null; car: AiCarInfo }
-export type AiAction = AiRerouteAction | AiSaveCarAction;
+
+/** v3.0.14 — the assistant can control the app: append cars, edit/complete/delete a job, set the shift. */
+export interface AiCarInput { floor: string | null; pillar: string | null; plate: string | null; model_text: string | null; tags: string[]; note_original: string | null }
+export interface AiJobMatch { plate?: string | null; pillar?: string | null; floor?: string | null }
+export interface AiAddCarsAction { type: 'add_cars'; cars: AiCarInput[] }
+export interface AiUpdateJobAction {
+  type: 'update_job'; job_id: string | null; match: AiJobMatch;
+  patch: { floor?: string; pillar?: string; plate?: string | null; model_text?: string | null; tags?: string[]; note_original?: string | null; status?: string };
+}
+export interface AiCompleteJobAction { type: 'complete_job'; job_id: string | null; match: AiJobMatch }
+export interface AiDeleteJobAction { type: 'delete_job'; job_id: string | null; match: AiJobMatch }
+export interface AiSetShiftAction { type: 'set_shift'; date?: string | null; starts_at?: string | null; ends_at?: string | null; status?: string | null }
+export type AiAction = AiRerouteAction | AiSaveCarAction | AiAddCarsAction | AiUpdateJobAction | AiCompleteJobAction | AiDeleteJobAction | AiSetShiftAction;
 
 export interface AiResult {
   reply: string;
   action: AiAction | null;
+  /** v3.0.14 — all structured actions returned by the model (add/update/delete/complete/set_shift/reroute/save_car). */
+  actions?: AiAction[];
   model: string;
   fallback?: boolean;
 }
@@ -52,6 +68,8 @@ export interface AiImageInput { data: string; mime: string }
 export interface AiChatOpts {
   image?: AiImageInput | null;
   history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  /** Deterministic cars the server parser already found in the user's message (boss's Korean car list). */
+  detectedCars?: Array<{ floor: string; pillar: string; plate: string | null; tags: string[]; note_original: string | null }>;
 }
 
 export interface AiEnv {
@@ -65,7 +83,25 @@ export interface AiEnv {
 
 export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 export const UPSTAGE_DEFAULT_MODEL = 'solar-pro-4';
-const AI_TAG_KEYS = ['scratch_caution', 'wax', 'sticker', 'all_glass', 'glass_coating', 'lower_body', 'wheel', 'interior', 'trunk', 'mats', 'key_handover', 'ev_caution'];
+const AI_TAG_KEYS = ['scratch_caution', 'wax', 'sticker', 'all_glass', 'glass_coating', 'lower_body', 'wheel', 'interior', 'trunk', 'mats', 'key_handover', 'ev_caution', 'extra_care'];
+const AI_JOB_STATUSES = ['queued', 'in_progress', 'done', 'skipped', 'issue', 'cant_find'];
+const AI_SHIFT_STATUSES = ['dispatched', 'active', 'closed'];
+
+/** Fetch with a hard timeout so a slow provider can never hang /api/ai/chat. */
+async function fetchT(url: string, init: RequestInit, ms = 14_000): Promise<Response> {
+  const anyAbort: any = (globalThis as any).AbortSignal;
+  const signal = anyAbort && typeof anyAbort.timeout === 'function' ? anyAbort.timeout(ms) : undefined;
+  return fetch(url, signal ? { ...init, signal } : init);
+}
+
+export function normTimeHHMM(v: any): string | null {
+  const m = String(v ?? '').trim().match(/^(\d{1,2})\s*(?::|시|\.)?\s*(\d{1,2})?/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = m[2] !== undefined ? Number(m[2]) : 0;
+  if (!(h >= 0 && h <= 23) || !(mi >= 0 && mi <= 59)) return null;
+  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+}
 
 function normPlate4(v: any): string | null {
   const d = String(v ?? '').replace(/[^0-9]/g, '');
@@ -112,7 +148,7 @@ export async function geminiGenerate(env: AiEnv, opts: {
       ...(opts.json ? { responseMimeType: 'application/json' } : {}),
     },
   };
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetchT(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`gemini_${res.status}`);
   const data: any = await res.json();
   const text = (data?.candidates?.[0]?.content?.parts || []).map((p: any) => p?.text || '').join('').trim();
@@ -140,7 +176,7 @@ export async function upstageGenerate(env: AiEnv, opts: {
     max_tokens: opts.maxTokens ?? 900,
     ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
   };
-  const res = await fetch('https://api.upstage.ai/v1/solar/chat/completions', {
+  const res = await fetchT('https://api.upstage.ai/v1/solar/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${env.UPSTAGE_API_KEY}` },
     body: JSON.stringify(body),
@@ -345,11 +381,11 @@ function extractJson(text: string): any | null {
   return null;
 }
 
-export function buildSystemPrompt(ctx: AiContext, lang: string, withImage: boolean): string {
+export function buildSystemPrompt(ctx: AiContext, lang: string, withImage: boolean, detectedCars?: AiChatOpts['detectedCars']): string {
   const langRule = lang === 'ko' ? 'Reply in natural Korean (한국어).' : "Reply in natural Uzbek (Latin script, o'zbekcha).";
   const roleRule = ctx.role === 'manager'
     ? 'You are the MANAGER assistant: summarize live worker progress/KPIs, flag slow or stuck cars (in_progress started >20 min, issue, cant_find), draft Korean HQ/resident notices when asked (draft in Korean inside the reply), and compare against the 30-day history.'
-    : "You are the WORKER assistant: answer route/car/tag/SOP questions, compare tonight to last week's rotation, guide the next car, and if the worker asks to re-optimize the remaining route from a named pillar, return action {\"type\":\"reroute\",\"floor\":\"B5\",\"pillar\":\"A12\"}.";
+    : "You are the WORKER assistant: answer route/car/tag/SOP questions, compare tonight to last week's rotation, guide the next car, and you can control the app with actions (below).";
   const hudTruth = ctx.role === 'worker' && ctx.current_job
     ? `HUD GROUND TRUTH: the worker's "Next car" HUD currently shows current_job = ${ctx.current_job.floor_code} · ${ctx.current_job.pillar_code} ${ctx.current_job.plate || ''} (route_order ${ctx.current_job.route_order}). If asked which car is next ("keyingi mashina qaysi?" / 다음 차량), name THIS car as the current/next car and treat the other queued jobs as coming after it.`
     : '';
@@ -361,27 +397,75 @@ export function buildSystemPrompt(ctx: AiContext, lang: string, withImage: boole
     'Only fill floor/pillar when they are visible in the photo or written in the user text; otherwise use null. size_class: small = 경차/compact, sedan = sedan, suv = SUV/대형.',
     'If the photo is not a car (e.g. a dispatch list or wall map), read its text/list into the reply and, when cars are readable, still use save_car for the first car and list the rest in the reply.',
   ].join(' ');
+  const actionsRule = [
+    'ACTIONS — you control the whole app. When the user sends/pastes cars, asks to add/edit/delete/complete a car, or asks to add/update the shift or schedule, DO IT by returning actions (the server executes them in D1 and the app refreshes live). Never tell the user to add or edit it manually.',
+    'Return STRICT JSON only, no markdown: {"reply":"<short confirmation>","actions":[ ... ]}',
+    'Action shapes:',
+    '- {"type":"add_cars","cars":[{"floor":"B5","pillar":"B19","plate":"2097","model_text":null,"tags":["scratch_caution","wax","all_glass","lower_body","wheel","extra_care"],"note_original":"기스주의, Wax 세차, ..."}]} — APPENDS the cars to today\'s active shift without touching cars already done. A pasted boss list (Korean lines like "4735 B14" or "2097 B19 기스주의, Wax 세차, 전체유리신경, 하단 신경, 휠 신경!!!!!!!!!!!!" after a floor line like "5층") MUST become add_cars with EVERY car. Floor line "N층" = B<N>; a pillar is the letter+number token (A12, B19, C26…); the 4-digit number is the plate last-4. "!!!!!!!!" or "세차 신경" means tag extra_care.',
+    '- {"type":"update_job","job_id":"<id from CONTEXT jobs or omit>","match":{"plate":"4735","pillar":"B14","floor":"B5"},"patch":{"floor":"B5","pillar":"B14","plate":"4735","model_text":"BMW 5","tags":["wax"],"note_original":"...","status":"queued|in_progress|done|skipped|issue|cant_find"}} — edits any field of a car in today\'s shift.',
+    '- {"type":"delete_job","job_id":"<id or omit>","match":{"plate":"4735","pillar":"B14"}} — removes a car from the shift.',
+    '- {"type":"complete_job","job_id":"<id or omit>","match":{"plate":"4735","pillar":"B14"}} — marks a car done.',
+    '- {"type":"set_shift","date":"YYYY-MM-DD","starts_at":"HH:MM","ends_at":"HH:MM","status":"dispatched|active|closed"} — adds or updates the shift / schedule times.',
+    '- {"type":"reroute","floor":"B5","pillar":"A12"} — re-orders remaining cars from that pillar.',
+    `Allowed tag keys: ${AI_TAG_KEYS.join(', ')}. Tags in CONTEXT jobs / detected cars already use these keys.`,
+    'If the user only asks a question (no change wanted), return "actions":[]. reply: at most 3 short sentences; when you executed actions, say exactly what changed (count and floor · pillar · plate).',
+    detectedCars?.length ? `PARSER_DETECTED_CARS (deterministic parser read these from the message; when the user wants them added, include ALL of them in one add_cars action): ${JSON.stringify(detectedCars)}` : '',
+  ].filter(Boolean).join('\n');
+  // Compact context: keep it well under provider limits so replies stay fast.
+  const rot = [...ctx.history30.rotation].sort((a, b) => Number(!!b.weekly_repeat) - Number(!!a.weekly_repeat)).slice(0, 15);
   return [
     'You are NightOps AI, embedded in an underground car-wash operations app (Korean apartment car-wash crews; underground parking floors B1–B7).',
     roleRule,
     langRule,
     photoRule,
+    actionsRule,
     'Ground EVERY claim 100% in the CONTEXT below. If the data is not in context, say so briefly. Never invent plates, names or numbers. Plates are privacy-truncated to last 4 digits — never expand them.',
-    'Respond with STRICT JSON only, no markdown: {"reply":"<string>","action":null | {"type":"reroute","floor":"B<n>","pillar":"<A-F><nn>"} | {"type":"save_car","vehicle":{...},"car":{...}}}',
-    'Use action reroute only when the user explicitly asks to reroute/re-order remaining cars. Use action save_car when a car is identified from a photo or from the user message and the user wants to save it to Car Memory or add it to tonight\'s shift (also when an image is attached and the user gives no instruction — offer the save card).',
+    'Use action reroute only when the user explicitly asks to reroute/re-order remaining cars. Use action save_car when a single car is identified from a photo (offer the save card). Use add_cars / update_job / delete_job / complete_job / set_shift for everything else.',
     ctx.holidays_note ? `Holiday note: ${ctx.holidays_note}` : '',
     hudTruth,
     withImage ? 'An image is attached to this message — read it carefully (plate last 4 digits, model, colour, size, pillar/floor signs).' : '',
     `CONTEXT:\n${JSON.stringify({
       role: ctx.role, name: ctx.name, company: ctx.company, building: ctx.building, today: ctx.today,
-      shift: ctx.shift, jobs: ctx.jobs, current_job: ctx.current_job, vehicles: ctx.vehicles,
-      messages: ctx.messages.slice(-12), team: ctx.team,
+      shift: ctx.shift, jobs: ctx.jobs, current_job: ctx.current_job, vehicles: ctx.vehicles.slice(0, 60),
+      messages: ctx.messages.slice(-8), team: ctx.team,
       history_summary: ctx.history_summary,
-      history30_days: ctx.history30.days,
+      history30_days: ctx.history30.days.slice(-10),
       worker_totals_30d: ctx.history30.worker_totals,
-      rotation_memory: ctx.history30.rotation,
+      rotation_memory: rot,
     })}`,
   ].filter(Boolean).join('\n\n');
+}
+
+/** Map a model-provided tag (key, Korean label or phrase) to an allowlisted TagKey. */
+function normAiTag(x: any): string | null {
+  const s = String(x ?? '').trim();
+  if (!s) return null;
+  if (AI_TAG_KEYS.includes(s)) return s;
+  const lower = s.toLowerCase();
+  const byKey = AI_TAG_KEYS.find((k) => k.toLowerCase() === lower);
+  if (byKey) return byKey;
+  const byKo = (Object.keys(TAG_DEFS) as Array<keyof typeof TAG_DEFS>).find((k) => TAG_DEFS[k].ko === s || TAG_DEFS[k].ko.replace(/\s+/g, '') === s.replace(/\s+/g, ''));
+  if (byKo && AI_TAG_KEYS.includes(byKo as string)) return byKo as string;
+  const matched = matchTags(s).filter((k) => AI_TAG_KEYS.includes(k));
+  return matched[0] ?? null;
+}
+function normAiTags(list: any): string[] {
+  const arr = Array.isArray(list) ? list : (typeof list === 'string' ? list.split(/[,\/·]/) : []);
+  const out: string[] = [];
+  for (const x of arr) {
+    const k = normAiTag(x);
+    if (k && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+function parseJobMatch(act: any): AiJobMatch {
+  const m = (act && typeof act.match === 'object' && act.match) || {};
+  return {
+    plate: normPlate4(m.plate ?? m.plate_last4 ?? act.plate),
+    pillar: normPillar(m.pillar ?? m.bay ?? act.pillar),
+    floor: normFloor(m.floor ?? act.floor),
+  };
 }
 
 export function parseAction(act: any, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): AiAction | null {
@@ -399,6 +483,65 @@ export function parseAction(act: any, ctx: AiContext, rrIntent: { floor: string;
     }
     return rrIntent ? { type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar } : null;
   }
+  // ── v3.0.14 app-control actions ──────────────────────────────────────────────
+  if (act.type === 'add_cars' || act.type === 'add_cars_to_shift' || act.type === 'add_jobs') {
+    const rawCars: any[] = Array.isArray(act.cars) ? act.cars : Array.isArray(act.jobs) ? act.jobs : [];
+    let lastFloor: string | null = null;
+    const cars: AiCarInput[] = [];
+    for (const c of rawCars) {
+      if (!c || typeof c !== 'object') continue;
+      const pillar = normPillar(c.pillar ?? c.bay ?? c.pillar_code);
+      if (!pillar) continue; // every shift car needs its pillar to be placed on the route
+      const plate = normPlate4(c.plate ?? c.plate_last4 ?? c.plate_key);
+      const floor: string = normFloor(c.floor ?? c.floor_code) || lastFloor || ctx.current_job?.floor_code || ctx.jobs[0]?.floor_code || 'B1';
+      lastFloor = floor;
+      const model = String(c.model_text ?? c.model ?? '').trim().slice(0, 40) || null;
+      const note = c.note_original ?? c.note ?? null;
+      cars.push({
+        floor, pillar, plate, model_text: model,
+        tags: normAiTags(c.tags), note_original: note ? String(note).slice(0, 200) : null,
+      });
+    }
+    return cars.length ? { type: 'add_cars', cars } : null;
+  }
+  if (act.type === 'update_job' || act.type === 'edit_job' || act.type === 'edit_car' || act.type === 'update_car') {
+    const p = (act.patch && typeof act.patch === 'object' ? act.patch : null) || (act.changes && typeof act.changes === 'object' ? act.changes : null) || act;
+    const patch: AiUpdateJobAction['patch'] = {};
+    if ('floor' in p || 'floor_code' in p) { const f = normFloor(p.floor ?? p.floor_code); if (f) patch.floor = f; }
+    if ('pillar' in p || 'pillar_code' in p || 'bay' in p) { const v = normPillar(p.pillar ?? p.pillar_code ?? p.bay); if (v) patch.pillar = v; }
+    if ('plate' in p || 'plate_last4' in p || 'plate_key' in p) patch.plate = normPlate4(p.plate ?? p.plate_last4 ?? p.plate_key);
+    if ('model_text' in p || 'model' in p) { const mv = p.model_text ?? p.model; patch.model_text = mv ? String(mv).trim().slice(0, 40) : null; }
+    if ('tags' in p) patch.tags = normAiTags(p.tags);
+    if ('note_original' in p || 'note' in p) { const nv = p.note_original ?? p.note; patch.note_original = nv ? String(nv).slice(0, 200) : null; }
+    if ('status' in p) { const st = String(p.status || '').toLowerCase(); if (AI_JOB_STATUSES.includes(st)) patch.status = st; }
+    const match = parseJobMatch(act);
+    const jobId = act.job_id ? String(act.job_id).slice(0, 80) : null;
+    if (!jobId && !match.plate && !match.pillar) return null;
+    if (!Object.keys(patch).length) return null;
+    return { type: 'update_job', job_id: jobId, match, patch };
+  }
+  if (act.type === 'complete_job' || act.type === 'complete_car' || act.type === 'mark_done' || act.type === 'finish_job') {
+    const match = parseJobMatch(act);
+    const jobId = act.job_id ? String(act.job_id).slice(0, 80) : null;
+    if (!jobId && !match.plate && !match.pillar) return null;
+    return { type: 'complete_job', job_id: jobId, match };
+  }
+  if (act.type === 'delete_job' || act.type === 'remove_job' || act.type === 'delete_car') {
+    const match = parseJobMatch(act);
+    const jobId = act.job_id ? String(act.job_id).slice(0, 80) : null;
+    if (!jobId && !match.plate && !match.pillar) return null;
+    return { type: 'delete_job', job_id: jobId, match };
+  }
+  if (act.type === 'set_shift' || act.type === 'update_shift' || act.type === 'schedule_shift') {
+    const dateRaw = String(act.date ?? act.shift_date ?? '').trim();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : null;
+    const starts = normTimeHHMM(act.starts_at ?? act.start ?? act.starts);
+    const ends = normTimeHHMM(act.ends_at ?? act.end ?? act.ends);
+    const stRaw = String(act.status ?? '').toLowerCase();
+    const status = AI_SHIFT_STATUSES.includes(stRaw) ? stRaw : null;
+    if (!date && !starts && !ends && !status) return null;
+    return { type: 'set_shift', date, starts_at: starts, ends_at: ends, status };
+  }
   if (act.type === 'save_car' || act.type === 'save_vehicle' || act.type === 'add_to_shift' || act.vehicle || act.car) {
     const vRaw = act.vehicle || act;
     const cRaw = act.car || act;
@@ -408,7 +551,7 @@ export function parseAction(act: any, ctx: AiContext, rrIntent: { floor: string;
     const notes = String(vRaw.notes || cRaw.notes || act.notes || '').trim().slice(0, 200);
     const pillar = normPillar(cRaw.pillar ?? act.pillar);
     const floor = normFloor(cRaw.floor ?? act.floor) || (pillar ? (ctx.current_job?.floor_code || ctx.jobs[0]?.floor_code || 'B1') : null);
-    const tags: string[] = Array.from(new Set<string>((Array.isArray(cRaw.tags) ? cRaw.tags : []).map((x: any) => String(x)))).filter((x: string) => AI_TAG_KEYS.includes(x));
+    const tags: string[] = normAiTags(cRaw.tags);
     const noteOriginal = cRaw.note_original ? String(cRaw.note_original).slice(0, 200) : (notes || null);
     if (!plate && !pillar) return null;
     const vehicle: AiVehicleInfo | null = plate ? {
@@ -422,12 +565,41 @@ export function parseAction(act: any, ctx: AiContext, rrIntent: { floor: string;
   return rrIntent ? { type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar } : null;
 }
 
-function parseModelOutput(raw: string, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): { reply: string; action: AiAction | null } {
+/** Parse every action a model returned (`actions: [...]` and the legacy single `action`). */
+export function parseActions(parsed: any, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): AiAction[] {
+  const out: AiAction[] = [];
+  const seen = new Set<string>();
+  const push = (a: AiAction | null) => {
+    if (!a) return;
+    const key = JSON.stringify(a);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(a);
+  };
+  const list: any[] = Array.isArray(parsed?.actions) ? parsed.actions : [];
+  for (const raw of list) push(parseAction(raw, ctx, null));
+  if (out.length === 0) {
+    const single = parsed?.action ?? (parsed?.type ? parsed : null);
+    push(parseAction(single, ctx, null));
+  }
+  if (out.length === 0 && rrIntent) push({ type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar });
+  return out.slice(0, 25);
+}
+
+function parseModelOutput(raw: string, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): { reply: string; action: AiAction | null; actions: AiAction[] } {
   const parsed = extractJson(raw);
   const reply = parsed && typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : raw.trim();
-  const action = parseAction(parsed?.action, ctx, rrIntent);
-  return { reply, action };
+  const actions = parseActions(parsed, ctx, null);
+  if (rrIntent && !actions.some((a) => a.type === 'reroute')) actions.unshift({ type: 'reroute', floor: rrIntent.floor, pillar: rrIntent.pillar });
+  const hasActive = ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
+  const ok = actions.filter((a) => a.type !== 'reroute' || hasActive);
+  return { reply, action: ok[0] ?? null, actions: ok };
 }
+
+const resultOf = (raw: string, model: string, fallback: boolean, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): AiResult => {
+  const { reply, action, actions } = parseModelOutput(raw, ctx, rrIntent);
+  return { reply, action, actions, model, fallback };
+};
 
 const extractAiText = (out: any): string => {
   if (!out) return '';
@@ -458,7 +630,7 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
     ? `Recent conversation (context only):\n${opts.history.slice(-8).map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 500)}`).join('\n')}\n\n`
     : '';
   const userText = message || (image ? (lang === 'ko' ? '이 사진을 보고 차량 정보를 알려주고 저장할 수 있게 해줘.' : "Bu rasmni ko'rib mashina ma'lumotlarini aytib, saqlashga tayyorlab ber.") : '');
-  const sys = buildSystemPrompt(ctx, lang, !!image);
+  const sys = buildSystemPrompt(ctx, lang, !!image, opts.detectedCars);
 
   // 1) Primary text/vision models:
   //    · image attached  → Gemini 2.5 Flash (multimodal Vision) first
@@ -470,11 +642,9 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
     try {
       const parts: Array<{ text?: string; inline?: AiImageInput }> = [{ text: `${historyText}${userText}` }];
       if (image) parts.push({ inline: image });
-      const out = await geminiGenerate(env, { system: sys, parts, json: true, maxTokens: 900, temperature: 0.2 });
+      const out = await geminiGenerate(env, { system: sys, parts, json: true, maxTokens: 700, temperature: 0.2 });
       if (out?.text && out.text.trim().length > 1) {
-        const { reply, action } = parseModelOutput(out.text, ctx, rrIntent);
-        const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
-        return { reply, action: rerouteOk ? action : null, model: out.model, fallback: false };
+        return resultOf(out.text, out.model, false, ctx, rrIntent);
       }
     } catch { /* try next model */ }
     return null;
@@ -482,11 +652,9 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
   const tryUpstage = async (): Promise<AiResult | null> => {
     if (!env.UPSTAGE_API_KEY || image) return null; // Solar is text-only; photos go to Gemini / Workers AI vision
     try {
-      const out = await upstageGenerate(env, { system: sys, userText: `${historyText}${userText}`, json: true, maxTokens: 900, temperature: 0.2 });
+      const out = await upstageGenerate(env, { system: sys, userText: `${historyText}${userText}`, json: true, maxTokens: 700, temperature: 0.2 });
       if (out?.text && out.text.trim().length > 1) {
-        const { reply, action } = parseModelOutput(out.text, ctx, rrIntent);
-        const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
-        return { reply, action: rerouteOk ? action : null, model: out.model, fallback: false };
+        return resultOf(out.text, out.model, false, ctx, rrIntent);
       }
     } catch { /* try next model */ }
     return null;
@@ -518,9 +686,7 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
           }
         }
         if (raw && raw.trim().length > 1) {
-          const { reply, action } = parseModelOutput(raw, ctx, rrIntent);
-          const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
-          return finish({ reply, action: rerouteOk ? action : null, model: 'workers-ai-vision', fallback: false });
+          return finish(resultOf(raw, 'workers-ai-vision', false, ctx, rrIntent));
         }
       } else {
         const model = env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -531,9 +697,7 @@ export async function runAiChat(env: AiEnv, ctx: AiContext, message: string, lan
         });
         const raw = extractAiText(out);
         if (raw && raw.trim().length > 1) {
-          const { reply, action } = parseModelOutput(raw, ctx, rrIntent);
-          const rerouteOk = action?.type !== 'reroute' || ctx.jobs.some((j) => j.status === 'queued' || j.status === 'in_progress');
-          return finish({ reply, action: rerouteOk ? action : null, model: 'workers-ai', fallback: false });
+          return finish(resultOf(raw, 'workers-ai', false, ctx, rrIntent));
         }
       }
     } catch { /* fall back below */ }

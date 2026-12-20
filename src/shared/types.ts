@@ -66,6 +66,7 @@ export type TagKey =
   | 'mats'
   | 'key_handover'
   | 'ev_caution'
+  | 'extra_care'
   | 'cannot_locate';
 
 export interface TagDef {
@@ -321,6 +322,7 @@ export interface CatalogCompany {
 
 export type SyncOpEntity =
   | 'job_event'
+  | 'job_delete'
   | 'job_upsert'
   | 'shift_save'
   | 'vehicle_save'

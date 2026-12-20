@@ -47,7 +47,7 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.13';
+const VERSION = '3.0.14';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -2054,10 +2054,13 @@ async function handleJoin(env: Env, request: Request): Promise<Response> {
 }
 
 // ── sync ──────────────────────────────────────────────────────────────────────
+// Editing a car (v3.0.14): floor, pillar/bay, plate last-4, model, tags, note + status — sanitized below.
 const JOB_PATCH_FIELDS = new Set([
   'status', 'started_at', 'done_at', 'duration_sec', 'skip_reason', 'issue_note', 'manager_reply',
   'route_order', 'route_section', 'walk_seconds_est', 'photo_count', 'assigned_worker_id', 'assigned_name',
+  'floor_code', 'pillar_code', 'plate', 'plate_key', 'model_text', 'tags', 'note_original', 'needs_review', 'confidence',
 ]);
+const EDITABLE_JOB_STATUSES = new Set(['queued', 'in_progress', 'done', 'skipped', 'issue', 'cant_find']);
 
 async function handleSync(env: Env, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
@@ -2077,6 +2080,7 @@ async function handleSync(env: Env, request: Request, sess: any): Promise<Respon
     try {
       switch (op.entity) {
         case 'job_event': await applyJobEvent(env, sess, op.payload || {}); break;
+        case 'job_delete': await applyJobDelete(env, sess, op.payload || {}); break;
         case 'shift_save': await applyShiftSave(env, sess, op.payload || {}); break;
         case 'job_upsert': await applyJobUpsert(env, sess, op.payload || {}); break;
         case 'vehicle_save': await applyVehicleSave(env, sess, op.payload || {}); break;
@@ -2108,10 +2112,54 @@ async function applyJobEvent(env: Env, sess: any, payload: any) {
   const patch = payload.patch || {};
   const sets: string[] = [];
   const vals: any[] = [];
-  for (const [k, v] of Object.entries(patch)) {
+  for (const [k, raw] of Object.entries(patch)) {
     if (!JOB_PATCH_FIELDS.has(k) || k === 'updated_at') continue;
+    let v: any = raw;
+    if (k === 'floor_code') {
+      const f = String(v || '').toUpperCase().trim();
+      if (!/^B[1-7]$/.test(f)) continue;
+      v = f;
+    } else if (k === 'pillar_code') {
+      const pm = String(v || '').toUpperCase().replace(/\s+/g, '').match(/^([A-F])-?(\d{1,2})$/);
+      if (!pm) continue;
+      v = `${pm[1]}${String(Number(pm[2])).padStart(2, '0')}`;
+    } else if (k === 'plate' || k === 'plate_key') {
+      v = v != null && String(v).trim() !== '' ? plateLast4(String(v)) : null;
+    } else if (k === 'tags') {
+      const arr = Array.isArray(v) ? v : [];
+      const clean = arr.map((x: any) => String(x)).filter((x: string) => Object.prototype.hasOwnProperty.call(TAG_DEFS, x));
+      sets.push('tags_json = ?');
+      vals.push(JSON.stringify(Array.from(new Set(clean))));
+      continue;
+    } else if (k === 'model_text' || k === 'note_original') {
+      v = v != null && String(v).trim() !== '' ? String(v).slice(0, 200) : null;
+    } else if (k === 'status') {
+      const st = String(v || '');
+      if (!EDITABLE_JOB_STATUSES.has(st)) continue;
+    } else if (k === 'needs_review') {
+      v = v ? 1 : 0;
+    }
     sets.push(`${k} = ?`);
     vals.push(v === undefined ? null : v);
+  }
+  // Keep plate / plate_key in step: a client may send only one of them.
+  if (Object.prototype.hasOwnProperty.call(patch, 'plate') && !Object.prototype.hasOwnProperty.call(patch, 'plate_key')) {
+    sets.push('plate_key = ?');
+    vals.push(patch.plate != null && String(patch.plate).trim() !== '' ? plateLast4(String(patch.plate)) : null);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'plate_key') && !Object.prototype.hasOwnProperty.call(patch, 'plate')) {
+    sets.push('plate = ?');
+    vals.push(patch.plate_key != null && String(patch.plate_key).trim() !== '' ? plateLast4(String(patch.plate_key)) : null);
+  }
+  if (patch.status === 'done') {
+    const doneAt = Number(patch.done_at) || nowMs();
+    const started = Number(patch.started_at) || Number(job.started_at) || doneAt - 600_000;
+    if (!('done_at' in patch)) { sets.push('done_at = ?'); vals.push(doneAt); }
+    if (!('started_at' in patch)) { sets.push('started_at = ?'); vals.push(started); }
+    if (!('duration_sec' in patch)) { sets.push('duration_sec = ?'); vals.push(Math.max(1, Math.round((doneAt - started) / 1000))); }
+  } else if (patch.status === 'queued') {
+    if (!('done_at' in patch)) { sets.push('done_at = ?'); vals.push(null); }
+    if (!('duration_sec' in patch)) { sets.push('duration_sec = ?'); vals.push(null); }
   }
   if (sets.length) {
     sets.push('updated_at = ?');
@@ -2119,13 +2167,25 @@ async function applyJobEvent(env: Env, sess: any, payload: any) {
     await env.DB.prepare(`UPDATE jobs SET ${sets.join(', ')} WHERE id = ? AND company_id = ? AND building_slug = ?`)
       .bind(...vals, jobId, sess.company_id, sess.building_slug).run();
   }
-  if (patch.status === 'done') await enrichVehicle(env, job, patch.done_at ?? nowMs());
+  if (patch.status === 'done') await enrichVehicle(env, job, Number(patch.done_at) || nowMs());
   const msg = payload.message;
   if (msg?.original_text) {
     await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(uid('ms'), job.shift_id, sess.company_id, job.building_slug, jobId, sess.role, sess.name,
         String(msg.original_text).slice(0, 500), msg.original_lang || 'ko', '{}', msg.kind || 'chat', nowMs(), sess.id).run();
   }
+}
+
+/** Remove a car from the shift (tenant + per-worker isolation enforced like applyJobEvent). */
+async function applyJobDelete(env: Env, sess: any, payload: any) {
+  const jobId = payload?.job_id;
+  if (!jobId) return;
+  const job = await env.DB.prepare('SELECT * FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).first();
+  if (!job) return;
+  if (sess.role !== 'manager' && !sess.demo && job.assigned_worker_id && job.assigned_worker_id !== sess.id) return;
+  await env.DB.prepare('DELETE FROM jobs WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(jobId, sess.company_id, sess.building_slug).run();
 }
 
 async function enrichVehicle(env: Env, job: any, doneAt: number) {
@@ -2356,39 +2416,63 @@ async function handleTranslate(env: Env, request: Request): Promise<Response> {
 }
 
 // ── incremental shift merge ───────────────────────────────────────────────────
-async function handleShiftMerge(env: Env, shiftId: string, request: Request, sess: any): Promise<Response> {
-  const body: any = await request.json().catch(() => ({}));
-  const text = String(body.text || '').trim().slice(0, 20_000);
-  if (!text) return err('text required', 400, 'empty_text');
-  const shift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
-    .bind(shiftId, sess.company_id, sess.building_slug).first();
-  if (!shift) return err('shift not found', 404);
-  const building = await getBuilding(env, shift.building_slug);
-  if (!building) return err('building missing', 500);
+/** Night-shift date in KST: a 21:00–03:00 shift that runs past midnight still belongs to the evening it started. */
+export function opsShiftDateKST(now = nowMs()): string {
+  const kst = new Date(now + 9 * 3600_000);
+  if (kst.getUTCHours() < 6) kst.setUTCDate(kst.getUTCDate() - 1);
+  return kst.toISOString().slice(0, 10);
+}
+function kstShiftWindow(date: string): { starts_at: number; ends_at: number } {
+  const start = Date.parse(`${date}T21:00:00+09:00`);
+  const starts = Number.isFinite(start) ? start : nowMs();
+  return { starts_at: starts, ends_at: starts + 6 * 3600_000 };
+}
+
+/** Today's active shift for adding cars: reuse the latest shift if it is today's; otherwise create one and reopen a closed shift. */
+async function ensureActiveShift(env: Env, sess: any, now = nowMs()): Promise<{ shift: any; created: boolean }> {
+  const latest = await latestShiftFor(env, sess.company_id, sess.building_slug);
+  const nightDate = opsShiftDateKST(now);
+  const today = todayKST();
+  if (latest && (latest.date === nightDate || latest.date === today || (!latest.date && latest.created_at && now - Number(latest.created_at) < 14 * 3600_000))) {
+    if (latest.status === 'closed') {
+      await env.DB.prepare('UPDATE shifts SET status = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+        .bind('active', now, latest.id, sess.company_id, sess.building_slug).run();
+      latest.status = 'active';
+    }
+    return { shift: latest, created: false };
+  }
+  const id = uid('sh');
+  const win = kstShiftWindow(nightDate);
+  await env.DB.prepare('INSERT INTO shifts (id, company_id, building_slug, date, starts_at, ends_at, status, raw_dispatch_text, floor_order_json, shift_message, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, sess.company_id, sess.building_slug, nightDate, win.starts_at, win.ends_at, 'active', '', '[]', '', now, now).run();
+  const shift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ?').bind(id).first();
+  return { shift, created: true };
+}
+
+/** Append parsed cars to a shift (merge): existing done cars are never touched, duplicates skipped, only remaining cars re-routed. */
+async function appendJobsToShift(
+  env: Env, sess: any, shiftRow: any, building: BuildingMap, parsed: ParsedJob[],
+  opts: { workerSessionId?: string | null; workerName?: string | null; rawText?: string | null; notify?: boolean } = {},
+): Promise<{ added: Job[]; jobs: Job[]; keptDone: number; tailIds: string[] }> {
+  const shiftId = shiftRow.id;
   const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
     .bind(shiftId, sess.company_id, sess.building_slug).all();
   const existing: Job[] = (jr.results || []).map(rowToJob);
-
-  const parsed = parseDispatch(text, {
-    floorAlias: building.floor_alias, floorOrder: building.floor_order,
-    zones: building.floors[0]?.zones.map((z) => z.code),
+  const keyOf = (p: { floor: string; pillar: string; plate_key: string | null }) => `${p.floor}|${p.pillar}|${p.plate_key != null ? plateLast4(p.plate_key) : ''}`;
+  const existingKeys = new Set(existing.map((j) => keyOf({ floor: j.floor_code, pillar: j.pillar_code, plate_key: j.plate_key })));
+  const seen = new Set<string>();
+  const fresh = parsed.filter((p) => {
+    if (!p.pillar) return false;
+    const k = keyOf(p);
+    if (existingKeys.has(k) || seen.has(k)) return false;
+    seen.add(k);
+    return true;
   });
-
-  let workerSessionId: string | null = body.worker_session_id ? String(body.worker_session_id) : null;
-  let workerName: string | null = null;
-  if (workerSessionId) {
-    const ws = await env.DB.prepare('SELECT name FROM sessions WHERE id = ? AND company_id = ? AND building_slug = ?')
-      .bind(workerSessionId, sess.company_id, sess.building_slug).first();
-    // Unknown / foreign worker session → drop the target so the car stays in the shared (unassigned) pool.
-    if (!ws) { workerSessionId = null; } else { workerName = ws.name ?? null; }
-  }
-
-  const keyOf = (j: { floor_code: string; pillar_code: string; plate_key: string | null }) => `${j.floor_code}|${j.pillar_code}|${j.plate_key || ''}`;
-  const existingKeys = new Set(existing.map(keyOf));
-  const fresh = parsed.jobs.filter((p) => !existingKeys.has(`${p.floor}|${p.pillar}|${p.plate_key || ''}`));
 
   const now = nowMs();
   const maxOrder = existing.reduce((m, j) => Math.max(m, j.route_order || 0), 0);
+  const workerSessionId = opts.workerSessionId ?? null;
+  const workerName = opts.workerName ?? null;
   const added: Job[] = fresh.map((p, idx) => ({
     id: uid('jb'), shift_id: shiftId, company_id: sess.company_id, building_id: building.slug,
     floor_code: p.floor, pillar_code: p.pillar,
@@ -2410,19 +2494,20 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
     building.floor_order ?? building.floors.map((f) => f.code).reverse(),
     zonesByFloor(building),
   );
-  const tailIds = new Set(merged.tail_ids);
+  const tailIds = merged.tail_ids;
   if (merged.remaining.length) {
     await env.DB.batch(merged.remaining.map((r) => env.DB.prepare('UPDATE jobs SET route_order = ?, route_section = ?, walk_seconds_est = ?, updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
       .bind(r.route_order, r.route_section || null, r.walk_seconds_est ?? 0, now, r.id, sess.company_id, sess.building_slug)));
   }
 
-  const jobForMsg = added[0]?.id ?? null;
-  if (added.length > 0) {
-    const koSummary = added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}${tailIds.has(j.id) ? ` (${RETURN_TAIL_SECTION})` : ''}`.trim()).join(' · ');
-    const uzSummary = `${added.length} ta yangi mashina qo'shildi: ${added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}${tailIds.has(j.id) ? ' — Qaytish' : ''}`.trim()).join(' · ')}`;
+  const tailSet = new Set(tailIds);
+  if (added.length > 0 && opts.notify !== false) {
+    const jobForMsg = added[0]?.id ?? null;
+    const koSummary = added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}${tailSet.has(j.id) ? ` (${RETURN_TAIL_SECTION})` : ''}`.trim()).join(' · ');
+    const uzSummary = `${added.length} ta yangi mashina qo'shildi: ${added.map((j) => `${j.floor_code} ${j.pillar_code} ${j.plate || ''}${tailSet.has(j.id) ? ' — Qaytish' : ''}`.trim()).join(' · ')}`;
     const targets = workerSessionId ? [workerSessionId] : [];
     if (!workerSessionId) {
-      const ws = await env.DB.prepare("SELECT id FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'worker' ORDER BY created_at DESC LIMIT 5").bind(sess.company_id, shift.building_slug).all();
+      const ws = await env.DB.prepare("SELECT id FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'worker' ORDER BY created_at DESC LIMIT 5").bind(sess.company_id, shiftRow.building_slug).all();
       for (const w of ws.results || []) targets.push(w.id);
     }
     const msgId = uid('ms');
@@ -2430,26 +2515,56 @@ async function handleShiftMerge(env: Env, shiftId: string, request: Request, ses
     const fromRole = sess.role === 'manager' ? 'manager' : 'worker';
     const fromName = sess.name || (fromRole === 'manager' ? '팀장님' : 'Ishchi');
     await env.DB.prepare('INSERT INTO messages (id, shift_id, company_id, building_slug, job_id, from_role, from_name, original_text, original_lang, translations_json, kind, created_at, to_session_id, read_by_worker, from_session_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(msgId, shiftId, sess.company_id, shift.building_slug, jobForMsg, fromRole, fromName,
+      .bind(msgId, shiftId, sess.company_id, shiftRow.building_slug, jobForMsg, fromRole, fromName,
         koSummary.slice(0, 500), 'ko', JSON.stringify({ ko: koSummary, uz: uzSummary }), 'new_car', now, workerSessionId, 0, sess.id).run();
     // PIPA: Telegram push payloads never carry plate numbers — floor · pillar (+ tail flag) only.
-    const pushLines = added.map((j) => `${j.floor_code} · ${j.pillar_code}${tailIds.has(j.id) ? ' — Qaytish / 복귀' : ''}`);
+    const pushLines = added.map((j) => `${j.floor_code} · ${j.pillar_code}${tailSet.has(j.id) ? ' — Qaytish / 복귀' : ''}`);
     const tgText = stripPlatesForPush(`🚗 <b>Yangi mashina!</b>\n${pushLines.join('\n')}\n—————\n${added.length} ta yangi mashina qo'shildi`);
     await pushTelegramToSessions(env, targets, tgText, jobForMsg);
   }
-
-  await env.DB.prepare('UPDATE shifts SET raw_dispatch_text = COALESCE(raw_dispatch_text, \'\') || ? , updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
-    .bind(`\n---\n${redactPlates(text)}`, now, shiftId, sess.company_id, sess.building_slug).run();
-
+  if (opts.rawText) {
+    await env.DB.prepare('UPDATE shifts SET raw_dispatch_text = COALESCE(raw_dispatch_text, \'\') || ? , updated_at = ? WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(`\n---\n${redactPlates(opts.rawText)}`, now, shiftId, sess.company_id, sess.building_slug).run();
+  }
   const updated = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
     .bind(shiftId, sess.company_id, sess.building_slug).all();
+  return {
+    added, jobs: (updated.results || []).map(rowToJob),
+    keptDone: existing.filter((j) => j.status === 'done').length, tailIds,
+  };
+}
+
+async function handleShiftMerge(env: Env, shiftId: string, request: Request, sess: any): Promise<Response> {
+  const body: any = await request.json().catch(() => ({}));
+  const text = String(body.text || '').trim().slice(0, 20_000);
+  if (!text) return err('text required', 400, 'empty_text');
+  const shift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
+    .bind(shiftId, sess.company_id, sess.building_slug).first();
+  if (!shift) return err('shift not found', 404);
+  const building = await getBuilding(env, shift.building_slug);
+  if (!building) return err('building missing', 500);
+  const parsed = parseDispatch(text, {
+    floorAlias: building.floor_alias, floorOrder: building.floor_order,
+    zones: building.floors[0]?.zones.map((z) => z.code),
+  });
+  let workerSessionId: string | null = body.worker_session_id ? String(body.worker_session_id) : null;
+  let workerName: string | null = null;
+  if (workerSessionId) {
+    const ws = await env.DB.prepare('SELECT name FROM sessions WHERE id = ? AND company_id = ? AND building_slug = ?')
+      .bind(workerSessionId, sess.company_id, sess.building_slug).first();
+    // Unknown / foreign worker session → drop the target so the car stays in the shared (unassigned) pool.
+    if (!ws) { workerSessionId = null; } else { workerName = ws.name ?? null; }
+  }
+  const res = await appendJobsToShift(env, sess, shift, building, parsed.jobs, {
+    workerSessionId, workerName, rawText: text, notify: true,
+  });
   return json({
-    ok: true, added_count: added.length, added: added.map(rowToJob),
-    unresolved: parsed.unresolved, jobs: (updated.results || []).map(rowToJob),
-    kept_done: existing.filter((j) => j.status === 'done').length,
-    tail_ids: merged.tail_ids, tail_count: merged.tail_ids.length, server_time: now,
+    ok: true, added_count: res.added.length, added: res.added.map(rowToJob),
+    unresolved: parsed.unresolved, jobs: res.jobs,
+    kept_done: res.keptDone, tail_ids: res.tailIds, tail_count: res.tailIds.length, server_time: nowMs(),
   });
 }
+
 
 // ── in-app messaging ──────────────────────────────────────────────────────────
 async function handleMessagesGet(env: Env, url: URL, sess: any): Promise<Response> {
@@ -3321,6 +3436,227 @@ export function parseAiImage(body: any): { data: string; mime: string } | null {
   return { data: raw, mime };
 }
 
+// ── v3.0.14: NightOps AI controls the app (add / edit / complete / delete cars, shift schedule) ──
+const AI_QUESTION_RE = /(\?|？|\bqaysi\b|\bqanday\b|\bnima\b|\bnechta\b|\bqancha\b|\bqachon\b|\bhow\b|\bwhat\b|\bwhich\b|\bwhere\b|\bwhen\b|\bwhy\b|\bcan\s+you\b|\bko['’]?rsat|\btavsiya|\btaklif|\breport\b|\bsummary\b|\bhisobot\b|알려|뭐|어떻게|어디|언제|추천|정리|재정렬|요약|현황|보여)/i;
+const AI_EDIT_INTENT_RE = /(o['’]?chir|delete|remove|tahrir|\bedit\b|\bupdate\b|bajarildi|bajarib|\bdone\b|complete|tugadi|ko['’]?chir|\bmove\b|\bchange\b|삭제|수정|완료|옮겨|빼|지워|바꿔|추가하지 말|취소)/i;
+
+/** Deterministically read a pasted boss car list (Korean dispatch text) from a chat message. */
+export function detectCarListCars(message: string, building: BuildingMap | null): ParsedJob[] | null {
+  const text = String(message || '').trim();
+  if (!text || text.length > 6000) return null;
+  if (AI_QUESTION_RE.test(text) || AI_EDIT_INTENT_RE.test(text)) return null;
+  // must look like a car list: a pillar code (A12, B19…) or a floor line (5층 / B5)
+  if (!/[A-Fa-f]\s?-?\s?\d{1,2}\b/.test(text) && !/\d+\s*층|B[1-7]\b/.test(text)) return null;
+  const res = parseDispatch(text, {
+    floorAlias: building?.floor_alias, floorOrder: building?.floor_order,
+    zones: building?.floors?.[0]?.zones?.map((z) => z.code),
+  });
+  const cars = res.jobs.filter((j) => j.pillar);
+  if (!cars.length) return null;
+  if (res.unresolved.length > 1) return null;
+  return cars;
+}
+
+interface AiJobTarget { job_id?: string | null; match?: { plate?: string | null; pillar?: string | null; floor?: string | null } }
+type AiJobLike = Pick<Job, 'id' | 'floor_code' | 'pillar_code' | 'plate' | 'plate_key' | 'status' | 'route_order' | 'assigned_worker_id'>;
+
+function resolveAiJob<T extends AiJobLike>(jobs: T[], act: AiJobTarget): T | null {
+  if (act.job_id) {
+    const byId = jobs.find((j) => j.id === act.job_id);
+    if (byId) return byId;
+  }
+  const m = act.match || {};
+  const pick = (pool: T[]) => {
+    if (pool.length <= 1) return pool[0] || null;
+    return [...pool].sort((a, b) => (Number(a.status === 'done') - Number(b.status === 'done')) || (a.route_order - b.route_order))[0];
+  };
+  const byFloor = m.floor ? jobs.filter((j) => j.floor_code === m.floor) : jobs;
+  const byPlate = m.plate ? byFloor.filter((j) => (j.plate_key || (j.plate || '').replace(/[^0-9]/g, '')) === m.plate) : null;
+  const byPillar = m.pillar ? byFloor.filter((j) => j.pillar_code === m.pillar) : null;
+  let pool: T[] = byFloor;
+  if (byPlate && byPillar) pool = byPlate.filter((j) => byPillar.includes(j));
+  else if (byPlate) pool = byPlate;
+  else if (byPillar) pool = byPillar;
+  if (!pool.length && byPlate && byPillar) pool = byPillar.length ? byPillar : byPlate;
+  if (!m.plate && !m.pillar) {
+    if (m.floor) pool = byFloor;
+    else return null; // never guess a random car when nothing identifies it
+  }
+  return pick(pool);
+}
+
+function aiJobLabel(j: { floor_code: string; pillar_code: string; plate?: string | null }): string {
+  return `${j.floor_code} · ${j.pillar_code}${j.plate ? ` ${j.plate}` : ''}`.trim();
+}
+function aiMatchLabel(m?: { plate?: string | null; pillar?: string | null; floor?: string | null }): string {
+  return [m?.floor, m?.pillar, m?.plate].filter(Boolean).join(' ') || '—';
+}
+
+interface AiExecResult { type: string; ok: boolean; reason?: string; [k: string]: any }
+
+/** Execute the assistant's structured actions against D1 (tenant-scoped to the caller's session). */
+async function executeAiActions(
+  env: Env, sess: any, building: BuildingMap | null, actions: AiAction[], initialJobs: Job[], lang: Lang,
+): Promise<{ results: AiExecResult[]; lines: string[]; changed: boolean }> {
+  const ko = lang === 'ko';
+  const results: AiExecResult[] = [];
+  const lines: string[] = [];
+  let jobs: Job[] = [...initialJobs];
+  let changed = false;
+  const reload = async (shiftId: string | null | undefined) => {
+    const sh = shiftId ? await env.DB.prepare('SELECT id FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?').bind(shiftId, sess.company_id, sess.building_slug).first() : await latestShiftFor(env, sess.company_id, sess.building_slug);
+    if (!sh) { jobs = []; return; }
+    const jr = await env.DB.prepare('SELECT * FROM jobs WHERE shift_id = ? AND company_id = ? AND building_slug = ? ORDER BY route_order ASC')
+      .bind(sh.id, sess.company_id, sess.building_slug).all();
+    jobs = visibleJobsFor(((jr.results || []) as any[]).map(rowToJob), sess);
+  };
+  const canTouch = (job: Job) => sess.role === 'manager' || !!sess.demo || !job.assigned_worker_id || job.assigned_worker_id === sess.id;
+
+  for (const act of actions) {
+    try {
+      if (act.type === 'add_cars') {
+        if (!building) { results.push({ type: 'add_cars', ok: false, reason: 'no_building' }); continue; }
+        const ensured = await ensureActiveShift(env, sess);
+        const parsedCars: ParsedJob[] = act.cars.map((c, i) => ({
+          temp_id: `ai${i}`, floor: c.floor || 'B1', pillar: c.pillar || '',
+          plate: c.plate, plate_key: c.plate, model_text: c.model_text,
+          tags: (c.tags || []) as TagKey[], note_original: c.note_original,
+          confidence: 0.95, raw_line: '', needs_review: false,
+        }));
+        const res = await appendJobsToShift(env, sess, ensured.shift, building, parsedCars, {
+          workerSessionId: null, workerName: null,
+          rawText: parsedCars.map((c) => `${c.floor.replace('B', '')}층 ${c.pillar} ${c.plate || ''}`.trim()).join('\n'),
+          notify: true,
+        });
+        jobs = visibleJobsFor(res.jobs, sess);
+        if (res.added.length) changed = true;
+        const done = jobs.filter((j) => j.status === 'done').length;
+        const remaining = jobs.filter((j) => j.status === 'queued' || j.status === 'in_progress' || j.status === 'cant_find').length;
+        results.push({
+          type: 'add_cars', ok: true, added_count: res.added.length, skipped: parsedCars.length - res.added.length,
+          total: jobs.length, done, remaining, kept_done: res.keptDone,
+          added: res.added.map((j) => ({ id: j.id, floor: j.floor_code, pillar: j.pillar_code, plate: j.plate })),
+        });
+        if (res.added.length) {
+          lines.push(ko
+            ? `✅ ${res.added.length}대 추가됨 — 총 ${jobs.length}대 (${done}대 완료 · ${remaining}대 남음): ${res.added.map(aiJobLabel).join(', ')}`
+            : `✅ ${res.added.length} ta mashina qo'shildi — jami ${jobs.length} ta (${done} ta bajarildi · ${remaining} ta qoldi): ${res.added.map(aiJobLabel).join(', ')}`);
+        } else {
+          lines.push(ko ? `ℹ️ 새로 추가된 차량이 없습니다 (이미 목록에 있는 차량). 총 ${jobs.length}대` : `ℹ️ Yangi mashina qo'shilmadi (allaqachon ro'yxatda bor). Jami ${jobs.length} ta`);
+        }
+        continue;
+      }
+      if (act.type === 'update_job' || act.type === 'complete_job') {
+        const job = resolveAiJob(jobs, act);
+        if (!job) {
+          results.push({ type: act.type, ok: false, reason: 'not_found', match: act.match || null });
+          lines.push(ko ? `⚠️ 차량을 찾지 못했습니다: ${aiMatchLabel(act.match)}` : `⚠️ Mashina topilmadi: ${aiMatchLabel(act.match)}`);
+          continue;
+        }
+        if (!canTouch(job)) {
+          results.push({ type: 'update_job', ok: false, reason: 'forbidden', job_id: job.id });
+          continue;
+        }
+        const patch: Record<string, any> = {};
+        if (act.type === 'update_job') {
+          if (act.patch.floor) patch.floor_code = act.patch.floor;
+          if (act.patch.pillar) patch.pillar_code = act.patch.pillar;
+          if ('plate' in act.patch) patch.plate = act.patch.plate;
+          if ('model_text' in act.patch) patch.model_text = act.patch.model_text;
+          if (act.patch.tags) patch.tags = act.patch.tags;
+          if ('note_original' in act.patch) patch.note_original = act.patch.note_original;
+          if (act.patch.status) patch.status = act.patch.status;
+        } else {
+          patch.status = 'done';
+        }
+        if (!Object.keys(patch).length) { results.push({ type: act.type, ok: false, reason: 'empty_patch' }); continue; }
+        const before = aiJobLabel(job);
+        await applyJobEvent(env, sess, { job_id: job.id, patch });
+        await reload(job.shift_id);
+        changed = true;
+        const afterJob = jobs.find((j) => j.id === job.id);
+        const label = afterJob ? aiJobLabel(afterJob) : before;
+        results.push({
+          type: act.type, ok: true, job_id: job.id, label,
+          status: afterJob?.status || patch.status || job.status,
+          changed_fields: Object.keys(patch),
+        });
+        if (act.type === 'complete_job') {
+          lines.push(ko ? `✅ ${label} 완료 처리했습니다.` : `✅ ${label} bajarildi deb belgilandi.`);
+        } else {
+          lines.push(ko ? `✏️ ${label} 수정됨.` : `✏️ ${label} tahrirlandi.`);
+        }
+        continue;
+      }
+      if (act.type === 'delete_job') {
+        const job = resolveAiJob(jobs, act);
+        if (!job) {
+          results.push({ type: 'delete_job', ok: false, reason: 'not_found', match: act.match || null });
+          lines.push(ko ? `⚠️ 삭제할 차량을 찾지 못했습니다: ${aiMatchLabel(act.match)}` : `⚠️ O'chirish uchun mashina topilmadi: ${aiMatchLabel(act.match)}`);
+          continue;
+        }
+        if (!canTouch(job)) { results.push({ type: 'delete_job', ok: false, reason: 'forbidden', job_id: job.id }); continue; }
+        const label = aiJobLabel(job);
+        const shiftId = job.shift_id;
+        await applyJobDelete(env, sess, { job_id: job.id });
+        await reload(shiftId);
+        changed = true;
+        results.push({ type: 'delete_job', ok: true, job_id: job.id, label, total: jobs.length });
+        lines.push(ko ? `🗑 ${label} 삭제됨 — 총 ${jobs.length}대` : `🗑 ${label} o'chirildi — jami ${jobs.length} ta`);
+        continue;
+      }
+      if (act.type === 'set_shift') {
+        const ensured = await ensureActiveShift(env, sess);
+        const sh = ensured.shift;
+        const date = act.date || sh.date || opsShiftDateKST();
+        const sets: string[] = [];
+        const vals: any[] = [];
+        const hhmmToTs = (d: string, hhmm: string) => Date.parse(`${d}T${hhmm}:00+09:00`);
+        let starts = Number(sh.starts_at) || kstShiftWindow(date).starts_at;
+        let ends = Number(sh.ends_at) || kstShiftWindow(date).ends_at;
+        if (act.date && act.date !== sh.date) { sets.push('date = ?'); vals.push(act.date); }
+        if (act.date && act.date !== sh.date && !act.starts_at && !act.ends_at) {
+          const win = kstShiftWindow(act.date);
+          const keepDur = Number(sh.ends_at) - Number(sh.starts_at) > 0 ? Number(sh.ends_at) - Number(sh.starts_at) : 6 * 3600_000;
+          starts = win.starts_at; ends = win.starts_at + keepDur;
+          sets.push('starts_at = ?', 'ends_at = ?'); vals.push(starts, ends);
+        } else {
+          if (act.starts_at) { const ts = hhmmToTs(date, act.starts_at); if (Number.isFinite(ts)) { starts = ts; sets.push('starts_at = ?'); vals.push(starts); } }
+          if (act.ends_at) {
+            let ts = hhmmToTs(date, act.ends_at);
+            if (Number.isFinite(ts)) { if (ts <= starts) ts += 24 * 3600_000; ends = ts; sets.push('ends_at = ?'); vals.push(ends); }
+          }
+        }
+        if (act.status) { sets.push('status = ?'); vals.push(act.status); }
+        if (sets.length) {
+          sets.push('updated_at = ?'); vals.push(nowMs());
+          await env.DB.prepare(`UPDATE shifts SET ${sets.join(', ')} WHERE id = ? AND company_id = ? AND building_slug = ?`)
+            .bind(...vals, sh.id, sess.company_id, sess.building_slug).run();
+          changed = true;
+        }
+        const kstTime = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(11, 16);
+        const finalStatus = act.status || sh.status;
+        results.push({ type: 'set_shift', ok: sets.length > 0, date, starts_at: kstTime(starts), ends_at: kstTime(ends), status: finalStatus, shift_id: sh.id });
+        if (sets.length) lines.push(ko ? `🕘 근무조 업데이트: ${date} ${kstTime(starts)}–${kstTime(ends)}${act.status ? ` · ${finalStatus}` : ''}` : `🕘 Smena yangilandi: ${date} ${kstTime(starts)}–${kstTime(ends)}${act.status ? ` · ${finalStatus}` : ''}`);
+        continue;
+      }
+      if (act.type === 'reroute') {
+        const applied = await applyReroute(env, sess, act.floor, act.pillar);
+        if (applied.applied) changed = true;
+        results.push({ type: 'reroute', ok: !!applied.applied, applied: !!applied.applied, moved: applied.moved || 0, reason: applied.reason || undefined, floor: act.floor, pillar: act.pillar });
+        lines.push(applied.applied
+          ? (ko ? `🧭 ${act.floor} · ${act.pillar}부터 ${applied.moved}대 동선 재정렬` : `🧭 ${act.floor} · ${act.pillar} dan ${applied.moved} ta qolgan marshrut qayta tartiblandi`)
+          : (ko ? `⚠️ 재정렬할 대기 차량이 없습니다` : `⚠️ Qayta tartiblash uchun navbatdagi mashina yo'q`));
+        continue;
+      }
+    } catch (e: any) {
+      console.error('ai_action_failed', act?.type, e instanceof Error ? e.message : 'unknown');
+      results.push({ type: (act as any)?.type || 'unknown', ok: false, reason: 'error' });
+    }
+  }
+  return { results, lines, changed };
+}
+
 async function handleAiChat(env: Env, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
   const message = String(body.message || '').trim().slice(0, 800);
@@ -3356,7 +3692,7 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
     tags: j.tags, status: j.status,
     worker_name: j.assigned_name || (j.assigned_worker_id ? nameById.get(j.assigned_worker_id) || null : null),
     route_order: j.route_order, started_at: j.started_at ?? null, done_at: j.done_at ?? null, duration_sec: j.duration_sec ?? null,
-    route_section: j.route_section ?? null,
+    route_section: j.route_section ?? null, note: j.note_original ?? null,
   }));
   const current = aiJobs.find((j) => j.status === 'in_progress') || aiJobs.find((j) => j.status === 'queued') || null;
 
@@ -3431,18 +3767,57 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
     history_summary, holidays_note,
   };
 
-  const result = await runAiChat(env, ctx, message, lang, {
-    image,
-    history: historyRows.map((h) => ({ role: h.role === 'assistant' ? 'assistant' as const : 'user' as const, text: h.content })),
-  });
-  let actionOut: any = null;
-  if (result.action && result.action.type === 'reroute') {
-    const applied = await applyReroute(env, sess, result.action.floor, result.action.pillar);
-    actionOut = { ...result.action, applied: applied.applied, moved: applied.moved, reason: applied.reason || null };
-  } else if (result.action && result.action.type === 'save_car') {
-    // Structured car → the client shows a 1-tap Save to Car Memory / Add to Shift card.
-    actionOut = { ...result.action, applied: false };
+  // v3.0.14 — deterministic fast path: a pasted boss car list (Korean dispatch text) is appended to
+  // today's shift immediately (no LLM latency, no provider failure). Questions/edits go to the model.
+  const detectedCars = !image ? detectCarListCars(message, building) : null;
+  let result: { reply: string; action: AiAction | null; actions?: AiAction[]; model: string; fallback?: boolean };
+  let exec: { results: AiExecResult[]; lines: string[]; changed: boolean } = { results: [], lines: [], changed: false };
+  if (detectedCars && detectedCars.length) {
+    exec = await executeAiActions(env, sess, building, [{
+      type: 'add_cars',
+      cars: detectedCars.map((c) => ({ floor: c.floor, pillar: c.pillar, plate: c.plate, model_text: c.model_text, tags: c.tags as string[], note_original: c.note_original })),
+    }], jobs, lang);
+    const r0 = exec.results[0];
+    const body = exec.lines.join('\n');
+    const reply = r0?.ok && r0.added_count > 0
+      ? (lang === 'ko'
+        ? `배차 목록을 읽고 ${r0.added_count}대를 오늘 근무조에 추가했습니다.\n\n${body}`
+        : `Boshliq ro'yxatini o'qib ${r0.added_count} ta mashinani bugungi smenaga qo'shdim.\n\n${body}`)
+      : body;
+    result = { reply, action: null, actions: [], model: 'nightops-parser', fallback: false };
+  } else {
+    // Deterministic cars found in a question-like message are still shown to the model as a hint.
+    const hintCars = !image && !detectedCars
+      ? (() => {
+          const res = parseDispatch(message, {
+            floorAlias: building?.floor_alias, floorOrder: building?.floor_order,
+            zones: building?.floors?.[0]?.zones?.map((z) => z.code),
+          });
+          const cars = res.jobs.filter((j) => j.pillar && res.unresolved.length === 0).slice(0, 30);
+          return cars.length ? cars.map((c) => ({ floor: c.floor, pillar: c.pillar, plate: c.plate, tags: c.tags as string[], note_original: c.note_original })) : undefined;
+        })()
+      : undefined;
+    result = await runAiChat(env, ctx, message, lang, {
+      image,
+      history: historyRows.map((h) => ({ role: h.role === 'assistant' ? 'assistant' as const : 'user' as const, text: h.content })),
+      detectedCars: hintCars,
+    });
+    const rawActions: AiAction[] = result.actions && result.actions.length ? result.actions : (result.action ? [result.action] : []);
+    const execActions = rawActions.filter((a) => a.type !== 'save_car');
+    if (execActions.length) {
+      exec = await executeAiActions(env, sess, building, execActions, jobs, lang);
+      if (exec.lines.length) {
+        result = { ...result, reply: [result.reply, exec.lines.join('\n')].filter(Boolean).join('\n\n') };
+      }
+    }
   }
+
+  let actionOut: any = null;
+  const allActions: AiAction[] = result.actions && result.actions.length ? result.actions : (result.action ? [result.action] : []);
+  const saveCar = allActions.find((a) => a.type === 'save_car');
+  if (saveCar) actionOut = { ...saveCar, applied: false };
+  const rr = exec.results.find((x) => x.type === 'reroute');
+  if (rr) actionOut = { type: 'reroute', floor: rr.floor, pillar: rr.pillar, applied: !!rr.applied, moved: rr.moved || 0, reason: rr.reason || null };
 
   // Persist chat turns for continuity (scoped to user + company + building + role + conversation)
   const userContent = message || (lang === 'ko' ? '[사진]' : '[rasm]');
@@ -3456,6 +3831,7 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
 
   return json({
     ok: true, reply: result.reply, action: actionOut, model: result.model, fallback: !!result.fallback,
+    actions: exec.results, changed: exec.changed,
     conversation_id: convId,
     has_image: !!image,
     context: { jobs: aiJobs.length, done: aiJobs.filter((j) => j.status === 'done').length, history_days: days.length, rotation_plates: history30.rotation.length },

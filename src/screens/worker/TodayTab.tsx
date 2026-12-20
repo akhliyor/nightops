@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 // Motion respects prefers-reduced-motion (global rule in styles.css).
-import { Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, ClipboardList, CornerDownLeft, Flag, Hourglass, Image as ImageIcon, Pencil, RotateCcw, SkipForward, Timer, TriangleAlert } from 'lucide-react';
+import { Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, ClipboardList, CornerDownLeft, Flag, Hourglass, Image as ImageIcon, Pencil, Plus, RotateCcw, SkipForward, Timer, TriangleAlert } from 'lucide-react';
 import { POPULAR_MODELS, SIZE_CLASSES, fmtEstimate, fmtTimer, inferSizeClass, jobTargetSec, sizeClassDef, workloadEstimateSec, type SizeClass } from '../../shared/workload';
 import { useApp } from '../../lib/store';
 import { useNow, useTranslated } from '../../lib/hooks';
 import type { ChatMessage, Job, Vehicle } from '../../shared/types';
 import { Empty, Sheet, TagPill } from '../../components/ui';
 import { CarEditor } from '../../components/CarEditor';
-import { ParsePanel } from '../../components/ParsePanel';
+import { JobEditor } from '../../components/JobEditor';
+import { AddCarsSheet } from '../../components/AddCarsSheet';
 import { isReturnTailJob } from '../../shared/route';
+import { TAG_DEFS } from '../../shared/glossary';
 import { cls, fmtClock, fmtDateLocale, minutes } from '../../lib/utils';
 
 export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
@@ -20,6 +22,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
   const [issueFor, setIssueFor] = useState<Job | null>(null);
   const [scratchConfirmFor, setScratchConfirmFor] = useState<Job | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [editJob, setEditJob] = useState<Job | null>(null);
   const [carEdit, setCarEdit] = useState<{ open: boolean; vehicle: Partial<Vehicle> | null; plate: string }>({ open: false, vehicle: null, plate: '' });
   const [undo, setUndo] = useState<{ jobId: string } | null>(null);
   const [pulse, setPulse] = useState<string | null>(null);
@@ -171,9 +174,7 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           sub={t('today.no_shift_sub')}
           action={<button className="btn-primary" data-testid="today-paste" onClick={() => setPasteOpen(true)}>{t('today.paste_dispatch')}</button>}
         />
-        <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} title={t('today.paste_dispatch')}>
-          <ParsePanel onSaved={() => setPasteOpen(false)} />
-        </Sheet>
+        <AddCarsSheet open={pasteOpen} onClose={() => setPasteOpen(false)} />
       </div>
     );
   }
@@ -226,13 +227,36 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
         </div>
       )}
 
+      {/* v3.0.14 — always-visible multi-batch append entry (boss sends cars in several batches per night) */}
+      <button
+        type="button"
+        className="mb-4 flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-accent/55 bg-accentSoft/60 px-4 text-[14px] font-bold text-accent tap"
+        style={{ minHeight: 52 }}
+        data-testid="today-add-cars"
+        onClick={() => setPasteOpen(true)}
+      >
+        <Plus size={16} /> {t('today.add_cars')}
+        <span className="text-[11.5px] font-semibold text-ink2">· {t('today.paste_append')}</span>
+      </button>
+
       {current ? (
         <div className="hero relative overflow-hidden p-5" data-testid="today-hud">
           <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent" /> {t('today.next')}
             </span>
-            <span className="num t-caption font-bold text-ink3">{t('today.job_of', { n: current.route_order })} · {total}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="num t-caption font-bold text-ink3">{t('today.job_of', { n: current.route_order })} · {total}</span>
+              <button
+                type="button"
+                data-testid="today-edit-car"
+                aria-label={t('today.edit_car')}
+                onClick={() => setEditJob(current)}
+                className="tap inline-flex min-h-[44px] items-center gap-1 rounded-full border border-hairline bg-card px-3 text-[12px] font-bold text-ink2"
+              >
+                <Pencil size={12} /> {t('common.edit')}
+              </button>
+            </span>
           </div>
 
           <div className="relative mt-2 flex flex-wrap items-end gap-2.5">
@@ -453,17 +477,26 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           ) : null}
         </div>
       ) : (
-        <div className="card animate-riseIn p-6 text-center">
+        <div className="card animate-riseIn p-6 text-center" data-testid="today-complete-card">
           <div className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full bg-accentSoft text-accent"><CheckCircle2 size={24} /></div>
           <div className="text-[22px] font-bold">{t('today.shift_complete')}</div>
           <div className="t-secondary mt-1 text-ink2">{t('today.shift_complete_sub', { done: total, pace: avgSec ? minutes(avgSec) : '—' })}</div>
+          <button
+            type="button"
+            className="btn-primary mx-auto mt-4 w-full max-w-[340px] !min-h-[52px] whitespace-nowrap text-[15px] font-bold"
+            data-testid="today-add-cars-complete"
+            onClick={() => setPasteOpen(true)}
+          >
+            <Plus size={16} /> {t('today.add_cars')}
+          </button>
+          <p className="t-caption mx-auto mt-2 max-w-[320px] text-ink2" data-testid="today-add-cars-hint">{t('today.add_cars_hint')}</p>
         </div>
       )}
 
       {cantFind.length > 0 && (
         <div className="mt-3 space-y-2 animate-riseIn" data-testid="cantfind-list">
           {cantFind.map((j) => (
-            <CantFindCard key={j.id} job={j} onRetry={async () => { await jobEvent(j.id, { status: 'queued', started_at: null, done_at: null }); showToast(t('route.next_car')); }} />
+            <CantFindCard key={j.id} job={j} onRetry={async () => { await jobEvent(j.id, { status: 'queued', started_at: null, done_at: null }); showToast(t('route.next_car')); }} onEdit={() => setEditJob(j)} />
           ))}
         </div>
       )}
@@ -473,15 +506,50 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
           <div className="t-micro mb-2 px-1 text-ink3">{t('route.next_car')}</div>
           <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1">
             {ordered.filter((j) => j.status === 'queued' && j.id !== current?.id).slice(0, 8).map((j) => (
-              <div key={j.id} className="card min-w-[124px] px-3 py-2.5">
+              <button
+                key={j.id}
+                type="button"
+                data-testid={`today-upcoming-${j.id}`}
+                onClick={() => setEditJob(j)}
+                className="card min-w-[124px] px-3 py-2.5 text-left tap"
+              >
                 <div className="num t-caption font-bold text-ink3">#{j.route_order}</div>
                 <div className="num text-[13px] font-bold text-route">{j.floor_code} · {j.pillar_code}</div>
                 <div className="num text-[19px] font-bold">{j.plate || '—'}</div>
-              </div>
+                {j.tags.length > 0 && <div className="t-caption mt-0.5 truncate text-ink3">{j.tags.map((tg) => TAG_DEFS[tg]?.ko || '').filter(Boolean).slice(0, 2).join(' · ')}</div>}
+              </button>
             ))}
           </div>
         </div>
       )}
+
+      {/* v3.0.14 — every car of today's shift, tappable to edit (floor, bay, plate, tags, status, delete) */}
+      <div className="mt-5" data-testid="today-all-cars">
+        <div className="t-micro mb-2 px-1 text-ink3">{t('today.all_cars')} · {total}</div>
+        <div className="card divide-y divide-hairline p-1">
+          {ordered.map((j) => (
+            <button
+              key={j.id}
+              type="button"
+              data-testid={`today-car-row-${j.id}`}
+              onClick={() => setEditJob(j)}
+              className="tap flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left"
+              style={{ minHeight: 48 }}
+            >
+              <span className={cls('h-2.5 w-2.5 shrink-0 rounded-full', j.status === 'done' ? 'bg-good' : j.status === 'issue' ? 'bg-bad' : j.status === 'cant_find' ? 'bg-warn' : j.id === current?.id ? 'bg-accent' : 'bg-ink3')} />
+              <span className="num w-14 shrink-0 text-[13px] font-bold text-route">{j.floor_code} · {j.pillar_code}</span>
+              <span className="num flex-1 truncate text-[16px] font-bold">{j.plate || '—'}</span>
+              <span className="flex gap-1">
+                {j.tags.slice(0, 3).map((tg) => (
+                  <span key={tg} className={cls('h-2 w-2 rounded-full', tg === 'scratch_caution' || tg === 'extra_care' ? 'bg-bad' : tg === 'wax' ? 'bg-warn' : 'bg-route')} />
+                ))}
+              </span>
+              <span className="t-caption shrink-0 text-ink3">{t(`job.st_${j.status}` as any)}</span>
+              <Pencil size={13} className="shrink-0 text-ink3" />
+            </button>
+          ))}
+        </div>
+      </div>
 
       {undo && (
         <div className="pointer-events-none fixed inset-x-0 top-[64px] z-[70] flex justify-center px-4" data-testid="undo-bar">
@@ -545,10 +613,9 @@ export function TodayTab({ onOpenRoute }: { onOpenRoute?: () => void }) {
       </Sheet>
 
       <CarEditor open={carEdit.open} onClose={() => setCarEdit({ open: false, vehicle: null, plate: '' })} vehicle={carEdit.vehicle} defaultPlate={carEdit.plate} />
+      <JobEditor open={!!editJob} onClose={() => setEditJob(null)} job={editJob} />
 
-      <Sheet open={pasteOpen} onClose={() => setPasteOpen(false)} title={t('today.paste_dispatch')}>
-        <ParsePanel onSaved={() => setPasteOpen(false)} />
-      </Sheet>
+      <AddCarsSheet open={pasteOpen} onClose={() => setPasteOpen(false)} />
     </div>
   );
 }
@@ -575,7 +642,7 @@ export function MessageBanner({ msg, onDismiss }: { msg: ChatMessage; onDismiss:
   );
 }
 
-function CantFindCard({ job, onRetry }: { job: Job; onRetry: () => void }) {
+function CantFindCard({ job, onRetry, onEdit }: { job: Job; onRetry: () => void; onEdit?: () => void }) {
   const { t, lang } = useApp();
   const tr = useTranslated(job.manager_reply);
   return (
@@ -585,6 +652,7 @@ function CantFindCard({ job, onRetry }: { job: Job; onRetry: () => void }) {
         <span className="num font-bold text-route">{job.floor_code} · {job.pillar_code}</span>
         <span className="num text-[17px] font-bold">{job.plate || '—'}</span>
         <button className="btn-quiet ml-auto !min-h-[44px] !px-3 text-[12px]" onClick={onRetry}><RotateCcw size={12} /> {t('route.next_car')}</button>
+        {onEdit && <button className="btn-quiet !min-h-[44px] !px-3 text-[12px]" data-testid="cantfind-edit" onClick={onEdit}><Pencil size={12} /> {t('common.edit')}</button>}
       </div>
       {job.manager_reply ? (
         <div className="mt-2 text-[13px]">

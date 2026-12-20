@@ -13,16 +13,21 @@ import { cls, uid } from '../lib/utils';
 interface Props {
   onSaved: (shiftId: string) => void;
   autoSample?: boolean;
+  /** v3.0.14 — append new cars to an existing shift (never resets cars already done). */
+  mode?: 'new' | 'append';
+  shiftId?: string | null;
 }
 
 const ALL_TAGS = Object.keys(TAG_DEFS) as TagKey[];
 const KO_CHIPS: Array<{ label: string; tag: TagKey }> = [
   { label: '기스주의', tag: 'scratch_caution' }, { label: 'Wax 세차', tag: 'wax' }, { label: '전체유리', tag: 'all_glass' },
   { label: '하단 신경', tag: 'lower_body' }, { label: '휠 집중', tag: 'wheel' }, { label: '스티커', tag: 'sticker' }, { label: '실내 포함', tag: 'interior' },
+  { label: '세차 신경', tag: 'extra_care' },
 ];
 
-export function ParsePanel({ onSaved, autoSample = false }: Props) {
-  const { t, building, lang, session, saveDispatch, showToast } = useApp();
+export function ParsePanel({ onSaved, autoSample = false, mode = 'new', shiftId = null }: Props) {
+  const { t, building, lang, session, saveDispatch, mergeDispatch, showToast } = useApp();
+  const isAppend = mode === 'append' && !!shiftId;
   const [workers, setWorkers] = useState<Array<{ id: string; name: string; role: string }>>([]);
   const [assigneeId, setAssigneeId] = useState('');
   const [raw, setRaw] = useState('');
@@ -99,10 +104,33 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
     setJobs((prev) => prev.map((j) => (j.temp_id === tempId ? { ...j, ...patch } : j)));
   };
 
+  /** v3.0.14 — rebuild dispatch text from the (possibly edited) parsed jobs so the server adds exactly these cars. */
+  const jobsToText = (list: ParsedJob[]): string => list.map((j) => {
+    const floorNum = (j.floor || '').replace(/^B/, '');
+    const tagWords = (j.tags || []).map((tg) => TAG_DEFS[tg]?.ko || '').filter(Boolean).join(' ');
+    return [
+      `${floorNum}층`, j.pillar, j.plate || '',
+      j.note_original || '', tagWords,
+      j.model_text ? `= ${j.model_text}` : '',
+    ].filter(Boolean).join(' ');
+  }).join('\n');
+
   const submit = async () => {
     if (!jobs.length || saving) return;
     setSaving(true);
     try {
+      if (isAppend && shiftId) {
+        const res = await mergeDispatch(shiftId, jobsToText(jobs), assigneeId || null);
+        if (res.added_count > 0) {
+          showToast(t('append.saved', { n: res.added_count, total: res.total ?? '' }));
+          setRaw('');
+          setJobs([]);
+          onSaved(shiftId);
+        } else {
+          showToast(t('append.none'));
+        }
+        return;
+      }
       const assignee = assigneeId ? (workers.find((w) => w.id === assigneeId) || null) : null;
       const id = await saveDispatch(raw, jobs, policy, shiftMessage.trim() || undefined, assignee);
       showToast(t('disp.saved_toast'));
@@ -119,6 +147,12 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
 
   return (
     <div>
+      {isAppend && (
+        <div className="mb-3 flex items-start gap-2 rounded-[14px] border border-accent/35 bg-accentSoft px-3 py-2.5 text-[12.5px] font-semibold text-accent" data-testid="append-mode-hint">
+          <ClipboardList size={14} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 flex-1 leading-snug">{t('append.mode_hint')}</span>
+        </div>
+      )}
       <div className="card p-4">
         <div className="flex items-start justify-between gap-2 mb-2">
           <div>
@@ -203,20 +237,24 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
           </div>
 
           <div className="card p-4 mt-4">
-            <div className="label mb-2">{t('disp.route_policy')}</div>
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              {([
-                ['default', t('disp.policy_default')],
-                ['my_floor', t('disp.policy_my_floor')],
-                ['text', t('disp.policy_text')],
-              ] as const).map(([val, label]) => (
-                <button
-                  key={val}
-                  onClick={() => setPolicy(val)}
-                  className={cls('min-h-[46px] rounded-[14px] text-xs font-bold border px-2 leading-tight', policy === val ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink')}
-                >{label}</button>
-              ))}
-            </div>
+            {!isAppend && (
+              <>
+                <div className="label mb-2">{t('disp.route_policy')}</div>
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  {([
+                    ['default', t('disp.policy_default')],
+                    ['my_floor', t('disp.policy_my_floor')],
+                    ['text', t('disp.policy_text')],
+                  ] as const).map(([val, label]) => (
+                    <button
+                      key={val}
+                      onClick={() => setPolicy(val)}
+                      className={cls('min-h-[46px] rounded-[14px] text-xs font-bold border px-2 leading-tight', policy === val ? 'bg-routeSoft border-route/60 text-route' : 'bg-inset border-hairline text-ink')}
+                    >{label}</button>
+                  ))}
+                </div>
+              </>
+            )}
             {workers.length > 0 && (
               <div className="mb-4" data-testid="dispatch-assign">
                 <label className="label block mb-1.5">{t('team.assign')}</label>
@@ -231,10 +269,14 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
                 <p className="t-caption mt-1.5 text-ink3">{t('disp.reassign_note')}</p>
               </div>
             )}
-            <label className="label block mb-1.5" htmlFor="dispatch-shift-message">{t('disp.shift_message')}</label>
-            <input id="dispatch-shift-message" className="field mb-4" aria-label={t('disp.shift_message')} placeholder={t('disp.shift_message_ph')} value={shiftMessage} onChange={(e) => setShiftMessage(e.target.value)} />
-            <button className="btn-primary w-full !min-h-[56px] text-base" data-testid="dispatch-save" onClick={submit} disabled={saving || jobs.length === 0}>
-              {saving ? t('common.loading') : t('disp.build_route')}
+            {!isAppend && (
+              <>
+                <label className="label block mb-1.5" htmlFor="dispatch-shift-message">{t('disp.shift_message')}</label>
+                <input id="dispatch-shift-message" className="field mb-4" aria-label={t('disp.shift_message')} placeholder={t('disp.shift_message_ph')} value={shiftMessage} onChange={(e) => setShiftMessage(e.target.value)} />
+              </>
+            )}
+            <button className="btn-primary w-full !min-h-[56px] text-base" data-testid={isAppend ? 'dispatch-append' : 'dispatch-save'} onClick={submit} disabled={saving || jobs.length === 0}>
+              {saving ? t('common.loading') : isAppend ? t('append.submit', { n: jobs.length }) : t('disp.build_route')}
             </button>
             <p className="text-[11px] text-ink2 mt-2">{t('disp.reassign_note')}</p>
           </div>
