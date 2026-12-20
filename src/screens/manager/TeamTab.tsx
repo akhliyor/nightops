@@ -678,7 +678,7 @@ export function TeamTab() {
       <HolidayCalendar prefix="team" />
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.8</span>
+        <span>NightOps v3.0.13</span>
         <button className="tap-text font-semibold underline underline-offset-2" onClick={copyCsv}>{t('team.export_csv')}</button>
       </div>
 

@@ -11,7 +11,7 @@ import { getDB, kvGet, kvSet, kvDel, getOps, getPendingPhotos, putPendingPhoto, 
 import { createOp, enqueueOp, drainOps } from './queue';
 import {
   onboardApi, joinApi, stateApi, syncApi, translateApi, photoUploadApi, buildingCreateApi, switchBuildingApi,
-  rotateInviteApi, closeShiftApi, replyApi, mergeApi, sendMessageApi, authMeApi, authLogoutApi, type OnboardPayload,
+  rotateInviteApi, closeShiftApi, replyApi, mergeApi, sendMessageApi, authMeApi, authLogoutApi, telegramOpenApi, type OnboardPayload,
 } from './api';
 import { uid, uuid, fmtDateISO } from './utils';
 import { saveSignupPrefs, clearSignupPrefs, readSignupPrefs } from './signup';
@@ -219,7 +219,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPhotos(data.photos ?? []);
     setMessages(data.messages ?? []);
     setLastSync(Date.now());
-    if (!opts.keepRole || !stateRef.current.viewRole) setViewRoleState(s.role);
+    // Real accounts are locked to their own role — only Demo sessions may preview the other role.
+    const nextViewRole: Role = s.demo ? ((!opts.keepRole || !stateRef.current.viewRole) ? s.role : stateRef.current.viewRole) : s.role;
+    setViewRoleState(nextViewRole);
     const nextLang = (s.lang as Lang) || stateRef.current.lang;
     setLangState(nextLang);
     try {
@@ -232,7 +234,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       buildings: data.buildings ?? (data.building ? [data.building] : []),
       shift: data.shift ?? null, jobs: data.jobs ?? [], vehicles: data.vehicles ?? [],
       photos: data.photos ?? [], messages: data.messages ?? [],
-      workerPos: cur.workerPos, viewRole: s.role, lastSync: Date.now(),
+      workerPos: cur.workerPos, viewRole: nextViewRole, lastSync: Date.now(),
     };
     kvSet(snapKey(s.id), snap).then(() => {
       if (genAtApply !== sessionGenRef.current) kvDel(snapKey(s.id)).catch(() => {});
@@ -369,7 +371,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setPhotos(snap.photos ?? []);
             setMessages(snap.messages ?? []);
             setWorkerPosState(snap.workerPos ?? null);
-            setViewRoleState(snap.viewRole ?? snap.session.role);
+            setViewRoleState(snap.session.demo ? (snap.viewRole ?? snap.session.role) : snap.session.role);
             setLastSync(snap.lastSync ?? null);
             if (snap.session.lang) setLangState(snap.session.lang as Lang);
           }
@@ -424,6 +426,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const linkLang: Lang = (localStorage.getItem(K_LANG) === 'ko' ? 'ko' : 'uz');
           if (linkedProvider === 'conflict') setToast(i18nTranslate(linkLang, 'me.link_conflict'));
           else if (linkedProvider && linkedProvider !== 'ok') setToast(i18nTranslate(linkLang, 'me.link_success'));
+        } else if (q.get('tg_open')) {
+          // v3.0.13: Telegram in-app browser handoff — exchange the one-time token for a real session.
+          const tgOpenToken = q.get('tg_open')!;
+          try {
+            const res = await telegramOpenApi(tgOpenToken);
+            if (res?.ok && res.token) {
+              authTokenRef.current = res.token;
+              setAuthToken(res.token);
+              try { localStorage.setItem(K_AUTH, res.token); } catch { /* ignore */ }
+              if (res.user) { setAuthUser(res.user); try { localStorage.setItem(K_USER, JSON.stringify(res.user)); } catch { /* ignore */ } }
+              if (res.state?.session) { applyServerState(res.state); clearSignupPrefs(); }
+            }
+          } catch { /* expired or used link — fall through to the normal landing/auth screen */ }
+          window.history.replaceState({}, '', '/');
         } else if (q.get('tg_login')) {
           const code = q.get('tg_login')!;
           try {
@@ -481,6 +497,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [persistSnap]);
 
   const setViewRole = useCallback((r: Role) => {
+    // Only Demo sessions may switch the previewed role; a real Worker/Manager stays on their own role.
+    if (!sessionRef.current?.demo) return;
     setViewRoleState(r);
     persistSnap({ viewRole: r });
   }, [persistSnap]);

@@ -146,15 +146,17 @@ function Shell() {
               <Settings size={16} />
             </button>
           )}
-          <button
-            type="button"
-            data-testid="header-role-switch"
-            aria-label={t('header.switch_role')}
-            onClick={() => { const nr = isWorker ? 'manager' : 'worker'; setViewRole(nr); showToast(nr === 'manager' ? t('header.role_manager') : t('header.role_worker')); }}
-            className="tap icon-btn"
-          >
-            {isWorker ? <ClipboardList size={16} /> : <Layers size={16} />}
-          </button>
+          {session.demo ? (
+            <button
+              type="button"
+              data-testid="header-role-switch"
+              aria-label={t('header.switch_role')}
+              onClick={() => { const nr = isWorker ? 'manager' : 'worker'; setViewRole(nr); showToast(nr === 'manager' ? t('header.role_manager') : t('header.role_worker')); }}
+              className="tap icon-btn"
+            >
+              {isWorker ? <ClipboardList size={16} /> : <Layers size={16} />}
+            </button>
+          ) : null}
         </div>
         <div className="mx-auto flex w-full max-w-[1120px] items-center gap-2 px-3 pb-2 sm:hidden">
           <OnlinePill compact />

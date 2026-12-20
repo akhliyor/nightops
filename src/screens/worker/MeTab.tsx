@@ -100,7 +100,7 @@ export function MeTab() {
           </div>
           {session.telegram_linked || tgLink?.linked ? <span className="chip chip-good shrink-0"><Check size={12} /> {t('tg.connected')}</span> : null}
         </div>
-        {tgLink ? (
+        {session.telegram_linked || tgLink?.linked ? null : tgLink ? (
           <div className="mt-3 space-y-2">
             <a href={tgLink.deepLink} target="_blank" rel="noreferrer" className="btn-primary" data-testid="tg-link-open"><Send size={14} /> {t('tg.connect')} · @{tgLink.botUsername}</a>
             <button className="btn-quiet w-full text-[13px]" onClick={async () => { await copyText(tgLink.deepLink); showToast(t('common.copied')); }}><MessageCircle size={14} /> {t('tg.copy_link')}</button>
@@ -128,17 +128,20 @@ export function MeTab() {
         </div>
       </div>
 
-      <div className="card mb-5 p-4 sm:p-5">
-        <div className="t-micro text-ink3">{t('me.role_switch')}</div>
-        <p className="t-caption mb-3 mt-0.5 text-ink2">{t('me.current_role')}: {roleLabel}</p>
-        <button
-          className="btn-quiet w-full"
-          data-testid="me-role-switch"
-          onClick={() => { const next = viewRole === 'worker' ? 'manager' : 'worker'; setViewRole(next); showToast(next === 'manager' ? t('header.role_manager') : t('header.role_worker')); }}
-        >
-          {viewRole === 'worker' ? t('me.switch_manager') : t('me.switch_worker')}
-        </button>
-      </div>
+      {/* Role preview is Demo-only: real Worker / Manager accounts never see a role switch. */}
+      {session.demo ? (
+        <div className="card mb-5 p-4 sm:p-5" data-testid="me-role-switch-card">
+          <div className="t-micro text-ink3">{t('me.role_switch')}</div>
+          <p className="t-caption mb-3 mt-0.5 text-ink2">{t('me.current_role')}: {roleLabel}</p>
+          <button
+            className="btn-quiet w-full"
+            data-testid="me-role-switch"
+            onClick={() => { const next = viewRole === 'worker' ? 'manager' : 'worker'; setViewRole(next); showToast(next === 'manager' ? t('header.role_manager') : t('header.role_worker')); }}
+          >
+            {viewRole === 'worker' ? t('me.switch_manager') : t('me.switch_worker')}
+          </button>
+        </div>
+      ) : null}
 
       {/* ── Korean holiday night-offs + 1-tap calendar sync (.ics / Apple / Google) ── */}
       <HolidayCalendar prefix="me" />
@@ -149,7 +152,7 @@ export function MeTab() {
       </div>
 
       <div className="mb-4 flex items-center justify-between px-1 text-[11.5px] text-ink3">
-        <span>NightOps v3.0.8</span>
+        <span>NightOps v3.0.13</span>
         <button className="tap-text font-semibold underline underline-offset-2" data-testid="me-leave" onClick={() => setLeaveOpen(true)}>{t('me.leave')}</button>
       </div>
 

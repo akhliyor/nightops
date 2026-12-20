@@ -16,6 +16,7 @@ import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/hol
 import { buildCalendarIcs, holidayEvents, shiftEvent } from './calendar';
 import { ttsAudio, TTS_MAX_CHARS } from './tts';
 import { tgCommands, tgHelpText, tgIntent, tgLang, tgReplyKeyboard, tgRouteText, tgStatsText, tgVehicleListText, NIGHTSOPS_APP_URL, type TgLang } from './telegram-bot';
+import { mailConfigured, sendMail, verificationCodeEmail } from './mail';
 
 interface Env {
   DB: D1Database;
@@ -36,18 +37,28 @@ interface Env {
   GEMINI_MODEL?: string;
   UPSTAGE_API_KEY?: string;
   UPSTAGE_MODEL?: string;
+  BREVO_API_KEY?: string;
+  MAIL_FROM?: string;
 }
 
 type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.12';
+const VERSION = '3.0.13';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
 const TELEGRAM_LOGIN_TTL_MS = 10 * 60_000;
 const TELEGRAM_LOGIN_GRACE_MS = 30_000;
+// v3.0.13: one-time Telegram → app login handoff (in-app browser has no Safari cookie).
+const TG_OPEN_TTL_MS = 5 * 60_000;
+// v3.0.13: 6-digit Email sign-in / linking codes.
+const EMAIL_CODE_TTL_MS = 10 * 60_000;
+const EMAIL_RESEND_GAP_MS = 30_000;
+const EMAIL_HOURLY_PER_EMAIL = 6;
+const EMAIL_HOURLY_PER_IP = 20;
+const EMAIL_MAX_ATTEMPTS = 5;
 // Dedicated NightOps Kakao Developers app (ID 1702511) — never reuse Iqra's app (1700603).
 const DEFAULT_KAKAO_CLIENT_ID = '0175197d8d2df1e0ead61d009a0e12f1';
 const CANONICAL_ORIGIN = 'https://nightops.useclasspilot.com';
@@ -522,8 +533,8 @@ async function mintLinkNonce(env: Env, userId: string, provider: Provider): Prom
  * One `users` row can own Google + KakaoTalk + Telegram identities in `user_identities`.
  * A returning OAuth login auto-links by provider id, legacy users column, or a VERIFIED email.
  * A signed-in user can link another provider into the SAME account via /api/auth/link/start. */
-type Provider = 'google' | 'kakao' | 'telegram';
-const PROVIDER_COL: Record<Provider, string> = { google: 'google_id', kakao: 'kakao_id', telegram: 'telegram_id' };
+type Provider = 'google' | 'kakao' | 'telegram' | 'email';
+const PROVIDER_COL: Record<Provider, string> = { google: 'google_id', kakao: 'kakao_id', telegram: 'telegram_id', email: 'email' };
 const FAKE_EMAIL_SUFFIX = '@login.nightops.app';
 const isFakeEmail = (e: unknown) => !e || String(e).includes(FAKE_EMAIL_SUFFIX);
 
@@ -578,7 +589,8 @@ async function foldProviderOnlyAccount(
     // Real account guard 3: no other provider column filled on the users row.
     const ghost = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(ghostUserId).first();
     if (!ghost) return false;
-    const otherCols: Array<keyof typeof PROVIDER_COL> = (Object.keys(PROVIDER_COL) as Array<keyof typeof PROVIDER_COL>).filter((p) => p !== provider);
+    // `email` is always populated (a synthetic @login.nightops.app key for provider-only ghosts), so it is not a real-account guard.
+    const otherCols: Array<keyof typeof PROVIDER_COL> = (Object.keys(PROVIDER_COL) as Array<keyof typeof PROVIDER_COL>).filter((p) => p !== provider && p !== 'email');
     if (otherCols.some((p) => ghost[PROVIDER_COL[p]])) return false;
     const chatId = provider === 'telegram' && ghost.telegram_chat_id ? String(ghost.telegram_chat_id) : '';
     await env.DB.batch([
@@ -661,7 +673,10 @@ export async function upsertUserBy(env: Env, provider: Provider, externalId: str
 }
 
 async function latestOpsSessionForUser(env: Env, userId: string): Promise<any | null> {
-  return env.DB.prepare('SELECT * FROM sessions WHERE user_id = ? AND demo = 0 ORDER BY created_at DESC LIMIT 1').bind(userId).first();
+  // Real accounts only: never resume a demo session or a workspace created by the demo generator.
+  return env.DB.prepare(
+    "SELECT s.* FROM sessions s JOIN companies c ON c.id = s.company_id WHERE s.user_id = ? AND s.demo = 0 AND COALESCE(c.preset_key, '') <> 'demo' ORDER BY s.created_at DESC LIMIT 1",
+  ).bind(userId).first();
 }
 
 function publicUser(u: any) {
@@ -720,6 +735,142 @@ function signupRoleFromRequest(request: Request): '' | 'worker' | 'manager' {
 }
 const validSignupRole = (v: unknown): '' | 'worker' | 'manager' => (v === 'worker' || v === 'manager' ? v : '');
 
+/* ── v3.0.13: Email 6-digit sign-in / link codes ──────────────────────────── */
+export function normaliseEmail(raw: unknown): string | null {
+  const e = String(raw ?? '').trim().toLowerCase();
+  if (!e || e.length > 254) return null;
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) return null;
+  if (e.endsWith(FAKE_EMAIL_SUFFIX)) return null;
+  return e;
+}
+
+export function generateEmailCode(): string {
+  const range = 1_000_000;
+  const cutoff = Math.floor(0x1_0000_0000 / range) * range;
+  const buf = new Uint32Array(1);
+  for (;;) {
+    crypto.getRandomValues(buf);
+    if (buf[0]! < cutoff) return String(buf[0]! % range).padStart(6, '0');
+  }
+}
+
+const emailCodeHash = (secret: string, email: string, code: string) => sha256Hex(`${secret}:nightops-email:${email}:${code}`);
+
+type EmailPurpose = 'login' | 'link';
+
+async function issueEmailCode(
+  env: Env,
+  opts: { email: string; purpose: EmailPurpose; userId?: string; ip: string },
+): Promise<{ ok: true; code: string } | { ok: false; reason: 'rate_limited'; retryAfterMs: number }> {
+  const secret = env.SESSION_SECRET || 'nightops-email-fallback';
+  const now = nowMs();
+  const mine = await env.DB.prepare('SELECT created_at FROM email_codes WHERE email = ?1 AND purpose = ?2 ORDER BY created_at DESC LIMIT 1')
+    .bind(opts.email, opts.purpose).first().catch(() => null);
+  if (mine && now - Number(mine.created_at) < EMAIL_RESEND_GAP_MS) {
+    return { ok: false, reason: 'rate_limited', retryAfterMs: EMAIL_RESEND_GAP_MS - (now - Number(mine.created_at)) };
+  }
+  const perEmail = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(created_at) AS first FROM email_codes WHERE email = ?1 AND created_at > ?2')
+    .bind(opts.email, now - 3_600_000).first().catch(() => null);
+  if (perEmail && Number(perEmail.n) >= EMAIL_HOURLY_PER_EMAIL) {
+    return { ok: false, reason: 'rate_limited', retryAfterMs: 3_600_000 - (now - Number(perEmail.first)) };
+  }
+  const perIp = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(created_at) AS first FROM email_codes WHERE ip = ?1 AND created_at > ?2')
+    .bind(opts.ip, now - 3_600_000).first().catch(() => null);
+  if (perIp && Number(perIp.n) >= EMAIL_HOURLY_PER_IP) {
+    return { ok: false, reason: 'rate_limited', retryAfterMs: 3_600_000 - (now - Number(perIp.first)) };
+  }
+  const code = generateEmailCode();
+  await env.DB.prepare(
+    `INSERT INTO email_codes (id, email, code_hash, purpose, user_id, attempts, expires_at, created_at, ip)
+     VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8)`,
+  ).bind(uid('ec'), opts.email, await emailCodeHash(secret, opts.email, code), opts.purpose, opts.userId ?? null, now + EMAIL_CODE_TTL_MS, now, opts.ip).run();
+  await env.DB.prepare('DELETE FROM email_codes WHERE expires_at < ?1').bind(now - 86_400_000).run().catch(() => undefined);
+  return { ok: true, code };
+}
+
+type EmailVerifyOutcome = 'ok' | 'invalid' | 'expired';
+
+async function verifyEmailCode(
+  env: Env,
+  opts: { email: string; code: string; purpose: EmailPurpose; userId?: string },
+): Promise<EmailVerifyOutcome> {
+  if (!/^\d{6}$/.test(opts.code)) return 'invalid';
+  const secret = env.SESSION_SECRET || 'nightops-email-fallback';
+  const now = nowMs();
+  const row = await env.DB.prepare(
+    `SELECT id, code_hash, attempts, expires_at, user_id, consumed_at FROM email_codes
+     WHERE email = ?1 AND purpose = ?2 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+  ).bind(opts.email, opts.purpose).first().catch(() => null);
+  if (!row) return 'expired';
+  if (Number(row.expires_at) < now) return 'expired';
+  if (row.user_id && String(row.user_id) !== String(opts.userId ?? '')) return 'expired';
+  const reserved = await env.DB.prepare(
+    'UPDATE email_codes SET attempts = attempts + 1 WHERE id = ?1 AND consumed_at IS NULL AND attempts < ?2 AND expires_at > ?3',
+  ).bind(row.id, EMAIL_MAX_ATTEMPTS, now).run().catch(() => null);
+  if (Number((reserved as any)?.meta?.changes ?? 0) !== 1) return 'expired';
+  if (!safeEqual(await emailCodeHash(secret, opts.email, opts.code), String(row.code_hash))) return 'invalid';
+  const consumed = await env.DB.prepare('UPDATE email_codes SET consumed_at = ?1 WHERE id = ?2 AND consumed_at IS NULL').bind(now, row.id).run().catch(() => null);
+  if (Number((consumed as any)?.meta?.changes ?? 0) !== 1) return 'invalid';
+  return 'ok';
+}
+
+/** The account (if any) that already owns this real email address. */
+async function emailOwner(env: Env, email: string): Promise<any | null> {
+  const byIdent = await env.DB.prepare(
+    "SELECT u.* FROM user_identities i JOIN users u ON u.id = i.user_id WHERE i.provider = 'email' AND i.provider_user_id = ?1 LIMIT 1",
+  ).bind(email).first().catch(() => null);
+  if (byIdent) return byIdent;
+  const byUser = await env.DB.prepare('SELECT * FROM users WHERE lower(email) = ?1 LIMIT 1').bind(email).first().catch(() => null);
+  return byUser || null;
+}
+
+/* ── v3.0.13: one-time Telegram app-open handoff (5-minute signed token) ───── */
+const tgOpenSign = (secret: string, payload: string) => {
+  // HMAC-SHA256 hex truncated to 32 chars, same primitive as the uid cookie signature.
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    .then((key) => crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`tgopen:${payload}`)))
+    .then((sig) => Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32));
+};
+
+export async function signTgOpenPayload(secret: string, payload: string): Promise<string> {
+  return tgOpenSign(secret, payload);
+}
+
+export async function verifyTgOpenSig(secret: string, payload: string, sig: string): Promise<boolean> {
+  if (!secret || !sig) return false;
+  return safeEqual(sig, await tgOpenSign(secret, payload));
+}
+
+export function tgOpenUrl(base: string, token: string): string {
+  return `${String(base).replace(/\/$/, '')}/?tg_open=${encodeURIComponent(token)}`;
+}
+
+async function mintTgOpenUrl(env: Env, base: string, userId: string): Promise<string> {
+  const nonce = randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  const exp = nowMs() + TG_OPEN_TTL_MS;
+  const payload = `${userId}.${exp}.${nonce}`;
+  const sig = await tgOpenSign(env.SESSION_SECRET || '', payload);
+  await env.DB.prepare('DELETE FROM tg_open_tokens WHERE expires_at < ?1').bind(nowMs() - 86_400_000).run().catch(() => undefined);
+  await env.DB.prepare('INSERT INTO tg_open_tokens (nonce, user_id, expires_at, created_at) VALUES (?1,?2,?3,?4)')
+    .bind(nonce, userId, exp, nowMs()).run();
+  return tgOpenUrl(base, `${payload}.${sig}`);
+}
+
+async function consumeTgOpenToken(env: Env, raw: string): Promise<string | null> {
+  const parts = String(raw || '').split('.');
+  if (parts.length !== 4) return null;
+  const [userId, expStr, nonce, sig] = parts;
+  const exp = Number(expStr);
+  if (!userId || !nonce || !Number.isFinite(exp) || exp <= nowMs()) return null;
+  if (!env.SESSION_SECRET) return null;
+  if (!(await verifyTgOpenSig(env.SESSION_SECRET, `${userId}.${expStr}.${nonce}`, sig))) return null;
+  const row = await env.DB.prepare('SELECT nonce, user_id, expires_at, consumed_at FROM tg_open_tokens WHERE nonce = ?1').bind(nonce).first().catch(() => null);
+  if (!row || String(row.user_id) !== String(userId) || Number(row.expires_at) <= nowMs() || row.consumed_at) return null;
+  const consumed = await env.DB.prepare('UPDATE tg_open_tokens SET consumed_at = ?2 WHERE nonce = ?1 AND consumed_at IS NULL').bind(nonce, nowMs()).run().catch(() => null);
+  if (Number((consumed as any)?.meta?.changes ?? 0) !== 1) return null;
+  return String(userId);
+}
+
 function originOfState(state: string): string {
   const encoded = String(state || '').split('.')[1];
   if (!encoded) return '';
@@ -739,6 +890,7 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
       kakao: kakaoConfigured(env),
       telegram: Boolean(env.TELEGRAM_BOT_TOKEN),
       telegramBotUsername: telegramBotUsername(env),
+      email: mailConfigured(env),
       demo: true,
       version: VERSION,
     });
@@ -749,7 +901,101 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     const user = await authUser(env, request);
     if (!user) return err('unauthorized', 401, 'no_user');
     const identities = await identitiesForUser(env, user.id);
-    return json({ ok: true, identities, providers: { google: googleConfigured(env), kakao: kakaoConfigured(env), telegram: Boolean(env.TELEGRAM_BOT_TOKEN) } });
+    return json({ ok: true, identities, providers: { google: googleConfigured(env), kakao: kakaoConfigured(env), telegram: Boolean(env.TELEGRAM_BOT_TOKEN), email: mailConfigured(env) } });
+  }
+
+  /* ── v3.0.13: 6-digit Email sign-in ── */
+  if (path === '/api/auth/email/start' && request.method === 'POST') {
+    const body: any = await request.json().catch(() => ({}));
+    const email = normaliseEmail(body?.email);
+    if (!email) return err('Enter a valid email address.', 400, 'bad_email');
+    if (!mailConfigured(env)) return err('Email codes are not configured on this server yet.', 503, 'mail_not_configured');
+    const issued = await issueEmailCode(env, { email, purpose: 'login', ip: clientIp(request) });
+    if (!issued.ok) return json({ ok: false, error: 'rate_limited', code: 'rate_limited', retryAfterMs: issued.retryAfterMs }, 429);
+    const mail = await sendMail(env, { to: email, ...verificationCodeEmail(issued.code, 'login') });
+    if (!mail.ok) return err('The code could not be sent. Try again.', 500, mail.reason);
+    return json({ ok: true, ttlMinutes: 10, via: mail.via });
+  }
+
+  if (path === '/api/auth/email/verify' && request.method === 'POST') {
+    const body: any = await request.json().catch(() => ({}));
+    const email = normaliseEmail(body?.email);
+    const code = String(body?.code || '').trim();
+    if (!email || !/^\d{6}$/.test(code)) return err('Enter the 6-digit code.', 400, 'invalid_code');
+    const outcome = await verifyEmailCode(env, { email, code, purpose: 'login' });
+    if (outcome !== 'ok') return err(outcome === 'expired' ? 'That code is wrong or has expired.' : 'That code is wrong.', 401, outcome === 'expired' ? 'code_expired' : 'invalid_code');
+    const name = String(body?.name || '').trim().slice(0, 40);
+    const user = await upsertUserBy(env, 'email', email, name || email.split('@')[0], email, { verifiedEmail: true });
+    if (!user) return err('sign-in failed', 500, 'email_login_failed');
+    const token = await openLoginSession(env, user.id);
+    const ops = await latestOpsSessionForUser(env, user.id);
+    const res = json({ ok: true, status: 'done', token, user: await publicUserWithIdentities(env, user), state: ops ? await buildState(env, ops) : null });
+    res.headers.append('Set-Cookie', await uidCookieHeader(env, request, user.id));
+    return res;
+  }
+
+  /* ── v3.0.13: link a real verified email to the signed-in account ── */
+  if (path === '/api/auth/link/email/start' && request.method === 'POST') {
+    const user = await authUser(env, request);
+    if (!user) return err('unauthorized', 401, 'no_user');
+    const body: any = await request.json().catch(() => ({}));
+    const email = normaliseEmail(body?.email);
+    if (!email) return err('Enter a valid email address.', 400, 'bad_email');
+    if (!mailConfigured(env)) return err('Email codes are not configured on this server yet.', 503, 'mail_not_configured');
+    const owner = await emailOwner(env, email);
+    if (owner && String(owner.id) === String(user.id)) {
+      const identities = await identitiesForUser(env, user.id);
+      return json({ ok: true, already_linked: true, email, identities });
+    }
+    if (owner && String(owner.id) !== String(user.id)) return err('This email already belongs to another NightOps account.', 409, 'email_taken');
+    const issued = await issueEmailCode(env, { email, purpose: 'link', userId: user.id, ip: clientIp(request) });
+    if (!issued.ok) return json({ ok: false, error: 'rate_limited', code: 'rate_limited', retryAfterMs: issued.retryAfterMs }, 429);
+    const mail = await sendMail(env, { to: email, ...verificationCodeEmail(issued.code, 'link') });
+    if (!mail.ok) return err('The code could not be sent. Try again.', 500, mail.reason);
+    return json({ ok: true, ttlMinutes: 10, via: mail.via, email });
+  }
+
+  if (path === '/api/auth/link/email/verify' && request.method === 'POST') {
+    const user = await authUser(env, request);
+    if (!user) return err('unauthorized', 401, 'no_user');
+    const body: any = await request.json().catch(() => ({}));
+    const email = normaliseEmail(body?.email);
+    const code = String(body?.code || '').trim();
+    if (!email || !/^\d{6}$/.test(code)) return err('Enter the 6-digit code.', 400, 'invalid_code');
+    const outcome = await verifyEmailCode(env, { email, code, purpose: 'link', userId: user.id });
+    if (outcome !== 'ok') return err(outcome === 'expired' ? 'That code is wrong or has expired.' : 'That code is wrong.', 401, outcome === 'expired' ? 'code_expired' : 'invalid_code');
+    const owner = await emailOwner(env, email);
+    if (owner && String(owner.id) !== String(user.id)) return err('This email already belongs to another NightOps account.', 409, 'email_taken');
+    await ensureIdentity(env, user.id, 'email', email, email, user.name || email.split('@')[0]);
+    if (isFakeEmail(user.email)) {
+      await env.DB.prepare('UPDATE users SET email = ?2 WHERE id = ?1 AND (email IS NULL OR email = \'\' OR email LIKE ?3)')
+        .bind(user.id, email, `%${FAKE_EMAIL_SUFFIX}`).run();
+    }
+    const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(user.id).first();
+    const res = json({ ok: true, email, user: await publicUserWithIdentities(env, fresh || user), identities: await identitiesForUser(env, user.id) });
+    res.headers.append('Set-Cookie', await uidCookieHeader(env, request, user.id));
+    return res;
+  }
+
+  /* ── v3.0.13: Telegram → app handoff (one-time token, 5-minute TTL) ── */
+  if (path === '/api/auth/telegram-open' && request.method === 'POST') {
+    const body: any = await request.json().catch(() => ({}));
+    const userId = await consumeTgOpenToken(env, String(body?.token || ''));
+    if (!userId) return err('This open link is expired or already used.', 401, 'expired_token');
+    const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(userId).first();
+    if (!user) return err('This open link is expired or already used.', 401, 'expired_token');
+    const token = await openLoginSession(env, user.id);
+    const ops = await latestOpsSessionForUser(env, user.id);
+    const res = json({ ok: true, token, user: await publicUserWithIdentities(env, user), state: ops ? await buildState(env, ops) : null });
+    res.headers.append('Set-Cookie', await uidCookieHeader(env, request, user.id));
+    return res;
+  }
+
+  if (path === '/api/auth/telegram-open-link' && request.method === 'POST') {
+    const user = await authUser(env, request);
+    if (!user) return err('unauthorized', 401, 'no_user');
+    const url = await mintTgOpenUrl(env, appBase(env, request), user.id);
+    return json({ ok: true, url, expiresInMs: TG_OPEN_TTL_MS });
   }
 
   if (path === '/api/auth/link/start' && request.method === 'POST') {
@@ -1357,11 +1603,24 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
     if (intent === 'stats') { await sendStatsToChat(env, chatId, lang); return json({ ok: true }); }
     if (intent === 'cars') { await handleCarsIntent(env, chatId, text, lang); return json({ ok: true }); }
     if (intent === 'app') {
-      const appUrl = env.APP_BASE_URL || NIGHTSOPS_APP_URL;
-      await telegramSend(env, chatId, `🌐 <b>NightOps</b> — ${escHtml(appUrl)}`, tgReplyKeyboard(lang));
-      await telegramSend(env, chatId, Ltxt(lang,
-        "Ilovani ochish uchun bosing — lekin <b>Safari yoki ochiq brauzerda</b> oching. Telegram ichidagi brauzerda hisob saqlanmaydi.",
-        "앱을 열려면 누르세요 — 단, <b>Safari 등 열린 브라우저</b>에서 여세요. Telegram 내 브라우저에서는 로그인이 유지되지 않습니다."), { inline_keyboard: [[{ text: '🌐 NightOps', url: appUrl }]] });
+      const appUrl = (env.APP_BASE_URL || NIGHTSOPS_APP_URL).replace(/\/$/, '');
+      // v3.0.13: a linked Telegram user gets a 5-minute one-time handoff URL so the button opens
+      // their real logged-in NightOps account inside Telegram's in-app browser (no Safari cookie needed).
+      let userRow: any = null;
+      if (ctx?.sess?.user_id) userRow = await env.DB.prepare('SELECT id FROM users WHERE id = ?1').bind(ctx.sess.user_id).first().catch(() => null);
+      if (!userRow) userRow = await env.DB.prepare('SELECT id FROM users WHERE telegram_chat_id = ?1 ORDER BY created_at DESC LIMIT 1').bind(chatId).first().catch(() => null);
+      if (userRow?.id) {
+        let openUrl = appUrl;
+        try { openUrl = await mintTgOpenUrl(env, appUrl, String(userRow.id)); } catch { openUrl = appUrl; }
+        await telegramSend(env, chatId, Ltxt(lang,
+          '🌐 <b>NightOps</b> — ilovani ochish uchun bosing. Hisobingizga avtomatik kirasiz.',
+          '🌐 <b>NightOps</b> — 앱을 열려면 누르세요. 계정으로 자동 로그인됩니다.'), { inline_keyboard: [[{ text: '🌐 NightOps', url: openUrl }]] });
+      } else {
+        await telegramSend(env, chatId, `🌐 <b>NightOps</b> — ${escHtml(appUrl)}`, tgReplyKeyboard(lang));
+        await telegramSend(env, chatId, Ltxt(lang,
+          "Ilovani ochish uchun bosing — lekin <b>Safari yoki ochiq brauzerda</b> oching. Telegram ichidagi brauzerda hisob saqlanmaydi.",
+          "앱을 열려면 누르세요 — 단, <b>Safari 등 열린 브라우저</b>에서 여세요. Telegram 내 브라우저에서는 로그인이 유지되지 않습니다."), { inline_keyboard: [[{ text: '🌐 NightOps', url: appUrl }]] });
+      }
       return json({ ok: true });
     }
     if (intent === 'done') {
@@ -1400,17 +1659,20 @@ async function pushTelegramToSessions(env: Env, sessionIds: string[], text: stri
   // Batched IN(...) lookup instead of one SELECT per recipient (N+1 audit).
   const byId = new Map<string, any>();
   for (const ids of chunkArr(sessionIds, 80)) {
-    const rows = await env.DB.prepare(`SELECT id, telegram_chat_id, notify_telegram FROM sessions WHERE id IN (${inPlaceholders(ids.length)})`)
+    const rows = await env.DB.prepare(`SELECT id, telegram_chat_id, notify_telegram, user_id FROM sessions WHERE id IN (${inPlaceholders(ids.length)})`)
       .bind(...ids).all();
     for (const row of rows.results || []) byId.set(row.id, row);
   }
   for (const sid of sessionIds) {
     const s = byId.get(sid);
     if (!s?.telegram_chat_id || Number(s.notify_telegram ?? 1) === 0) continue;
+    const base = (env.APP_BASE_URL || CANONICAL_ORIGIN).replace(/\/$/, '');
+    let openUrl = base;
+    if (s.user_id) { try { openUrl = await mintTgOpenUrl(env, base, String(s.user_id)); } catch { openUrl = base; } }
     const kb: Keyboard = {
       inline_keyboard: [
         jobId ? [{ text: '✅ Bajarildi', callback_data: `done:${jobId}` }, { text: '🎯 Bugungi ish', callback_data: 'today' }] : [{ text: '🎯 Bugungi ish', callback_data: 'today' }],
-        [{ text: '🚀 NightOps ilovasi', url: env.APP_BASE_URL || CANONICAL_ORIGIN }],
+        [{ text: '🚀 NightOps ilovasi', url: openUrl }],
       ],
     };
     if (await telegramSend(env, String(s.telegram_chat_id), text, kb)) sent++;
@@ -1681,8 +1943,10 @@ async function handleJoin(env: Env, request: Request): Promise<Response> {
   if (!code) return err('code required', 400, 'invalid_code');
   const inv = await env.DB.prepare('SELECT * FROM invite_codes WHERE code = ? AND revoked_at IS NULL').bind(code).first();
   if (!inv) return err('Invite code not found', 404, 'invalid_code');
+  // v3.0.13: demo workspaces are sandbox-only — a real account can never join one and inherit seeded demo cars.
+  const coRow = await env.DB.prepare('SELECT referral_bonus_slots, preset_key FROM companies WHERE id = ?').bind(inv.company_id).first();
+  if (!coRow || coRow.preset_key === 'demo' || String(inv.company_id).startsWith('co_demo_')) return err('Invite code not found', 404, 'invalid_code');
   // v3: 5 free worker slots per team + referral bonus slots (up to +3).
-  const coRow = await env.DB.prepare('SELECT referral_bonus_slots FROM companies WHERE id = ?').bind(inv.company_id).first();
   const maxWorkers = 5 + Number(coRow?.referral_bonus_slots || 0);
   const wcRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE company_id = ? AND building_slug = ? AND role = 'worker' AND demo = 0")
     .bind(inv.company_id, inv.building_slug).first();
@@ -3318,6 +3582,12 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     /* rate limits on auth + signup endpoints (per IP, D1-shared across isolates) */
     if (['/api/auth/google', '/api/auth/kakao', '/api/auth/telegram-init', '/api/auth/link/start'].includes(path)) {
       if (!(await rateLimitD1(env, `auth:${clientIp(request)}`, 30, 60_000))) return rateLimitedResp();
+    }
+    if (['/api/auth/email/start', '/api/auth/email/verify', '/api/auth/link/email/start', '/api/auth/link/email/verify'].includes(path)) {
+      if (!(await rateLimitD1(env, `emailauth:${clientIp(request)}`, 20, 60_000))) return rateLimitedResp();
+    }
+    if (['/api/auth/telegram-open', '/api/auth/telegram-open-link'].includes(path)) {
+      if (!(await rateLimitD1(env, `tgauth:${clientIp(request)}`, 30, 60_000))) return rateLimitedResp();
     }
     if (path === '/api/auth/telegram-poll') {
       if (!(await rateLimitD1(env, `authpoll:${clientIp(request)}`, 180, 60_000))) return rateLimitedResp();
