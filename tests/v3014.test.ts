@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseDispatch } from '../src/shared/parser';
 import { matchTags, TAG_DEFS } from '../src/shared/glossary';
-import { buildSystemPrompt, parseAction, parseActions, type AiContext } from '../worker/src/ai';
-import { detectCarListCars, opsShiftDateKST } from '../worker/src/index';
+import { buildSystemPrompt, filterGroundedAddCars, parseAction, parseActions, type AiContext } from '../worker/src/ai';
+import { detectCarListCars, opsShiftDateKST, parsedPlausibleCars } from '../worker/src/index';
 import { getCatalogBuilding, ZENITH_SLUG, zonesByFloor } from '../src/shared/catalog';
 import { mergeRemainingRoute, type MergeRouteJob } from '../src/shared/route';
 
@@ -87,6 +87,23 @@ describe('v3.0.14 — boss car list parses exactly (plate-first Korean format)',
     expect(detectCarListCars('Today a 2 hour window, boss gave a 2 cars 9609', b)).toBeNull();
     expect(detectCarListCars('I will pay 5000 won a 4 hours shift', b)).toBeNull();
     expect(detectCarListCars('Boss gave a 2 cars 9609 and a 3 more', b)).toBeNull();
+    expect(parsedPlausibleCars('Boss gave a 2 cars 9609 and a 3 more', b)).toBeNull();
+    expect(parsedPlausibleCars(BOSS_LIST, b)?.length).toBe(9);
+  });
+
+  it('grounding guard: model add_cars may only add cars whose pillar + plate appear in the user message', () => {
+    const acts = [{
+      type: 'add_cars' as const,
+      cars: [
+        { floor: 'B5', pillar: 'B19', plate: '2097', model_text: null, tags: [], note_original: null },
+        { floor: 'B5', pillar: 'A02', plate: '9609', model_text: null, tags: [], note_original: null },
+      ],
+    }];
+    const kept = filterGroundedAddCars(acts, '5층\n2097 B19 기스주의');
+    expect(kept).toHaveLength(1);
+    expect((kept[0] as any).cars.map((c: any) => c.pillar)).toEqual(['B19']);
+    expect(filterGroundedAddCars(acts, 'Today a 2 hour window, boss gave a 2 cars 9609')).toEqual([]);
+    expect(filterGroundedAddCars([{ type: 'reroute', floor: 'B5', pillar: 'A12' }], 'B5 A12 dan qayta tartibla')).toHaveLength(1);
   });
 
   it('multi-batch: a second batch parses independently and keeps floor context per message', () => {
