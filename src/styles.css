@@ -9,6 +9,11 @@
 @layer base {
   :root {
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+    /* Bottom dock/FAB inset: owner-drawn floating bar — hugs the bottom edge like Instagram's iOS tab bar.
+       Capped at 34px (iPhone home-indicator height) because in-app browsers (Telegram/Pickle WebViews)
+       can report 90px+ of "safe area" that would otherwise float the dock in the middle of the page.
+       Keeps a snug 4px gap above the safe-area edge, and at least 8px when the inset is 0 (Safari bar). */
+    --dock-inset: max(min(env(safe-area-inset-bottom, 0px), 34px) + 4px, 8px);
     color-scheme: light;
 
     /* Day / Office — Cool Alabaster + Deep Navy + Emerald & Cobalt

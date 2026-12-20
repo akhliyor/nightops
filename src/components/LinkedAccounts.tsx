@@ -5,11 +5,15 @@ import { identitiesApi, linkStartApi, telegramPollApi } from '../lib/api';
 import { copyText } from '../lib/utils';
 
 type ProviderKey = 'google' | 'kakao' | 'telegram';
-const PROVIDERS: Array<{ key: ProviderKey; label: string; sub_ko: string; sub_uz: string; color: string; glyph: string }> = [
-  { key: 'google', label: 'Google', sub_ko: '이메일 자동 연결', sub_uz: 'Email avtomatik', color: '#4285F4', glyph: 'G' },
-  { key: 'kakao', label: 'KakaoTalk', sub_ko: '카카오 계정', sub_uz: 'Kakao hisobi', color: '#FEE500', glyph: 'K' },
-  { key: 'telegram', label: 'Telegram', sub_ko: '1탭 봇 연결', sub_uz: '1 bosish bot', color: '#229ED9', glyph: 'T' },
+const PROVIDERS: Array<{ key: ProviderKey; label: string; short_ko: string; short_uz: string; sub_ko: string; sub_uz: string; color: string; glyph: string }> = [
+  { key: 'google', label: 'Google', short_ko: 'Google', short_uz: 'Google', sub_ko: '이메일 자동 연결', sub_uz: 'Email avtomatik', color: '#4285F4', glyph: 'G' },
+  { key: 'kakao', label: 'KakaoTalk', short_ko: '카카오', short_uz: 'Kakao', sub_ko: '카카오 계정', sub_uz: 'Kakao hisobi', color: '#FEE500', glyph: 'K' },
+  { key: 'telegram', label: 'Telegram', short_ko: 'Telegram', short_uz: 'Telegram', sub_ko: '1탭 봇 연결', sub_uz: '1 bosish bot', color: '#229ED9', glyph: 'T' },
 ];
+
+/** Synthetic placeholder addresses (kakao_123@login.nightops.app) are internal keys — never show them in the UI. */
+const PLACEHOLDER_EMAIL_SUFFIX = '@login.nightops.app';
+const realEmail = (e?: string | null): string | null => (e && !String(e).includes(PLACEHOLDER_EMAIL_SUFFIX) ? String(e) : null);
 
 /** Linked Accounts (Google / KakaoTalk / Telegram) — one person, one NightOps account. */
 export function LinkedAccounts() {
@@ -89,13 +93,13 @@ export function LinkedAccounts() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="text-[14px] font-bold">{t('me.email')}</span>
-              {authUser?.email ? (
+              {realEmail(authUser?.email) ? (
                 <span className="chip chip-good px-1.5 py-0 text-[10px]" data-testid="identity-status-email"><Check size={12} /> {t('me.connected')}</span>
               ) : (
                 <span className="chip chip-grey px-1.5 py-0 text-[10px]" data-testid="identity-status-email">{t('me.not_connected')}</span>
               )}
             </div>
-            <div className="t-caption truncate text-ink3">{authUser?.email || t('me.email_missing')} · {t('me.email_sub')}</div>
+            <div className="t-caption truncate text-ink3">{realEmail(authUser?.email) || t('me.email_missing')} · {t('me.email_sub')}</div>
           </div>
         </div>
         {PROVIDERS.map((pr) => {
@@ -116,7 +120,11 @@ export function LinkedAccounts() {
                     <span className="chip chip-grey px-1.5 py-0 text-[10px]" data-testid={`identity-status-${pr.key}`}>{t('me.not_connected')}</span>
                   )}
                 </div>
-                <div className="t-caption truncate text-ink3">{connected ? (id?.email || (lang === 'ko' ? pr.sub_ko : pr.sub_uz)) : (lang === 'ko' ? pr.sub_ko : pr.sub_uz)}</div>
+                <div className="t-caption truncate text-ink3">
+                  {connected
+                    ? (realEmail(id?.email) || t('me.provider_connected', { provider: lang === 'ko' ? pr.short_ko : pr.short_uz }))
+                    : (lang === 'ko' ? pr.sub_ko : pr.sub_uz)}
+                </div>
               </div>
               {connected ? null : (
                 <button

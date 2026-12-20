@@ -42,7 +42,7 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.10';
+const VERSION = '3.0.11';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -529,7 +529,8 @@ const isFakeEmail = (e: unknown) => !e || String(e).includes(FAKE_EMAIL_SUFFIX);
 
 async function identitiesForUser(env: Env, userId: string): Promise<any[]> {
   const r = await env.DB.prepare('SELECT provider, provider_user_id, email, display_name, created_at FROM user_identities WHERE user_id = ?1 ORDER BY created_at ASC').bind(userId).all();
-  return (r.results || []).map((x: any) => ({ provider: x.provider, provider_user_id: x.provider_user_id, email: x.email || null, display_name: x.display_name || null, created_at: x.created_at }));
+  // Synthetic placeholder addresses (kakao_123@login.nightops.app) are internal keys; never expose them to the client.
+  return (r.results || []).map((x: any) => ({ provider: x.provider, provider_user_id: x.provider_user_id, email: isFakeEmail(x.email) ? null : x.email, display_name: x.display_name || null, created_at: x.created_at }));
 }
 
 async function ensureIdentity(env: Env, userId: string, provider: Provider, providerUserId: string, email: string | null | undefined, displayName: string | null | undefined, createdAt = nowMs()): Promise<void> {
@@ -554,6 +555,46 @@ export async function findUserByIdentity(env: Env, provider: Provider, externalI
   return null;
 }
 
+/**
+ * One person, one account — fold a provider-only "ghost" account into the account the person is
+ * signed into right now. A ghost is an account that was auto-created by a quick sign-in (e.g. a
+ * Telegram login that landed on a fresh account) and owns nothing: no operational shift sessions,
+ * no other provider identities. When that same provider login is explicitly linked from the real
+ * account, we move the identity + login sessions over and delete the ghost row.
+ * Returns false (conflict) when the provider identity belongs to a real, separate account.
+ */
+async function foldProviderOnlyAccount(
+  env: Env, ghostUserId: string, targetUserId: string, provider: Provider, externalId: string, cleanName: string, cleanEmail: string,
+): Promise<boolean> {
+  if (!ghostUserId || !targetUserId || ghostUserId === targetUserId) return targetUserId === ghostUserId;
+  try {
+    // Real account guard 1: any operational (shift) session → never merge.
+    const ops = await env.DB.prepare('SELECT id FROM sessions WHERE user_id = ?1 LIMIT 1').bind(ghostUserId).first();
+    if (ops) return false;
+    // Real account guard 2: the ghost must own ONLY this one identity (nothing else attached).
+    const idents = await env.DB.prepare('SELECT provider, provider_user_id FROM user_identities WHERE user_id = ?1').bind(ghostUserId).all();
+    const rows = idents.results || [];
+    if (rows.some((r: any) => !(r.provider === provider && String(r.provider_user_id) === String(externalId)))) return false;
+    // Real account guard 3: no other provider column filled on the users row.
+    const ghost = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(ghostUserId).first();
+    if (!ghost) return false;
+    const otherCols: Array<keyof typeof PROVIDER_COL> = (Object.keys(PROVIDER_COL) as Array<keyof typeof PROVIDER_COL>).filter((p) => p !== provider);
+    if (otherCols.some((p) => ghost[PROVIDER_COL[p]])) return false;
+    const chatId = provider === 'telegram' && ghost.telegram_chat_id ? String(ghost.telegram_chat_id) : '';
+    await env.DB.batch([
+      env.DB.prepare('UPDATE user_identities SET user_id = ?1, email = COALESCE(?2, email), display_name = COALESCE(?3, display_name) WHERE provider = ?4 AND provider_user_id = ?5')
+        .bind(targetUserId, cleanEmail || null, cleanName || null, provider, externalId),
+      env.DB.prepare('UPDATE user_sessions SET user_id = ?1 WHERE user_id = ?2').bind(targetUserId, ghostUserId),
+      env.DB.prepare(`UPDATE users SET ${PROVIDER_COL[provider]} = COALESCE(NULLIF(${PROVIDER_COL[provider]}, ''), ?2)${chatId ? ', telegram_chat_id = COALESCE(telegram_chat_id, ?3)' : ''} WHERE id = ?1`)
+        .bind(...(chatId ? [targetUserId, externalId, chatId] : [targetUserId, externalId])),
+      env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(ghostUserId),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function upsertUserBy(env: Env, provider: Provider, externalId: string, name: string, email?: string, opts: { verifiedEmail?: boolean; linkUserId?: string } = {}): Promise<any> {
   const cleanName = (name || '').trim().slice(0, 40) || (provider === 'telegram' ? 'Telegram foydalanuvchi' : provider === 'kakao' ? 'Kakao foydalanuvchi' : 'NightOps user');
   const cleanEmail = email ? String(email).trim().toLowerCase() : '';
@@ -564,7 +605,19 @@ export async function upsertUserBy(env: Env, provider: Provider, externalId: str
     const target = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(opts.linkUserId).first();
     if (!target) return null;
     const owned = await env.DB.prepare('SELECT user_id FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2').bind(provider, externalId).first();
-    if (owned && owned.user_id !== target.id) return null; // belongs to a different account
+    let ownerId = owned?.user_id ? String(owned.user_id) : '';
+    if (!ownerId) {
+      // Legacy rows keep the provider id on the users table only.
+      const legacy = await env.DB.prepare(`SELECT id FROM users WHERE ${col} = ?1 LIMIT 1`).bind(externalId).first().catch(() => null);
+      if (legacy?.id) ownerId = String(legacy.id);
+    }
+    if (ownerId && ownerId !== String(target.id)) {
+      // One person, one account: if the provider login was auto-created as a provider-only ghost
+      // (e.g. a Telegram sign-in that made a fresh account earlier), fold that ghost into THIS account
+      // instead of failing with a conflict. Real accounts (operational sessions or other identities) stay untouched.
+      const folded = await foldProviderOnlyAccount(env, ownerId, String(target.id), provider, externalId, cleanName, cleanEmail);
+      if (!folded) return null; // belongs to a different, real account
+    }
     await ensureIdentity(env, target.id, provider, externalId, cleanEmail || null, cleanName);
     const patchCol = target[col] ? '' : `, ${col} = ?2`;
     if (patchCol) await env.DB.prepare(`UPDATE users SET ${col} = ?2 WHERE id = ?1 AND (${col} IS NULL OR ${col} = '')`).bind(target.id, externalId).run();
@@ -1005,33 +1058,42 @@ async function telegramLoginTake(env: Env, rawCode: string): Promise<{ status: '
   return { status: 'pending' };
 }
 
-async function completeTelegramLogin(env: Env, code: string, message: any): Promise<boolean> {
+type TgCompleteResult = 'ok' | 'expired' | 'used' | 'conflict';
+
+async function completeTelegramLogin(env: Env, code: string, message: any): Promise<TgCompleteResult> {
   const chatId = message?.chat?.id !== undefined ? String(message.chat.id) : '';
   const from = message?.from ?? {};
   const tgId = from?.id !== undefined ? String(from.id) : '';
-  if (!chatId || !tgId) return false;
+  if (!chatId || !tgId) return 'used';
   const row = await env.DB.prepare('SELECT status, created_at, link_user_id FROM telegram_login_codes WHERE code = ?1').bind(code).first().catch(() => null);
-  if (!row || String(row.status) !== 'pending') return false;
-  if (Number(row.created_at) < nowMs() - TELEGRAM_LOGIN_TTL_MS) return false;
+  if (!row) return 'expired';
+  if (String(row.status) !== 'pending') return 'used';
+  if (Number(row.created_at) < nowMs() - TELEGRAM_LOGIN_TTL_MS) return 'expired';
   const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || from.username || '';
   const linkUserId = row.link_user_id ? String(row.link_user_id) : '';
   let user: any;
   if (linkUserId) {
     // v3 link flow: attach Telegram to the already signed-in NightOps account (no new account, no new browser token).
+    // If this Telegram was auto-created as a provider-only ghost account earlier, upsertUserBy folds it into the target.
     user = await upsertUserBy(env, 'telegram', tgId, name, undefined, { linkUserId });
-    if (!user) return false;
+    if (!user) {
+      await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1').bind(code).run().catch(() => undefined);
+      return 'conflict';
+    }
     await env.DB.prepare('UPDATE users SET telegram_chat_id = ?1 WHERE id = ?2').bind(chatId, user.id).run();
     await env.DB.prepare("UPDATE telegram_login_codes SET status = 'done', user_id = ?2, session_token = ?3 WHERE code = ?1 AND status = 'pending'")
       .bind(code, user.id, '').run();
     const opsLink = await latestOpsSessionForUser(env, user.id);
     if (opsLink) await env.DB.prepare('UPDATE sessions SET telegram_chat_id = COALESCE(telegram_chat_id, ?1) WHERE id = ?2').bind(chatId, opsLink.id).run();
-    const appUrlLink = env.APP_BASE_URL || CANONICAL_ORIGIN;
     const linkLang = tgLang(opsLink?.lang, message.from?.language_code);
-    await telegramSend(env, chatId, '✅ <b>NightOps</b> — Telegram hisobingizga ulandi. Endi shu bitta akkaunt orqali:\n/next — keyingi mashina\n/done — bajarildi\n/cars 4483 — mashina xotirasi', {
-      inline_keyboard: [[{ text: '🚀 NightOps ni ochish', url: appUrlLink }]],
-    });
+    // No raw site link here: a URL button opens Telegram's in-app WebView, which has no session cookie and lands on the landing page.
+    // Linking already completes through the poll in the original browser, so just send the person back to it.
+    await telegramSend(env, chatId, Ltxt(linkLang,
+      '✅ <b>NightOps</b> — Telegram hisobingiz ulandi.\n\n↩️ <b>Ilovaga qayting</b> (Safari yoki ochiq brauzer) — hisob avtomatik ulanadi.\n\nEndi shu bot orqali:\n/next — keyingi mashina\n/done — bajarildi\n/cars 4483 — mashina xotirasi',
+      '✅ <b>NightOps</b> — Telegram 계정이 연결되었습니다.\n\n↩️ <b>앱(Safari)으로 돌아가세요</b> — 계정이 자동으로 연결됩니다.\n\n이제 이 봇에서:\n/next — 다음 차량\n/done — 완료 처리\n/cars 4483 — 차량 메모',
+    ));
     await telegramSend(env, chatId, `☰ ${Ltxt(linkLang, 'Menyu pastda ochildi', '메뉴가 아래에 열렸습니다')}`, tgReplyKeyboard(linkLang));
-    return true;
+    return 'ok';
   }
   user = await upsertUserBy(env, 'telegram', tgId, name);
   await env.DB.prepare('UPDATE users SET telegram_chat_id = ?1 WHERE id = ?2').bind(chatId, user.id).run();
@@ -1041,13 +1103,14 @@ async function completeTelegramLogin(env: Env, code: string, message: any): Prom
   // Link the user's latest operational session so push messages can reach this chat.
   const ops = await latestOpsSessionForUser(env, user.id);
   if (ops) await env.DB.prepare('UPDATE sessions SET telegram_chat_id = COALESCE(telegram_chat_id, ?1) WHERE id = ?2').bind(chatId, ops.id).run();
-  const appUrl = `${env.APP_BASE_URL || CANONICAL_ORIGIN}/?tg_login=${encodeURIComponent(code)}`;
   const loginLang = tgLang(ops?.lang, message.from?.language_code);
-  await telegramSend(env, chatId, '✅ <b>NightOps</b> — kirish tasdiqlandi.\n\nEndi shu bot orqali:\n/next — keyingi mashina\n/done — mashinani bajarildi qilish\n/cars 4483 — mashina xotirasi', {
-    inline_keyboard: [[{ text: '🚀 NightOps ni ochish', url: appUrl }]],
-  });
+  // No ?tg_login= URL button: it would open Telegram's in-app WebView and log in there instead of the browser the person came from.
+  await telegramSend(env, chatId, Ltxt(loginLang,
+    '✅ <b>NightOps</b> — kirish tasdiqlandi.\n\n↩️ <b>Ilovaga qayting</b> (Safari yoki ochiq brauzer) — kirish avtomatik tasdiqlanadi. Telegram ichidagi brauzerda ochmang.\n\nEndi shu bot orqali:\n/next — keyingi mashina\n/done — mashinani bajarildi qilish\n/cars 4483 — mashina xotirasi',
+    '✅ <b>NightOps</b> — 로그인이 확인되었습니다.\n\n↩️ <b>앱(Safari)으로 돌아가세요</b> — 로그인이 자동으로 완료됩니다. Telegram 내 브라우저에서는 열지 마세요.\n\n이제 이 봇에서:\n/next — 다음 차량\n/done — 완료 처리\n/cars 4483 — 차량 메모',
+  ));
   await telegramSend(env, chatId, `☰ ${Ltxt(loginLang, 'Menyu pastda ochildi', '메뉴가 아래에 열렸습니다')}`, tgReplyKeyboard(loginLang));
-  return true;
+  return 'ok';
 }
 
 async function workerContextForChat(env: Env, chatId: string): Promise<{ sess: any; shift: any; jobs: Job[]; building: BuildingMap | null } | null> {
@@ -1245,8 +1308,14 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
   if (text.startsWith('/start')) {
     const payload = text.split(/\s+/)[1] || '';
     if (payload.startsWith('login_')) {
-      const ok = await completeTelegramLogin(env, payload, message);
-      if (!ok) await telegramSend(env, chatId, "⚠️ Kirish kodi eskirgan yoki ishlatilgan. Ilovada «Telegram bilan kirish» ni qayta bosing.");
+      const res = await completeTelegramLogin(env, payload, message);
+      if (res === 'conflict') {
+        await telegramSend(env, chatId, "⚠️ Bu Telegram akkaunt boshqa NightOps hisobiga allaqachon ulangan. Avval o'sha hisobdan chiqing yoki boshqa Telegram akkauntdan foydalaning.");
+      } else if (res === 'expired') {
+        await telegramSend(env, chatId, "⚠️ Kod muddati tugagan. Ilovada «Telegramni ulash» yoki «Telegram bilan kirish» tugmasini qayta bosing.");
+      } else if (res !== 'ok') {
+        await telegramSend(env, chatId, "⚠️ Kirish kodi eskirgan yoki ishlatilgan. Ilovada «Telegramni ulash» yoki «Telegram bilan kirish» tugmasini qayta bosing.");
+      }
       return json({ ok: true });
     }
     if (payload.startsWith('link_')) {
@@ -1285,7 +1354,9 @@ async function handleTelegramWebhook(env: Env, request: Request): Promise<Respon
     if (intent === 'app') {
       const appUrl = env.APP_BASE_URL || NIGHTSOPS_APP_URL;
       await telegramSend(env, chatId, `🌐 <b>NightOps</b> — ${escHtml(appUrl)}`, tgReplyKeyboard(lang));
-      await telegramSend(env, chatId, Ltxt(lang, 'Ilovani ochish uchun bosing:', '앱을 열려면 누르세요:'), { inline_keyboard: [[{ text: '🌐 NightOps', url: appUrl }]] });
+      await telegramSend(env, chatId, Ltxt(lang,
+        "Ilovani ochish uchun bosing — lekin <b>Safari yoki ochiq brauzerda</b> oching. Telegram ichidagi brauzerda hisob saqlanmaydi.",
+        "앱을 열려면 누르세요 — 단, <b>Safari 등 열린 브라우저</b>에서 여세요. Telegram 내 브라우저에서는 로그인이 유지되지 않습니다."), { inline_keyboard: [[{ text: '🌐 NightOps', url: appUrl }]] });
       return json({ ok: true });
     }
     if (intent === 'done') {
