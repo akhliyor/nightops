@@ -154,9 +154,11 @@ export function DispatchTab({ onDispatched }: { onDispatched?: () => void }) {
               spellCheck={false}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button type="button" className="btn-ghost min-h-[44px] text-[12px]" data-testid="merge-sample" onClick={() => setMergeText(MERGE_SAMPLE)}>
-                <FileText size={12} /> {t('merge.sample')}
-              </button>
+              {session?.demo ? (
+                <button type="button" className="btn-ghost min-h-[44px] text-[12px]" data-testid="merge-sample" onClick={() => setMergeText(MERGE_SAMPLE)}>
+                  <FileText size={12} /> {t('merge.sample')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn-primary ml-auto !min-h-[44px] !w-auto whitespace-nowrap !px-4 !text-[13px]"

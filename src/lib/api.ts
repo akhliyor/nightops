@@ -130,6 +130,7 @@ export interface ServerAuthConfig {
   kakao: boolean;
   telegram: boolean;
   telegramBotUsername: string;
+  email?: boolean;
   demo: boolean;
   version: string;
 }
@@ -165,7 +166,32 @@ export function kakaoAuthUrl(role?: 'worker' | 'manager'): string {
 /* ── v3: unified accounts, attendance, reports, AI ── */
 export interface UserIdentitiesResponse {
   ok: boolean; identities: Array<{ provider: string; email?: string | null; display_name?: string | null; created_at?: number }>;
-  providers: { google: boolean; kakao: boolean; telegram: boolean };
+  providers: { google: boolean; kakao: boolean; telegram: boolean; email?: boolean };
+}
+
+/* ── v3.0.13: 6-digit Email sign-in + account linking ── */
+export async function emailStartApi(email: string): Promise<{ ok: boolean; ttlMinutes?: number; via?: string }> {
+  return api('/auth/email/start', { method: 'POST', body: { email } });
+}
+
+export async function emailVerifyApi(email: string, code: string, name?: string): Promise<{ ok: boolean; token?: string; user?: any; state?: any | null }> {
+  return api('/auth/email/verify', { method: 'POST', body: { email, code, name } });
+}
+
+export async function linkEmailStartApi(authToken: string, email: string): Promise<{ ok: boolean; already_linked?: boolean; email?: string; identities?: any[] }> {
+  return api('/auth/link/email/start', { method: 'POST', authToken, body: { email } });
+}
+
+export async function linkEmailVerifyApi(authToken: string, email: string, code: string): Promise<{ ok: boolean; email?: string; user?: any; identities?: any[] }> {
+  return api('/auth/link/email/verify', { method: 'POST', authToken, body: { email, code } });
+}
+
+export async function telegramOpenApi(token: string): Promise<{ ok: boolean; token: string; user: any; state: any | null }> {
+  return api('/auth/telegram-open', { method: 'POST', body: { token } });
+}
+
+export async function telegramOpenLinkApi(authToken: string): Promise<{ ok: boolean; url: string; expiresInMs?: number }> {
+  return api('/auth/telegram-open-link', { method: 'POST', authToken, body: {} });
 }
 
 export async function identitiesApi(authToken: string): Promise<UserIdentitiesResponse> {

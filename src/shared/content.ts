@@ -280,7 +280,7 @@ export const SPEED_LEVERS: SpeedLever[] = [
 ];
 
 export const PHRASES: Phrase[] = [
-  { id: "p1", category: "manager", ko: "기둥 F69 4483 차량 못 찾았어요. 위치 알려주세요.", roman: "Gidung F69 4483 charyang mot chajat-sseoyo. Wichi allyeo-juseyo.", uz: "F69 ustunda 4483 mashinani topmadim. Joyini ayting." },
+  { id: "p1", category: "manager", ko: "기둥 F69에 차량을 못 찾았어요. 위치 알려주세요.", roman: "Gidung F69-e charyang-eul mot chajat-sseoyo. Wichi allyeo-juseyo.", uz: "F69 ustunida mashinani topmadim. Joyini ayting." },
   { id: "p2", category: "manager", ko: "이 차 키가 없어요.", roman: "I cha ki-ga eopseoyo.", uz: "Bu mashinaning kaliti yoʻq." },
   { id: "p3", category: "manager", ko: "오염이 심해서 세차가 어려워요. 사진 보냈습니다.", roman: "Oyeom-i simhaeseo secha-ga eoryeowo-yo. Sajin bonaet-seumnida.", uz: "Juda iflos, yuvish qiyin. Rasm yubordim." },
   { id: "p4", category: "manager", ko: "기스 발견했습니다. 사진 찍었습니다.", roman: "Giseu balgyeon-haet-seumnida. Sajin jjigeot-seumnida.", uz: "Chizilganini topdim. Rasm oldim." },

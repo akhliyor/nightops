@@ -48,8 +48,11 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
   const [rawOpen, setRawOpen] = useState<Record<string, boolean>>({});
   const timer = useRef<number | null>(null);
 
+  // Demo/sample dispatch text is Demo-only — a real workspace starts clean from the manager's own paste.
+  const isDemo = !!session?.demo;
+
   useEffect(() => {
-    if (autoSample) loadSample(1);
+    if (autoSample && isDemo) loadSample(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -134,8 +137,12 @@ export function ParsePanel({ onSaved, autoSample = false }: Props) {
           spellCheck={false}
         />
         <div className="flex flex-wrap gap-2 mt-2.5">
-          <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample1" onClick={() => loadSample(1)}><ClipboardList size={14} /> {t('disp.sample')}</button>
-          <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample2" onClick={() => loadSample(2)}>{t('disp.sample2')}</button>
+          {isDemo ? (
+            <>
+              <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample1" onClick={() => loadSample(1)}><ClipboardList size={14} /> {t('disp.sample')}</button>
+              <button className="btn-quiet !min-h-[44px] text-sm" data-testid="dispatch-sample2" onClick={() => loadSample(2)}>{t('disp.sample2')}</button>
+            </>
+          ) : null}
           {raw ? <button className="btn-quiet !min-h-[44px] text-sm" onClick={() => { setRaw(''); setSource(''); }}>{t('disp.clear')}</button> : null}
         </div>
       </div>

@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Check, ClipboardCopy, Send, ShieldCheck, Smartphone, UserRound, Users, Zap } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardCopy, Mail, Send, ShieldCheck, Smartphone, UserRound, Users, Zap } from 'lucide-react';
 // Motion respects prefers-reduced-motion (global rule in styles.css).
 import { BrandMark, LangPill, Sheet, Spinner, ThemeToggle } from '../components/ui';
 import { LegalSheet, type LegalKind } from '../components/LegalSheet';
 import { KakaoGlyph, TelegramGlyph } from './Landing';
 import { useApp } from '../lib/store';
-import { authConfigApi, googleAuthUrl, kakaoAuthUrl, telegramInitApi, telegramPollApi, type ServerAuthConfig } from '../lib/api';
+import { authConfigApi, emailStartApi, emailVerifyApi, googleAuthUrl, kakaoAuthUrl, telegramInitApi, telegramPollApi, type ServerAuthConfig } from '../lib/api';
 import { cls, copyText } from '../lib/utils';
 import { readSignupPrefs, saveSignupPrefs, type SignupRole } from '../lib/signup';
 
@@ -27,6 +27,7 @@ export function Auth({ onBack }: { onBack: () => void }) {
   const { t, lang, loginWithToken, startDemo, join, showToast } = useApp();
   const [config, setConfig] = useState<ServerAuthConfig | null>(null);
   const [tgOpen, setTgOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [joinName, setJoinName] = useState('');
@@ -67,6 +68,11 @@ export function Auth({ onBack }: { onBack: () => void }) {
     window.location.href = kakaoAuthUrl(mode === 'up' ? signupRole : undefined);
   };
   const openTelegram = () => { persistSignup(); setTgOpen(true); };
+  const openEmail = () => {
+    if (config && config.email === false) { showToast(t('auth.email_not_configured')); return; }
+    persistSignup();
+    setEmailOpen(true);
+  };
   const demo = async (role: 'worker' | 'manager') => {
     setBusy(role === 'worker' ? 'demo-w' : 'demo-m');
     try { await startDemo(role); } catch (e: any) { showToast(e?.message || t('auth.error')); } finally { setBusy(null); }
@@ -210,6 +216,15 @@ export function Auth({ onBack }: { onBack: () => void }) {
                 <TelegramGlyph size={20} /> {t('auth.telegram')}
                 {config && !config.telegram ? <span className="chip bg-black/15 ml-1 text-[10px] text-white">!</span> : null}
               </button>
+              <button
+                type="button"
+                data-testid="auth-email"
+                onClick={openEmail}
+                className="tap flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-btn border border-hairline bg-card px-5 text-[15.5px] font-bold text-ink shadow-[0_6px_18px_-12px_rgba(0,0,0,.4)]"
+              >
+                <Mail size={19} className="text-accent" /> {t('auth.email')}
+                {config && config.email === false ? <span className="chip chip-grey ml-1 text-[10px]">!</span> : null}
+              </button>
             </div>
 
             {mode === 'in' && (
@@ -300,8 +315,123 @@ export function Auth({ onBack }: { onBack: () => void }) {
       </main>
 
       <TelegramLoginSheet open={tgOpen} onClose={() => setTgOpen(false)} role={mode === 'up' ? signupRole : undefined} onAuthed={async (token) => { setTgOpen(false); await loginWithToken(token); }} />
+      <EmailLoginSheet open={emailOpen} onClose={() => setEmailOpen(false)} onAuthed={async (token) => { setEmailOpen(false); await loginWithToken(token); }} />
       <LegalSheet kind={legal} onClose={() => setLegal(null)} />
     </div>
+  );
+}
+
+/** 6-digit Email code sign-in (v3.0.13): Brevo sends the code, verify returns a real account session. */
+export function EmailLoginSheet({ open, onClose, onAuthed }: { open: boolean; onClose: () => void; onAuthed: (token: string) => void | Promise<void> }) {
+  const { t, showToast } = useApp();
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [stage, setStage] = useState<'input' | 'code'>('input');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+  useEffect(() => {
+    if (!open) { setEmail(''); setCode(''); setStage('input'); setErr(null); setBusy(false); }
+  }, [open]);
+
+  const errText = (e: any): string => {
+    const status = Number(e?.status || 0);
+    if (status === 503 || e?.code === 'mail_not_configured') return t('auth.email_not_configured');
+    if (status === 400 && e?.code === 'bad_email') return t('auth.email_bad');
+    if (status === 429) return t('auth.email_rate');
+    if (status === 401) return t('auth.email_wrong');
+    return e?.message || t('auth.email_wrong');
+  };
+
+  const sendCode = async () => {
+    if (busy) return;
+    const addr = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(addr)) { setErr(t('auth.email_bad')); return; }
+    setBusy(true); setErr(null);
+    try {
+      await emailStartApi(addr);
+      setEmail(addr); setStage('code'); setCode('');
+      showToast(t('auth.email_sent', { email: addr }));
+    } catch (e: any) { setErr(errText(e)); } finally { setBusy(false); }
+  };
+
+  const verify = async () => {
+    if (busy) return;
+    const c = code.replace(/\D/g, '').slice(0, 6);
+    if (c.length !== 6) { setErr(t('auth.email_wrong')); return; }
+    setBusy(true); setErr(null);
+    try {
+      const res = await emailVerifyApi(email.trim().toLowerCase(), c);
+      if (res?.ok && res.token) await onAuthed(res.token);
+      else setErr(t('auth.email_wrong'));
+    } catch (e: any) { setErr(errText(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Sheet open={open} onClose={busy ? () => {} : onClose} title={t('auth.email_title')}>
+      <div data-testid="email-login-sheet">
+        <p className="t-secondary pretty mb-3 text-ink2">{t('auth.email_sub')}</p>
+        {stage === 'input' ? (
+          <>
+            <label className="label" htmlFor="email-login-input">{t('me.email')}</label>
+            <input
+              id="email-login-input"
+              data-testid="email-login-input"
+              className="field mb-1"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder={t('auth.email_ph')}
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); setErr(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void sendCode(); }}
+            />
+          </>
+        ) : (
+          <>
+            <div className="mb-2 rounded-[14px] border border-accent/30 bg-accentSoft px-3 py-2 text-[13px] font-semibold text-accent" data-testid="email-login-sent">
+              {t('auth.email_sent', { email })}
+            </div>
+            <label className="label" htmlFor="email-login-code">{t('auth.email_code_ph')}</label>
+            <input
+              id="email-login-code"
+              data-testid="email-login-code"
+              className="field num mb-1 text-center text-[22px] font-bold tracking-[0.25em]"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              maxLength={6}
+              value={code}
+              onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setErr(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void verify(); }}
+            />
+          </>
+        )}
+        {err && <p className="mt-1 text-[12.5px] font-semibold text-bad" data-testid="email-login-error">{err}</p>}
+        <div className="mt-3 space-y-2">
+          {stage === 'input' ? (
+            <button type="button" className="btn-primary w-full" data-testid="email-login-send" disabled={busy || !email.trim()} onClick={() => void sendCode()}>
+              {busy ? <Spinner size={16} /> : <Mail size={16} />} {t('auth.email_send')}
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn-primary w-full" data-testid="email-login-verify" disabled={busy || code.length !== 6} onClick={() => void verify()}>
+                {busy ? <Spinner size={16} /> : null} {t('auth.email_verify')}
+              </button>
+              <div className="flex gap-2">
+                <button type="button" className="btn-quiet flex-1 text-[12.5px]" data-testid="email-login-resend" disabled={busy} onClick={() => void sendCode()}>
+                  {t('auth.email_resend')}
+                </button>
+                <button type="button" className="btn-quiet flex-1 text-[12.5px]" data-testid="email-login-change" disabled={busy} onClick={() => { setStage('input'); setCode(''); setErr(null); }}>
+                  {t('auth.email_change')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </Sheet>
   );
 }
 

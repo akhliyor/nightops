@@ -9,11 +9,10 @@
 @layer base {
   :root {
     --safe-bottom: env(safe-area-inset-bottom, 0px);
-    /* Bottom dock/FAB inset: owner-drawn floating bar — hugs the bottom edge like Instagram's iOS tab bar.
-       Capped at 34px (iPhone home-indicator height) because in-app browsers (Telegram/Pickle WebViews)
-       can report 90px+ of "safe area" that would otherwise float the dock in the middle of the page.
-       Keeps a snug 4px gap above the safe-area edge, and at least 8px when the inset is 0 (Safari bar). */
-    --dock-inset: max(min(env(safe-area-inset-bottom, 0px), 34px) + 4px, 8px);
+    /* Bottom dock/FAB inset: owner-drawn floating bar — sits low like Instagram's iOS 26 tab bar.
+       Capped at 18px because in-app browsers (Telegram/Pickle WebViews) can report 90px+ of
+       "safe area" that would otherwise float the dock in the middle of the page; at least 8px when 0. */
+    --dock-inset: max(min(env(safe-area-inset-bottom, 0px), 18px), 8px);
     color-scheme: light;
 
     /* Day / Office — Cool Alabaster + Deep Navy + Emerald & Cobalt
@@ -51,9 +50,11 @@
     --shadow-hero: 0 1px 2px rgba(15, 23, 42, 0.05), 0 10px 28px -14px rgba(15, 23, 42, 0.18);
     --shadow-pill: 0 10px 30px -8px rgba(15, 23, 42, 0.18), 0 1px 2px rgba(0, 0, 0, 0.05);
     --shadow-lift: 0 18px 42px -18px rgba(15, 23, 42, 0.24);
-    --dock-bg: rgba(255, 255, 255, 0.72);
-    --dock-border: rgba(255, 255, 255, 0.85);
-    --dock-shadow: 0 20px 44px -18px rgba(15, 23, 42, 0.3), 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    /* Instagram-style Liquid Glass dock: diagonal/top-bottom translucent gradient + specular sheen. */
+    --dock-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.60) 52%, rgba(255, 255, 255, 0.72) 100%);
+    --dock-border: rgba(255, 255, 255, 0.92);
+    --dock-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+    --dock-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 46%);
 
     /* ── concentric corner-radius scale (inner = outer − border − padding) ──
        card 22px + 1px border + p-4 16px → pure inner = 5px; roomy padding (≥ outer/2 = 11px)
@@ -64,8 +65,8 @@
     --radius-btn: 16px;
     --radius-chip: 12px;
     --radius-field: 14px;
-    --radius-dock: 26px;
-    --radius-dock-inner: 19px;
+    --radius-dock: 9999px;
+    --radius-dock-inner: 9999px;
     --radius-sheet: 22px;
     --radius-sheet-card: 14px;
     --radius-sheet-inset: 12px;
@@ -109,9 +110,10 @@
     --shadow-hero: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 30px -16px rgba(0, 0, 0, 0.6);
     --shadow-pill: 0 12px 32px -8px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.5);
     --shadow-lift: 0 18px 42px -18px rgba(0, 0, 0, 0.75);
-    --dock-bg: rgba(17, 24, 36, 0.72);
-    --dock-border: rgba(255, 255, 255, 0.1);
-    --dock-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    --dock-bg: linear-gradient(180deg, rgba(34, 46, 66, 0.74) 0%, rgba(15, 23, 42, 0.58) 52%, rgba(17, 24, 36, 0.68) 100%);
+    --dock-border: rgba(255, 255, 255, 0.14);
+    --dock-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.85), 0 2px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+    --dock-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 46%);
   }
 
   html,
@@ -383,22 +385,33 @@
     backdrop-filter: saturate(180%) blur(22px);
   }
 
-  /* floating frosted-glass pill dock — outer 26px, 1px border, 6px (p-1.5) padding */
+  /* floating glassy-gradient pill dock — fully rounded, 1px specular border, compact 58px height */
   .dock {
+    position: relative;
+    isolation: isolate;
     background: var(--dock-bg);
     border-color: var(--dock-border);
     border-style: solid;
     border-width: 1px;
     border-radius: var(--radius-dock);
-    padding: 6px;
+    padding: 5px 6px;
     box-shadow: var(--dock-shadow);
-    -webkit-backdrop-filter: saturate(180%) blur(26px);
-    backdrop-filter: saturate(180%) blur(26px);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+  .dock::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--dock-sheen);
+    pointer-events: none;
   }
 
-  /* tab bar buttons — springy Apple-style active pill: 26 − 1px border − 6px padding = 19px */
+  /* tab bar buttons — compact 46px touch target (>=44px) inside the 58px pill */
   .tab-btn {
-    @apply relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-dock-inner px-1 py-1 text-[10px] font-semibold text-ink3;
+    @apply relative flex min-h-[46px] flex-1 flex-col items-center justify-center gap-0 rounded-dock-inner px-1 py-0.5 text-[10px] font-semibold leading-none text-ink3;
     z-index: 0;
     border-radius: var(--radius-dock-inner);
     transition: transform 240ms var(--ease-spring), color 180ms var(--ease-standard), background-color 180ms var(--ease-standard);
@@ -419,9 +432,9 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    border-radius: var(--radius-dock-inner);
-    background-color: rgb(var(--c-accent-soft));
-    box-shadow: inset 0 0 0 1px rgb(var(--c-accent-edge) / 0.75);
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgb(var(--c-accent-soft)) 0%, rgb(var(--c-accent-soft) / 0.72) 100%);
+    box-shadow: inset 0 0 0 1px rgb(var(--c-accent-edge) / 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.32);
     pointer-events: none;
   }
 
