@@ -9,7 +9,7 @@ import { parseDispatch, SAMPLE_DISPATCH, plateLast4, redactPlates, stripPlatesFo
 import { optimizeRoute, mergeRemainingRoute, RETURN_TAIL_SECTION } from '../../src/shared/route';
 import { glossaryTranslate, TAG_DEFS } from '../../src/shared/glossary';
 import type { BuildingMap, Job, Lang, ParsedJob, Shift, TagKey, Zone } from '../../src/shared/types';
-import { runAiChat, type AiContext, type AiAction } from './ai';
+import { runAiChat, filterGroundedAddCars, type AiContext, type AiAction } from './ai';
 import { extractPdfText, extractXlsxRows, parseCarsFromRows, parseCarsFromText, parseCsvText, visionTranscribe, geminiExtractCars, upstageExtractCars, type ExtractedCar } from './extract';
 import { reportXlsx, reportHwpx, reportHtml, reportPdf, type ReportBundle, type ReportWorkerRow, type ReportFloorRow, type ReportAttendanceRow, type ReportAttendanceSummary, type ReportPayrollRow, type ReportDayRow, type ReportWeekRow, type ReportSummary, type ReportJobRow, type ReportLang } from './reports';
 import { nightOffFor, upcomingHolidays, holidayName } from '../../src/shared/holidays';
@@ -3440,13 +3440,11 @@ export function parseAiImage(body: any): { data: string; mime: string } | null {
 const AI_QUESTION_RE = /(\?|？|\bqaysi\b|\bqanday\b|\bnima\b|\bnechta\b|\bqancha\b|\bqachon\b|\bhow\b|\bwhat\b|\bwhich\b|\bwhere\b|\bwhen\b|\bwhy\b|\bcan\s+you\b|\bko['’]?rsat|\btavsiya|\btaklif|\breport\b|\bsummary\b|\bhisobot\b|알려|뭐|어떻게|어디|언제|추천|정리|재정렬|요약|현황|보여)/i;
 const AI_EDIT_INTENT_RE = /(o['’]?chir|delete|remove|tahrir|\bedit\b|\bupdate\b|bajarildi|bajarib|\bdone\b|complete|tugadi|ko['’]?chir|\bmove\b|\bchange\b|삭제|수정|완료|옮겨|빼|지워|바꿔|추가하지 말|취소)/i;
 
-/** Deterministically read a pasted boss car list (Korean dispatch text) from a chat message. */
-export function detectCarListCars(message: string, building: BuildingMap | null): ParsedJob[] | null {
+/** Strict car-list plausibility: a 4-digit plate AND a floor line ("5층"/B5) AND an UPPERCASE pillar (A12, B19…).
+ *  Prose like "a 2 hour window" must never be mistaken for pillar A02. */
+export function parsedPlausibleCars(message: string, building: BuildingMap | null): ParsedJob[] | null {
   const text = String(message || '').trim();
   if (!text || text.length > 6000) return null;
-  if (AI_QUESTION_RE.test(text) || AI_EDIT_INTENT_RE.test(text)) return null;
-  // must look like a car list: a floor line ("5층" / B5) AND an UPPERCASE pillar code (A12, B19…) AND a 4-digit plate.
-  // (Prose like "a 2 hour window" must never be mistaken for pillar A02.)
   if (!/\d{4}/.test(text)) return null;
   if (!/(\d+\s*층|지하\s*\d+\s*층|B[1-7]\b)/.test(text)) return null;
   if (!/[A-F]\d{1,2}(?![0-9])/.test(text)) return null;
@@ -3460,6 +3458,14 @@ export function detectCarListCars(message: string, building: BuildingMap | null)
   // at least one car must carry a real 4-digit plate (the boss's list always has plate + pillar)
   if (!cars.some((j) => j.plate_key && /^\d{4}$/.test(j.plate_key))) return null;
   return cars;
+}
+
+/** Deterministically read a pasted boss car list (Korean dispatch text) from a chat message. */
+export function detectCarListCars(message: string, building: BuildingMap | null): ParsedJob[] | null {
+  const text = String(message || '').trim();
+  if (!text) return null;
+  if (AI_QUESTION_RE.test(text) || AI_EDIT_INTENT_RE.test(text)) return null;
+  return parsedPlausibleCars(text, building);
 }
 
 interface AiJobTarget { job_id?: string | null; match?: { plate?: string | null; pillar?: string | null; floor?: string | null } }
@@ -3791,26 +3797,19 @@ async function handleAiChat(env: Env, request: Request, sess: any): Promise<Resp
       : body;
     result = { reply, action: null, actions: [], model: 'nightops-parser', fallback: false };
   } else {
-    // Deterministic cars found in a question-like message are still shown to the model as a hint.
-    const hintCars = !image && !detectedCars
-      ? (() => {
-          const res = parseDispatch(message, {
-            floorAlias: building?.floor_alias, floorOrder: building?.floor_order,
-            zones: building?.floors?.[0]?.zones?.map((z) => z.code),
-          });
-          const cars = res.jobs.filter((j) => j.pillar && res.unresolved.length === 0).slice(0, 30);
-          return cars.length ? cars.map((c) => ({ floor: c.floor, pillar: c.pillar, plate: c.plate, tags: c.tags as string[], note_original: c.note_original })) : undefined;
-        })()
-      : undefined;
+    // Deterministic cars found in a question-like message are still shown to the model as a hint (strict plausibility only).
+    const hintList = !image && !detectedCars ? parsedPlausibleCars(message, building) : null;
+    const hintCars = hintList ? hintList.map((c) => ({ floor: c.floor, pillar: c.pillar, plate: c.plate, tags: c.tags as string[], note_original: c.note_original })) : undefined;
     result = await runAiChat(env, ctx, message, lang, {
       image,
       history: historyRows.map((h) => ({ role: h.role === 'assistant' ? 'assistant' as const : 'user' as const, text: h.content })),
       detectedCars: hintCars,
     });
     const rawActions: AiAction[] = result.actions && result.actions.length ? result.actions : (result.action ? [result.action] : []);
-    const execActions = rawActions.filter((a) => a.type !== 'save_car');
-    if (execActions.length) {
-      exec = await executeAiActions(env, sess, building, execActions, jobs, lang);
+    // v3.0.14 — grounding guard: the model may only add cars whose pillar (and plate) literally appear in the user's message.
+    const groundedActions: AiAction[] = (image ? rawActions : filterGroundedAddCars(rawActions, message)).filter((a) => a.type !== 'save_car');
+    if (groundedActions.length) {
+      exec = await executeAiActions(env, sess, building, groundedActions, jobs, lang);
       if (exec.lines.length) {
         result = { ...result, reply: [result.reply, exec.lines.join('\n')].filter(Boolean).join('\n\n') };
       }

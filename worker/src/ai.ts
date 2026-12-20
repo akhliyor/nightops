@@ -596,6 +596,19 @@ function parseModelOutput(raw: string, ctx: AiContext, rrIntent: { floor: string
   return { reply, action: ok[0] ?? null, actions: ok };
 }
 
+/** Grounding guard for model-chosen add_cars: every added car's pillar (and plate, if given) must literally appear in the user's message. */
+export function filterGroundedAddCars(actions: AiAction[], message: string): AiAction[] {
+  const norm = (s: string) => String(s || '').toLowerCase().replace(/\s+/g, '');
+  const msg = norm(message);
+  const out: AiAction[] = [];
+  for (const a of actions) {
+    if (a.type !== 'add_cars') { out.push(a); continue; }
+    const cars = a.cars.filter((c) => c.pillar && msg.includes(norm(c.pillar)) && (!c.plate || msg.includes(String(c.plate))));
+    if (cars.length) out.push({ ...a, cars });
+  }
+  return out;
+}
+
 const resultOf = (raw: string, model: string, fallback: boolean, ctx: AiContext, rrIntent: { floor: string; pillar: string } | null): AiResult => {
   const { reply, action, actions } = parseModelOutput(raw, ctx, rrIntent);
   return { reply, action, actions, model, fallback };
