@@ -167,7 +167,7 @@ export function LinkedAccounts() {
                 <span className="chip chip-grey px-1.5 py-0 text-[10px]" data-testid="identity-status-email">{t('me.not_connected')}</span>
               )}
             </div>
-            <div className="t-caption truncate text-ink3">{shownEmail || t('me.email_missing')} · {t('me.email_sub')}</div>
+            <div className="t-caption truncate text-ink3">{shownEmail ? `${shownEmail} · ${t('me.email_sub')}` : t('me.email_missing')}</div>
           </div>
           {emailConnected ? null : (
             <button
