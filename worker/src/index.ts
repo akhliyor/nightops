@@ -42,13 +42,14 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.9';
+const VERSION = '3.0.10';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
 const TELEGRAM_LOGIN_TTL_MS = 10 * 60_000;
 const TELEGRAM_LOGIN_GRACE_MS = 30_000;
-const DEFAULT_KAKAO_CLIENT_ID = 'fb042a7c9e549f335592166f3e253153';
+// Dedicated NightOps Kakao Developers app (ID 1702511) — never reuse Iqra's app (1700603).
+const DEFAULT_KAKAO_CLIENT_ID = '0175197d8d2df1e0ead61d009a0e12f1';
 const CANONICAL_ORIGIN = 'https://nightops.useclasspilot.com';
 
 function cors(): Record<string, string> {
@@ -817,7 +818,9 @@ async function handleAuth(env: Env, request: Request, path: string, url: URL): P
     u.searchParams.set('client_id', kakaoClientId(env));
     u.searchParams.set('redirect_uri', kakaoRedirectUri(env, request));
     u.searchParams.set('response_type', 'code');
-    u.searchParams.set('scope', 'profile_nickname profile_image account_email');
+    // Only scopes enabled on the NightOps Kakao app's 동의항목 (profile_nickname required, profile_image optional).
+    // Requesting account_email here fails with KOE205 because the app is not a business app.
+    u.searchParams.set('scope', 'profile_nickname profile_image');
     u.searchParams.set('state', state);
     const res = redirect(u.toString());
     res.headers.append('Set-Cookie', stateCookie(state, request));
