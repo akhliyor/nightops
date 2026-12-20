@@ -5,7 +5,7 @@ Thanks for taking the time to improve NightOps! This project is a small, focused
 ## Getting started
 
 ```bash
-git clone https://github.com/abdulhamidovahliyor0222-svg/nightops.git
+git clone https://github.com/akhliyor/nightops.git
 cd nightops
 npm ci
 npm run dev        # Vite dev server on http://localhost:5173

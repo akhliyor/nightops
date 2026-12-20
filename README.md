@@ -253,7 +253,7 @@ Latest overnight QA pass on the live build (v3.0.9):
 
 | Check | Result |
 |---|---|
-| Unit tests (`npm test`) | **82 / 82** passing in 11 files |
+| Unit tests (`npm test`) | **103 / 103** passing in 13 files (incl. `security_hardening.test.ts`) |
 | TypeScript build + Worker typecheck | clean |
 | WCAG AA contrast & overflow audit (`audit_modes.py`) | **60 scans, 0 contrast failures, 0 overflow, 0 console errors** across Day/Night × 1440/390 |
 | Full-app matrix (390 / 820 / 1440 × Day/Night × UZ/KO) | **104 / 104** scans per viewport (312 total) — contrast, overflow, clipped text, touch targets (≥44 px), console errors |
@@ -270,5 +270,5 @@ QA findings fixed in this pass included: tab switches inheriting the previous sc
 ## Contributing, security & license
 
 - Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the PR checklist (CI runs `npm ci`, `npm test`, worker typecheck and `npm run build`).
-- Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
+- Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md). The engineering guides live in [`docs/security/`](docs/security/): [AUTH](docs/security/AUTH.md), [DATA_SECURITY](docs/security/DATA_SECURITY.md), [THREAT_MODEL](docs/security/THREAT_MODEL.md), [SECURITY_CHECKLIST](docs/security/SECURITY_CHECKLIST.md).
 - Licensed under the [MIT License](LICENSE).

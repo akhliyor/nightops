@@ -39,6 +39,8 @@ interface Env {
   UPSTAGE_MODEL?: string;
   BREVO_API_KEY?: string;
   MAIL_FROM?: string;
+  /** Optional Telegram webhook secret (`setWebhook` secret_token). When set, the webhook header must match. */
+  TELEGRAM_WEBHOOK_SECRET?: string;
 }
 
 type D1Database = any;
@@ -65,9 +67,12 @@ const CANONICAL_ORIGIN = 'https://nightops.useclasspilot.com';
 
 function cors(): Record<string, string> {
   return {
-    'access-control-allow-origin': '*',
+    // The app is served same-origin by this Worker; an explicit origin replaces the old `*` so an
+    // unrelated website can never read API responses in a visitor's browser.
+    'access-control-allow-origin': CANONICAL_ORIGIN,
     'access-control-allow-headers': 'content-type, x-np-token, x-np-auth, authorization',
     'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    vary: 'Origin',
   };
 }
 
@@ -77,6 +82,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-frame-options': 'DENY',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(self), microphone=(), geolocation=(self)',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-permitted-cross-domain-policies': 'none',
+  // Same-origin only: the PWA's fonts, scripts, photos and TTS audio all come from this Worker;
+  // blob:/data: cover in-browser photo previews and generated report downloads.
+  'content-security-policy':
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
 };
 
 /** Attach the security response headers to every Worker response (API, assets, redirects, errors). */
@@ -116,18 +127,22 @@ async function rateLimitD1(env: Env, key: string, limit: number, windowMs: numbe
   if (!rateLimit(key, limit, windowMs)) return false;
   try {
     const now = Date.now();
-    const row = await env.DB.prepare('SELECT window_start, count FROM rate_limits WHERE bucket_key = ?').bind(key).first();
-    if (!row || now - Number(row.window_start) >= windowMs) {
-      await env.DB.prepare('INSERT INTO rate_limits (bucket_key, window_start, count) VALUES (?,?,1) ON CONFLICT(bucket_key) DO UPDATE SET window_start = excluded.window_start, count = 1')
-        .bind(key, now).run();
-      if (Math.random() < 0.03) {
-        await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 3600_000).run().catch(() => undefined);
-      }
-      return true;
+    // Atomic conditional upsert: parallel requests can never push a window past its cap.
+    const done = await env.DB.prepare(
+      `INSERT INTO rate_limits (bucket_key, window_start, count) VALUES (?1,?2,1)
+       ON CONFLICT(bucket_key) DO UPDATE SET
+         count = CASE WHEN rate_limits.window_start <= ?3 THEN 1 ELSE rate_limits.count + 1 END,
+         window_start = CASE WHEN rate_limits.window_start <= ?4 THEN ?5 ELSE rate_limits.window_start END
+       WHERE rate_limits.window_start <= ?6 OR rate_limits.count < ?7`,
+    )
+      .bind(key, now, now - windowMs, now - windowMs, now, now - windowMs, limit)
+      .run();
+    const allowed = Number(done?.meta?.changes ?? 0) === 1;
+    if (allowed && Math.random() < 0.03) {
+      // 25 h keeps every possible window (longest is 24 h) safe from premature deletion.
+      await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 25 * 3600_000).run().catch(() => undefined);
     }
-    if (Number(row.count) >= limit) return false;
-    await env.DB.prepare('UPDATE rate_limits SET count = count + 1 WHERE bucket_key = ?').bind(key).run();
-    return true;
+    return allowed;
   } catch {
     return true; // fail open — a DB hiccup must never block sign-in or AI
   }
@@ -1572,6 +1587,11 @@ async function handleCarsCommand(env: Env, chatId: string, args: string): Promis
 
 async function handleTelegramWebhook(env: Env, request: Request): Promise<Response> {
   if (!env.TELEGRAM_BOT_TOKEN) return json({ ok: true, skipped: 'no_bot_token' });
+  // Optional: once the webhook is registered with a secret_token, only Telegram can call this route.
+  if (env.TELEGRAM_WEBHOOK_SECRET) {
+    const given = request.headers.get('x-telegram-bot-api-secret-token') || '';
+    if (!given || !safeEqual(given, env.TELEGRAM_WEBHOOK_SECRET)) return err('forbidden', 403, 'bad_webhook_secret');
+  }
   await syncTelegramCommands(env); // setMyCommands: /start /menu /next /route /stats /cars /done /help (once per isolate)
   let update: any = {};
   try { update = await request.json(); } catch { return json({ ok: true }); }
@@ -1745,7 +1765,11 @@ async function handleOnboard(env: Env, request: Request): Promise<Response> {
   const name = String(body.name || 'Crew').trim().slice(0, 40) || 'Crew';
   const lang: Lang = body.lang === 'ko' ? 'ko' : 'uz';
   const demo = !!body.demo;
-  if (demo) return handleDemoOnboard(env, role, name, lang);
+  if (demo) {
+    // A demo tap seeds a whole workspace (history, jobs, attendance) — cap it tighter than signup.
+    if (!(await rateLimitD1(env, `demo:${clientIp(request)}`, 8, 60_000))) return rateLimitedResp();
+    return handleDemoOnboard(env, role, name, lang);
+  }
 
   const auth = body.auth_token ? await authUser(env, new Request('https://x/', { headers: { Authorization: `Bearer ${body.auth_token}` } })) : null;
 
@@ -2314,7 +2338,7 @@ async function translateOne(env: Env, text: string, target: Lang, prefetched?: M
 
 async function handleTranslate(env: Env, request: Request): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
-  const texts: string[] = Array.isArray(body.texts) ? body.texts.slice(0, 40).map((t: any) => String(t ?? '')) : [];
+  const texts: string[] = Array.isArray(body.texts) ? body.texts.slice(0, 40).map((t: any) => String(t ?? '').slice(0, 800)) : [];
   const target: Lang = body.target === 'ko' ? 'ko' : 'uz';
   // N+1 audit: prefetch every cache row for this batch in one query instead of one SELECT per text.
   const prefetched = new Map<string, string>();
@@ -2334,7 +2358,7 @@ async function handleTranslate(env: Env, request: Request): Promise<Response> {
 // ── incremental shift merge ───────────────────────────────────────────────────
 async function handleShiftMerge(env: Env, shiftId: string, request: Request, sess: any): Promise<Response> {
   const body: any = await request.json().catch(() => ({}));
-  const text = String(body.text || '').trim();
+  const text = String(body.text || '').trim().slice(0, 20_000);
   if (!text) return err('text required', 400, 'empty_text');
   const shift = await env.DB.prepare('SELECT * FROM shifts WHERE id = ? AND company_id = ? AND building_slug = ?')
     .bind(shiftId, sess.company_id, sess.building_slug).first();
@@ -2947,6 +2971,7 @@ async function handleBuildingsGet(env: Env, sess: any): Promise<Response> {
 }
 
 async function handleBuildingCreate(env: Env, request: Request, sess: any): Promise<Response> {
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
   const body: any = await request.json().catch(() => ({}));
   const name = String(body.name || '').trim().slice(0, 80);
   if (!name) return err('name required', 400);
@@ -2968,6 +2993,8 @@ async function handleSessionBuilding(env: Env, request: Request, sess: any): Pro
 }
 
 async function handleInviteRotate(env: Env, sess: any): Promise<Response> {
+  // Rotating the crew invite code is a manager action: a worker must not be able to lock teammates out.
+  if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
   await env.DB.prepare('UPDATE invite_codes SET revoked_at = ? WHERE company_id = ? AND building_slug = ? AND revoked_at IS NULL')
     .bind(nowMs(), sess.company_id, sess.building_slug).run();
   const code = await generateInviteCode(env, sess.company_id, sess.building_slug, 'worker', sess.building_slug);
@@ -3678,15 +3705,28 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     await touchSession(env, sess);
 
     if (path === '/api/state' && request.method === 'GET') return json(await buildState(env, sess, request, url));
-    if (path === '/api/sync' && request.method === 'POST') return await handleSync(env, request, sess);
-    if (path === '/api/translate' && request.method === 'POST') return await handleTranslate(env, request);
+    if (path === '/api/sync' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `sync:${sess.id}`, 60, 60_000))) return rateLimitedResp();
+      return await handleSync(env, request, sess);
+    }
+    if (path === '/api/translate' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `translate:ip:${clientIp(request)}`, 120, 60_000))) return rateLimitedResp();
+      if (!(await rateLimitD1(env, `translate:${sess.id}`, 30, 60_000))) return rateLimitedResp();
+      if (!(await rateLimitD1(env, `translateday:${sess.id}`, 1500, 86_400_000))) return rateLimitedResp(300);
+      return await handleTranslate(env, request);
+    }
     if (path === '/api/live' && request.method === 'GET') return await handleLive(env, url, sess);
     if (path === '/api/team' && request.method === 'GET') return await handleTeam(env, sess);
-    if (path === '/api/attendance' && request.method === 'POST') return await handleAttendance(env, request, sess);
+    if (path === '/api/attendance' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `attendance:${sess.id}`, 30, 60_000))) return rateLimitedResp();
+      return await handleAttendance(env, request, sess);
+    }
     if (path === '/api/team/settings' && request.method === 'POST') return await handleTeamSettings(env, request, sess);
     if (path === '/api/team/share-bonus' && request.method === 'POST') return await handleShareBonus(env, sess);
     if (path === '/api/ai/chat' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `ai:ip:${clientIp(request)}`, 40, 60_000))) return rateLimitedResp();
       if (!(await rateLimitD1(env, `ai:${sess.id}`, 20, 60_000))) return rateLimitedResp();
+      if (!(await rateLimitD1(env, `aiday:${sess.id}`, 300, 86_400_000))) return rateLimitedResp(300);
       return await handleAiChat(env, request, sess);
     }
     if (path === '/api/ai/conversations' && request.method === 'GET') return await handleAiConversations(env, url, sess);
@@ -3694,12 +3734,18 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     if (aiConvMatch && request.method === 'GET') return await handleAiConversationGet(env, aiConvMatch[1], sess);
     if (aiConvMatch && request.method === 'DELETE') return await handleAiConversationDelete(env, url, aiConvMatch[1], sess);
     if (path === '/api/ai/extract' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `extract:ip:${clientIp(request)}`, 30, 60_000))) return rateLimitedResp();
       if (!(await rateLimitD1(env, `extract:${sess.id}`, 15, 60_000))) return rateLimitedResp();
+      if (!(await rateLimitD1(env, `extractday:${sess.id}`, 100, 86_400_000))) return rateLimitedResp(300);
       return await handleAiExtract(env, request, sess);
     }
     const reportMatch = path.match(/^\/api\/reports\/(daily|weekly|monthly)\.(xlsx|hwpx|html|pdf)$/);
-    if (reportMatch && request.method === 'GET') return await handleReport(env, reportMatch[1] as any, reportMatch[2], url, sess);
+    if (reportMatch && request.method === 'GET') {
+      if (!(await rateLimitD1(env, `report:${sess.id}`, 30, 60_000))) return rateLimitedResp();
+      return await handleReport(env, reportMatch[1] as any, reportMatch[2], url, sess);
+    }
     if (path === '/api/photos' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `photos:ip:${clientIp(request)}`, 60, 60_000))) return rateLimitedResp();
       if (!(await rateLimitD1(env, `photos:${sess.id}`, 30, 60_000))) return rateLimitedResp();
       return await handlePhotoUpload(env, request, sess);
     }
@@ -3708,9 +3754,15 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     if (path === '/api/session/building' && request.method === 'POST') return await handleSessionBuilding(env, request, sess);
     if (path === '/api/invites/rotate' && request.method === 'POST') return await handleInviteRotate(env, sess);
     if (path === '/api/invites/manager' && request.method === 'POST') return await handleManagerInvite(env, sess);
-    if (path === '/api/shift/close' && request.method === 'POST') return await handleShiftClose(env, request, sess);
+    if (path === '/api/shift/close' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `close:${sess.id}`, 20, 60_000))) return rateLimitedResp();
+      return await handleShiftClose(env, request, sess);
+    }
     if (path === '/api/messages' && request.method === 'GET') return await handleMessagesGet(env, url, sess);
-    if (path === '/api/messages' && request.method === 'POST') return await handleMessagePost(env, request, sess);
+    if (path === '/api/messages' && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `message:${sess.id}`, 30, 60_000))) return rateLimitedResp();
+      return await handleMessagePost(env, request, sess);
+    }
     if (path === '/api/telegram/link' && request.method === 'POST') return await handleTelegramLink(env, sess);
     if (path === '/api/telegram/sync-commands' && request.method === 'POST') {
       if (sess.role !== 'manager' && !sess.demo) return err('forbidden', 403);
@@ -3720,10 +3772,17 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
 
     const mergeMatch = path.match(/^\/api\/shifts\/([^/]+)\/merge$/);
-    if (mergeMatch && request.method === 'POST') return await handleShiftMerge(env, mergeMatch[1], request, sess);
+    if (mergeMatch && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `merge:ip:${clientIp(request)}`, 60, 60_000))) return rateLimitedResp();
+      if (!(await rateLimitD1(env, `merge:${sess.id}`, 20, 60_000))) return rateLimitedResp();
+      return await handleShiftMerge(env, mergeMatch[1], request, sess);
+    }
 
     const replyMatch = path.match(/^\/api\/jobs\/([^/]+)\/reply$/);
-    if (replyMatch && request.method === 'POST') return await handleJobReply(env, replyMatch[1], request, sess);
+    if (replyMatch && request.method === 'POST') {
+      if (!(await rateLimitD1(env, `reply:${sess.id}`, 60, 60_000))) return rateLimitedResp();
+      return await handleJobReply(env, replyMatch[1], request, sess);
+    }
 
     return err('not found', 404);
   } catch (e: any) {
