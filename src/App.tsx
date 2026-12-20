@@ -192,14 +192,15 @@ function Shell() {
             </>
           )}
         </motion.div>
-        <div className="h-[128px]" aria-hidden />
+        {/* clears the floating dock (dock height ~70px + --dock-inset) with a little breathing room */}
+        <div aria-hidden style={{ height: 'calc(var(--dock-inset) + 86px)' }} />
       </main>
 
-      {/* floating frosted-glass pill dock — floats above the scroll content, safe-area aware */}
+      {/* floating frosted-glass pill dock — sits snug at the bottom edge like Instagram's iOS tab bar; --dock-inset caps runaway in-app-browser safe areas */}
       <nav
         className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-3"
         aria-label="tabs"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
+        style={{ paddingBottom: 'var(--dock-inset)' }}
       >
         <motion.div
           className="dock pointer-events-auto mx-auto flex w-full max-w-lg items-stretch gap-1"

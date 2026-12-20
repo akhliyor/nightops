@@ -424,14 +424,14 @@ export function AiAssistant() {
 
   return (
     <>
-      {/* floating button — bottom-right above the dock */}
+      {/* floating button — bottom-right, tucked just above the dock (dock top = --dock-inset + 70px, +4px gap) */}
       <button
         type="button"
         data-testid="ai-fab"
         aria-label={t('ai.fab')}
         onClick={() => setOpen(true)}
         className="fab-press fixed right-3 z-[60] inline-flex h-12 items-center gap-1.5 rounded-full border border-accent/45 bg-card/95 pl-3 pr-3.5 text-[12.5px] font-bold text-ink shadow-pill"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}
+        style={{ bottom: 'calc(var(--dock-inset) + 74px)' }}
       >
         <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-white"><Bot size={14} /></span>
         <span>AI</span>
