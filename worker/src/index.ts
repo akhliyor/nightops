@@ -42,7 +42,7 @@ type D1Database = any;
 type R2Bucket = any;
 type Fetcher = any;
 
-const VERSION = '3.0.11';
+const VERSION = '3.0.12';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SESSION_DAYS = 30;
 const OAUTH_STATE_COOKIE = 'np_oauth_state';
@@ -1047,6 +1047,11 @@ async function telegramLoginTake(env: Env, rawCode: string): Promise<{ status: '
   }
   if (String(row.status) === 'claimed') {
     const claimedAt = Number(row.claimed_at || 0);
+    // Link-only codes attach Telegram to an already signed-in account and carry no session token —
+    // they still report done so the Linked-accounts panel refreshes instead of expiring.
+    if (claimedAt && now - claimedAt <= TELEGRAM_LOGIN_GRACE_MS && row.user_id && !row.session_token) {
+      return { status: 'done', userId: String(row.user_id), token: '' };
+    }
     if (claimedAt && now - claimedAt <= TELEGRAM_LOGIN_GRACE_MS && row.session_token && row.user_id) {
       return { status: 'done', userId: String(row.user_id), token: String(row.session_token) };
     }
