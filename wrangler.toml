@@ -31,7 +31,7 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 UPSTAGE_MODEL = "solar-pro-4"
 APP_BASE_URL = "https://nightops.useclasspilot.com"
 TELEGRAM_BOT_USERNAME = "nightops_uz_bot"
-KAKAO_CLIENT_ID = "fb042a7c9e549f335592166f3e253153"
+KAKAO_CLIENT_ID = "0175197d8d2df1e0ead61d009a0e12f1"
 
 [[routes]]
 pattern = "nightops.useclasspilot.com"
